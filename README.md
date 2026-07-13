@@ -1,1 +1,1 @@
-# promolingo
+# PromoLingo
