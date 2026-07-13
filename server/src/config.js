@@ -1,0 +1,55 @@
+// Centralised configuration loaded from environment variables.
+// Values are read once at startup so the rest of the app can import `config`.
+import 'dotenv/config';
+
+function parseIntOr(value, fallback) {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export const config = {
+  // HTTP server
+  port: parseIntOr(process.env.PORT, 3000),
+
+  // Azure AI Foundry / Azure OpenAI
+  azureOpenAI: {
+    endpoint: process.env.AZURE_OPENAI_ENDPOINT || '',
+    apiKey: process.env.AZURE_OPENAI_API_KEY || '',
+    apiVersion: process.env.AZURE_OPENAI_API_VERSION || '2025-04-01-preview',
+    // Deployment name of the image model in Azure AI Foundry (e.g. gpt-image-1).
+    imageDeployment: process.env.AZURE_OPENAI_IMAGE_DEPLOYMENT || 'gpt-image-1',
+  },
+
+  // Image generation options
+  image: {
+    // Supported sizes for gpt-image-1: 1024x1024, 1024x1536, 1536x1024, auto.
+    size: process.env.POSTER_IMAGE_SIZE || '1024x1536',
+    quality: process.env.POSTER_IMAGE_QUALITY || 'high',
+  },
+
+  // Upload limits
+  upload: {
+    maxFiles: parseIntOr(process.env.MAX_UPLOAD_FILES, 5),
+    minFiles: 1,
+    maxFileSizeBytes: parseIntOr(process.env.MAX_UPLOAD_FILE_SIZE_BYTES, 10 * 1024 * 1024),
+  },
+
+  // Storage: "azure" uses Azure Blob Storage, "local" saves to disk.
+  storage: {
+    driver: (process.env.STORAGE_DRIVER || 'local').toLowerCase(),
+    // Local storage
+    localDir: process.env.LOCAL_STORAGE_DIR || 'generated',
+    // Public base URL used to build downloadable links for local storage.
+    publicBaseUrl: process.env.PUBLIC_BASE_URL || '',
+    // Azure Blob Storage
+    azure: {
+      connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING || '',
+      accountName: process.env.AZURE_STORAGE_ACCOUNT_NAME || '',
+      containerName: process.env.AZURE_STORAGE_CONTAINER || 'posters',
+      // Lifetime (in minutes) of the read-only SAS link returned to the client.
+      sasExpiryMinutes: parseIntOr(process.env.AZURE_STORAGE_SAS_EXPIRY_MINUTES, 60),
+    },
+  },
+};
+
+export default config;
