@@ -83,7 +83,7 @@ async function saveAzure(buffer, filename, contentType) {
     return { key: filename, url: blockBlobClient.url };
   }
 
-  const startsOn = new Date(Date.now() - 5 * 60 * 1000); // allow small clock skew
+  const startsOn = new Date(Date.now() - 5 * 60 * 1000); // 5 min back for client/server clock skew
   const expiresOn = new Date(Date.now() + sasExpiryMinutes * 60 * 1000);
   const sas = generateBlobSASQueryParameters(
     {

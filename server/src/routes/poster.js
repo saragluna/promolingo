@@ -47,6 +47,15 @@ function uploadImages(req, res, next) {
   });
 }
 
+// Coerce a multipart/form field (which may arrive as a string or, if the field
+// is repeated, an array) into a single trimmed string.
+function fieldToString(value) {
+  if (Array.isArray(value)) {
+    value = value[0];
+  }
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 // Turn a possibly-relative storage URL into an absolute, downloadable link.
 function absoluteUrl(req, url) {
   if (/^https?:\/\//i.test(url)) {
@@ -63,7 +72,7 @@ posterRouter.get('/styles', (req, res) => {
 
 posterRouter.post('/generate', uploadImages, async (req, res, next) => {
   try {
-    const images = req.files || [];
+    const images = Array.isArray(req.files) ? req.files : [];
 
     if (images.length < config.upload.minFiles) {
       throw new HttpError(400, 'Please upload at least one image.');
@@ -72,7 +81,11 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
       throw new HttpError(400, `Please upload at most ${config.upload.maxFiles} images.`);
     }
 
-    const { style, prompt, restaurantName, additionalDetails } = req.body || {};
+    const body = req.body || {};
+    const style = fieldToString(body.style);
+    const prompt = fieldToString(body.prompt);
+    const restaurantName = fieldToString(body.restaurantName);
+    const additionalDetails = fieldToString(body.additionalDetails);
 
     if (style && !isAllowedStyle(style)) {
       throw new HttpError(
