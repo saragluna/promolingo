@@ -1,0 +1,86 @@
+@baseUrl = http://localhost:3000
+@image1 = ./samples/restaurant.jpg
+@image2 = ./samples/dish.jpg
+
+### Health check
+GET {{baseUrl}}/health
+Accept: application/json
+
+### List poster styles
+GET {{baseUrl}}/api/poster/styles
+Accept: application/json
+
+### Generate poster - minimal request
+# Replace @image1 with a real PNG, JPG, JPEG, or WEBP file path.
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="restaurant.jpg"
+Content-Type: image/jpeg
+
+< {{image1}}
+--debug-boundary--
+
+### Generate poster - full request with two reference images
+# Replace @image1 and @image2 with real PNG, JPG, JPEG, or WEBP file paths.
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="restaurant.jpg"
+Content-Type: image/jpeg
+
+< {{image1}}
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="dish.jpg"
+Content-Type: image/jpeg
+
+< {{image2}}
+--debug-boundary
+Content-Disposition: form-data; name="style"
+
+modern
+--debug-boundary
+Content-Disposition: form-data; name="restaurantName"
+
+Bella Napoli
+--debug-boundary
+Content-Disposition: form-data; name="prompt"
+
+Highlight the wood-fired pizza and cozy dining room atmosphere.
+--debug-boundary
+Content-Disposition: form-data; name="additionalDetails"
+
+Include a clear dinner special callout and warm evening lighting.
+--debug-boundary--
+
+### Error case - missing image upload
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="style"
+
+modern
+--debug-boundary--
+
+### Error case - unsupported style
+# Replace @image1 with a real PNG, JPG, JPEG, or WEBP file path.
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="restaurant.jpg"
+Content-Type: image/jpeg
+
+< {{image1}}
+--debug-boundary
+Content-Disposition: form-data; name="style"
+
+not-a-style
+--debug-boundary--
