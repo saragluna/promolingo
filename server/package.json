@@ -1,0 +1,23 @@
+{
+  "name": "promolingo-poster-server",
+  "version": "1.0.0",
+  "description": "Node.js backend that generates restaurant posters from images and prompts using Azure AI Foundry (Azure OpenAI gpt-image-1).",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@azure/identity": "^4.13.1",
+    "@azure/storage-blob": "^12.33.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "multer": "^2.2.0",
+    "openai": "^6.46.0"
+  }
+}

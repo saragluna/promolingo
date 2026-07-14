@@ -1,0 +1,86 @@
+@baseUrl = http://localhost:3000
+@image1 = ./samples/sushi-restaurant.jpg
+@image2 = ./samples/sushi-dish.jpg
+
+### Health check
+GET {{baseUrl}}/health
+Accept: application/json
+
+### List poster styles
+GET {{baseUrl}}/api/poster/styles
+Accept: application/json
+
+### Generate poster - minimal request
+# Replace @image1 with a real PNG, JPG, JPEG, or WEBP file path.
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="sushi-restaurant.jpg"
+Content-Type: image/jpeg
+
+< {{image1}}
+--debug-boundary--
+
+### Generate poster - full request with two reference images
+# Replace @image1 and @image2 with real PNG, JPG, JPEG, or WEBP file paths.
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="sushi-restaurant.jpg"
+Content-Type: image/jpeg
+
+< {{image1}}
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="sushi-dish.jpg"
+Content-Type: image/jpeg
+
+< {{image2}}
+--debug-boundary
+Content-Disposition: form-data; name="style"
+
+modern
+--debug-boundary
+Content-Disposition: form-data; name="restaurantName"
+
+Sakura Sushi Bar
+--debug-boundary
+Content-Disposition: form-data; name="prompt"
+
+Highlight fresh sushi platters, precise knife work, and a calm Japanese dining room atmosphere.
+--debug-boundary
+Content-Disposition: form-data; name="additionalDetails"
+
+Include a chef's omakase special callout, elegant plating, and warm lantern-style evening lighting.
+--debug-boundary--
+
+### Error case - missing image upload
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="style"
+
+modern
+--debug-boundary--
+
+### Error case - unsupported style
+# Replace @image1 with a real PNG, JPG, JPEG, or WEBP file path.
+POST {{baseUrl}}/api/poster/generate
+Accept: application/json
+Content-Type: multipart/form-data; boundary=debug-boundary
+
+--debug-boundary
+Content-Disposition: form-data; name="images"; filename="sushi-restaurant.jpg"
+Content-Type: image/jpeg
+
+< {{image1}}
+--debug-boundary
+Content-Disposition: form-data; name="style"
+
+not-a-style
+--debug-boundary--

@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.local
+
+# Generated posters (local storage driver)
+generated/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
