@@ -1,0 +1,195 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { VoiceInputController, VoiceInputError } from '../src/index.js';
+
+function createSpeechSdk({
+  results = [],
+  startError = null,
+  startGate = null,
+  canceled = null,
+} = {}) {
+  const instances = [];
+
+  class FakeRecognizer {
+    constructor() {
+      this.closed = false;
+      instances.push(this);
+    }
+
+    startContinuousRecognitionAsync(resolve, reject) {
+      if (startError) {
+        reject(startError);
+      } else if (startGate) {
+        startGate.then(resolve, reject);
+      } else {
+        resolve();
+      }
+    }
+
+    stopContinuousRecognitionAsync(resolve) {
+      for (const result of results) {
+        this.recognized?.(this, {
+          result: { ...result, reason: 'recognized' },
+        });
+      }
+      if (canceled) {
+        this.canceled?.(this, canceled);
+      }
+      resolve();
+    }
+
+    close() {
+      this.closed = true;
+    }
+  }
+
+  return {
+    instances,
+    sdk: {
+      SpeechConfig: {
+        fromAuthorizationToken: (token, region) => ({ token, region }),
+      },
+      AutoDetectSourceLanguageConfig: {
+        fromLanguages: (languages) => ({ languages }),
+      },
+      AutoDetectSourceLanguageResult: {
+        fromResult: (result) => ({ language: result.language }),
+      },
+      AudioConfig: {
+        fromDefaultMicrophoneInput: () => ({ microphone: true }),
+      },
+      SpeechRecognizer: {
+        FromConfig: () => new FakeRecognizer(),
+      },
+      ResultReason: {
+        RecognizedSpeech: 'recognized',
+      },
+    },
+  };
+}
+
+function tokenFetch(payload = {}) {
+  return async () =>
+    new Response(
+      JSON.stringify({
+        token: 'token',
+        region: 'japaneast',
+        languages: ['ja-JP', 'en-US'],
+        ...payload,
+      }),
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+}
+
+test('start and stop return combined final text and detected language', async () => {
+  const { sdk, instances } = createSpeechSdk({
+    results: [
+      { text: 'こんにちは', language: 'ja-JP' },
+      { text: 'おすすめです', language: 'ja-JP' },
+    ],
+  });
+  const states = [];
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch(),
+    onStateChange: (state) => states.push(state),
+  });
+
+  await voice.start();
+  const result = await voice.stop();
+
+  assert.deepEqual(result, {
+    text: 'こんにちは おすすめです',
+    detectedLanguage: 'ja-JP',
+    segments: [
+      { text: 'こんにちは', language: 'ja-JP' },
+      { text: 'おすすめです', language: 'ja-JP' },
+    ],
+  });
+  assert.deepEqual(states, ['starting', 'listening', 'stopping', 'idle']);
+  assert.equal(instances[0].closed, true);
+  assert.equal(voice.state, 'idle');
+});
+
+test('stop rejects when no speech was recognized and still closes resources', async () => {
+  const { sdk, instances } = createSpeechSdk();
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await voice.start();
+  await assert.rejects(
+    voice.stop(),
+    (error) => error instanceof VoiceInputError && error.code === 'NO_SPEECH',
+  );
+  assert.equal(instances[0].closed, true);
+  assert.equal(voice.state, 'idle');
+});
+
+test('Azure cancellation is returned as a normalized error', async () => {
+  const { sdk } = createSpeechSdk({
+    canceled: { errorDetails: 'connection dropped' },
+  });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await voice.start();
+  await assert.rejects(
+    voice.stop(),
+    (error) => error.code === 'RECOGNITION_CANCELED' && /connection dropped/.test(error.message),
+  );
+});
+
+test('invalid state transitions are rejected', async () => {
+  const { sdk } = createSpeechSdk();
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await assert.rejects(
+    voice.stop(),
+    (error) => error instanceof VoiceInputError && error.code === 'INVALID_STATE',
+  );
+  await voice.start();
+  await assert.rejects(voice.start(), (error) => error.code === 'INVALID_STATE');
+  await voice.cancel();
+});
+
+test('stop waits for recognition startup to support short push-to-talk presses', async () => {
+  let releaseStart;
+  const startGate = new Promise((resolve) => {
+    releaseStart = resolve;
+  });
+  const { sdk } = createSpeechSdk({
+    startGate,
+    results: [{ text: 'hello', language: 'en-US' }],
+  });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  const starting = voice.start();
+  await Promise.resolve();
+  const stopping = voice.stop();
+  releaseStart();
+
+  await starting;
+  assert.equal((await stopping).text, 'hello');
+});
+
+test('microphone permission errors are normalized and controller becomes reusable', async () => {
+  const { sdk, instances } = createSpeechSdk({ startError: 'NotAllowedError: permission denied' });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await assert.rejects(
+    voice.start(),
+    (error) => error.code === 'MICROPHONE_DENIED',
+  );
+  assert.equal(instances[0].closed, true);
+  assert.equal(voice.state, 'idle');
+});
+
+test('invalid token responses fail before microphone recognition starts', async () => {
+  const { sdk, instances } = createSpeechSdk();
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch({ languages: [] }),
+  });
+
+  await assert.rejects(voice.start(), (error) => error.code === 'TOKEN_FAILED');
+  assert.equal(instances.length, 0);
+  assert.equal(voice.state, 'idle');
+});

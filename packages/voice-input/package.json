@@ -1,0 +1,16 @@
+{
+  "name": "@promolingo/voice-input",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "microsoft-cognitiveservices-speech-sdk": ">=1.48.0"
+  }
+}

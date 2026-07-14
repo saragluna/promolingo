@@ -1,0 +1,167 @@
+import { test, before, after, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.AZURE_SPEECH_ENDPOINT = 'https://speech.example.com/';
+process.env.AZURE_SPEECH_KEY = '';
+process.env.AZURE_SPEECH_RESOURCE_ID =
+  '/subscriptions/test/resourceGroups/promolingo/providers/Microsoft.CognitiveServices/accounts/speech';
+process.env.AZURE_SPEECH_REGION = 'japaneast';
+process.env.AZURE_SPEECH_LANGUAGES = 'ja-JP, en-US, ja-JP, zh-CN';
+
+const { createApp } = await import('../src/app.js');
+const {
+  issueSpeechToken,
+  setSpeechTokenFetchForTesting,
+  setSpeechCredentialForTesting,
+  SpeechTokenError,
+} = await import('../src/services/speechToken.js');
+
+let server;
+let baseUrl;
+
+before(async () => {
+  const app = createApp();
+  await new Promise((resolve) => {
+    server = app.listen(0, resolve);
+  });
+  const { port } = server.address();
+  baseUrl = `http://127.0.0.1:${port}`;
+});
+
+afterEach(() => {
+  setSpeechTokenFetchForTesting();
+  setSpeechCredentialForTesting();
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+});
+
+test('GET /api/speech/token returns an OAuth token for browser Speech SDK', async () => {
+  setSpeechCredentialForTesting({
+    getToken: async (scope) => {
+      assert.equal(scope, 'https://cognitiveservices.azure.com/.default');
+      return {
+        token: 'entra-token',
+        expiresOnTimestamp: Date.now() + 60 * 60 * 1000,
+      };
+    },
+  });
+
+  const response = await fetch(`${baseUrl}/api/speech/token`);
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(
+    body.token,
+    'aad#/subscriptions/test/resourceGroups/promolingo/providers/Microsoft.CognitiveServices/accounts/speech#entra-token',
+  );
+  assert.equal(body.region, 'japaneast');
+  assert.deepEqual(body.languages, ['ja-JP', 'en-US', 'zh-CN']);
+  assert.ok(body.expiresInSeconds >= 3500 && body.expiresInSeconds <= 3540);
+});
+
+test('token service rejects missing configuration without making a request', async () => {
+  let called = false;
+  await assert.rejects(
+    issueSpeechToken({
+      speechConfig: {
+        endpoint: '',
+        apiKey: '',
+        resourceId: '',
+        region: '',
+        languages: [],
+      },
+      fetchImpl: async () => {
+        called = true;
+      },
+    }),
+    (error) => error instanceof SpeechTokenError && error.status === 503,
+  );
+  assert.equal(called, false);
+});
+
+test('token service hides upstream error details', async () => {
+  await assert.rejects(
+    issueSpeechToken({
+      speechConfig: {
+        endpoint: 'https://speech.example.com',
+        apiKey: 'secret',
+        resourceId: '',
+        region: 'japaneast',
+        languages: ['ja-JP'],
+      },
+      fetchImpl: async () => new Response('sensitive Azure response', { status: 401 }),
+    }),
+    (error) => {
+      assert.equal(error.status, 502);
+      assert.doesNotMatch(error.message, /sensitive|secret/i);
+      return true;
+    },
+  );
+});
+
+test('token service rejects an empty Azure token', async () => {
+  await assert.rejects(
+    issueSpeechToken({
+      speechConfig: {
+        endpoint: 'https://speech.example.com',
+        apiKey: 'secret',
+        resourceId: '',
+        region: 'japaneast',
+        languages: ['ja-JP'],
+      },
+      fetchImpl: async () => new Response('  '),
+    }),
+    /empty token/i,
+  );
+});
+
+test('OAuth is preferred when both a resource ID and a disabled key are configured', async () => {
+  let keyEndpointCalled = false;
+  const result = await issueSpeechToken({
+    speechConfig: {
+      endpoint: 'https://speech.example.com',
+      apiKey: 'disabled-key',
+      resourceId: '/subscriptions/test/resourceGroups/group/providers/Microsoft.CognitiveServices/accounts/speech',
+      region: 'japaneast',
+      languages: ['ja-JP'],
+    },
+    fetchImpl: async () => {
+      keyEndpointCalled = true;
+    },
+    credential: {
+      getToken: async () => ({ token: 'oauth-token' }),
+    },
+  });
+
+  assert.equal(keyEndpointCalled, false);
+  assert.match(result.token, /^aad#.*#oauth-token$/);
+  assert.equal(result.expiresInSeconds, 540);
+});
+
+test('OAuth credential failures are normalized without leaking details', async () => {
+  await assert.rejects(
+    issueSpeechToken({
+      speechConfig: {
+        endpoint: 'https://speech.example.com',
+        apiKey: '',
+        resourceId: '/subscriptions/test/resourceGroups/group/providers/Microsoft.CognitiveServices/accounts/speech',
+        region: 'japaneast',
+        languages: ['ja-JP'],
+      },
+      credential: {
+        getToken: async () => {
+          throw new Error('secret tenant information');
+        },
+      },
+    }),
+    (error) => {
+      assert.equal(error.status, 502);
+      assert.match(error.message, /OAuth authentication failed/);
+      assert.doesNotMatch(error.message, /secret tenant/i);
+      return true;
+    },
+  );
+});

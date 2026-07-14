@@ -32,6 +32,7 @@ photos.
   [Azure OpenAI image generation](https://learn.microsoft.com/azure/ai-services/openai/how-to/dall-e).
 - (Optional) An **Azure Storage** account if you want to store posters in Azure
   Blob Storage instead of on local disk.
+- An **Azure Speech** resource is required for browser voice input.
 
 ## Setup
 
@@ -55,6 +56,11 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `AZURE_OPENAI_API_KEY` | ⛔️/✅ | API key. Leave empty to use Microsoft Entra ID (`DefaultAzureCredential`). |
 | `AZURE_OPENAI_IMAGE_DEPLOYMENT` | ✅ | Deployment name of the image model (default `gpt-image-1`). |
 | `AZURE_OPENAI_API_VERSION` | | Azure OpenAI API version (default `2025-04-01-preview`). |
+| `AZURE_SPEECH_ENDPOINT` | ✅ for key auth | Resource endpoint used by the optional key-token fallback. |
+| `AZURE_SPEECH_KEY` | Optional | Speech resource key fallback. Leave empty when keys are disabled. |
+| `AZURE_SPEECH_RESOURCE_ID` | ✅ for OAuth | Full Azure resource ID. When set, OAuth is preferred over key authentication. |
+| `AZURE_SPEECH_REGION` | ✅ for voice | Speech resource region, such as `japaneast`. |
+| `AZURE_SPEECH_LANGUAGES` | | Comma-separated automatic language detection candidates. |
 | `POSTER_IMAGE_SIZE` | | Output size: `1024x1024`, `1024x1536`, `1536x1024`, `auto`. |
 | `POSTER_IMAGE_QUALITY` | | `low`, `medium`, `high`, or `auto`. |
 | `MAX_UPLOAD_FILES` | | Max number of reference images (default `5`). |
@@ -154,6 +160,38 @@ curl -X POST http://localhost:3000/api/menu/translate \
 
 Returns the list of supported target languages as `{ code, name }` entries.
 
+### `GET /api/speech/token`
+
+Returns a short-lived Azure Speech token for browser recognition. The response
+is marked `Cache-Control: no-store` and never contains the Speech resource key.
+
+```json
+{
+  "token": "...",
+  "region": "japaneast",
+  "languages": ["ja-JP", "en-US", "zh-CN"],
+  "expiresInSeconds": 3540
+}
+```
+
+The browser voice module in `packages/voice-input` consumes this endpoint.
+
+#### Azure Speech OAuth
+
+When resource keys are disabled, set `AZURE_SPEECH_RESOURCE_ID` and leave
+`AZURE_SPEECH_KEY` empty. The server uses `DefaultAzureCredential` with the
+`https://cognitiveservices.azure.com/.default` scope and returns a wrapped
+Speech authorization token; the Entra access token is never stored.
+
+For local development, run `az login`. In Azure, assign the app's managed
+identity the **Cognitive Services Speech User** role on the Speech resource.
+Service-principal authentication is also supported through the standard
+`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, and `AZURE_CLIENT_SECRET` variables.
+
+The Speech resource must have a custom domain enabled for Microsoft Entra
+authentication. The configured endpoint should look like
+`https://YOUR-RESOURCE.cognitiveservices.azure.com/`.
+
 ### `GET /health`
 
 Health check, returns `{ "status": "ok" }`.
@@ -184,11 +222,13 @@ server/
 │   ├── config.js               # Environment configuration
 │   ├── routes/
 │   │   ├── poster.js           # Poster API routes + upload handling
-│   │   └── menu.js             # Menu translation API routes
+│   │   ├── menu.js             # Menu translation API routes
+│   │   └── speech.js           # Short-lived Speech token API
 │   └── services/
 │       ├── foundryClient.js    # Azure AI Foundry image generation
 │       ├── prompt.js           # Prompt composition + style validation
 │       ├── menu.js             # Menu languages + translation prompt
+│       ├── speechToken.js      # Azure Speech OAuth / key authorization
 │       └── storage.js          # Local / Azure Blob storage
 └── test/                       # Tests (node:test)
 ```

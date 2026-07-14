@@ -14,7 +14,7 @@ The frontend has not been committed yet, so browser behavior must remain framewo
 
 ## Architecture
 
-The browser uses the Azure Speech JavaScript SDK to capture microphone audio and stream it directly to Azure Speech. The PromoLingo backend keeps the Azure subscription key private and exposes a short-lived token endpoint for the browser.
+The browser uses the Azure Speech JavaScript SDK to capture microphone audio and stream it directly to Azure Speech. The PromoLingo backend uses Microsoft Entra ID by default and exposes a short-lived authorization endpoint for the browser. A resource-key exchange remains available as an optional compatibility fallback.
 
 ```text
 Voice button
@@ -37,7 +37,8 @@ The backend never receives or stores microphone audio.
 Extend `server/src/config.js` with:
 
 - `AZURE_SPEECH_ENDPOINT`: resource endpoint used to issue a token.
-- `AZURE_SPEECH_KEY`: secret subscription key, available only on the server.
+- `AZURE_SPEECH_KEY`: optional subscription-key fallback, available only on the server.
+- `AZURE_SPEECH_RESOURCE_ID`: full Azure resource ID used to construct the Speech OAuth authorization token.
 - `AZURE_SPEECH_REGION`: Azure region required by the browser Speech SDK.
 - `AZURE_SPEECH_LANGUAGES`: comma-separated language candidates.
 
@@ -45,7 +46,7 @@ The default candidate languages are `ja-JP,en-US,zh-CN,ko-KR,fr-FR,de-DE,es-ES`.
 
 ### Token service
 
-`server/src/services/speechToken.js` requests a short-lived token from the resource-specific `/sts/v1.0/issueToken` endpoint. It validates configuration, converts Azure failures into controlled errors, and supports dependency injection for tests.
+`server/src/services/speechToken.js` uses `DefaultAzureCredential` to request an Entra token for the Cognitive Services scope. It wraps the result as `aad#<resource-id>#<token>`, as required by Speech SDK authentication. If no resource ID is configured and a key is present, it requests a short-lived token from the resource-specific `/sts/v1.0/issueToken` endpoint. It validates configuration, converts Azure failures into controlled errors, and supports dependency injection for tests.
 
 ### API route
 
@@ -108,7 +109,8 @@ The controller always closes the Azure recognizer when recognition stops, fails,
 
 ## Security and Privacy
 
-- The Azure Speech key remains server-side.
+- Microsoft Entra authentication is preferred, so resource keys can remain disabled.
+- If key fallback is used, the Azure Speech key remains server-side.
 - Token responses are not cached.
 - The server does not proxy or persist audio.
 - Error responses do not reveal Azure credentials or raw upstream bodies.
