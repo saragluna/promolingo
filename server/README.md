@@ -222,6 +222,20 @@ npm test
 The tests use a mocked Azure client and the local storage driver, so they run
 without any Azure credentials.
 
+To exercise the real Speech service with small 16 kHz mono WAV fixtures, first
+authenticate with `az login` (or configure a supported service principal), then
+run:
+
+```bash
+npm run test:speech-live
+```
+
+This explicit live suite is not included in `npm test`. It calls the existing
+`GET /api/speech/token` route and verifies English, Mandarin, and Japanese
+automatic language identification plus transcription. A silent fixture verifies
+the expected `NoMatch` response. The assertions allow punctuation differences
+but require the expected locale and at least one spoken keyword.
+
 ## Project structure
 
 ```
@@ -240,5 +254,6 @@ server/
 │       ├── menu.js             # Menu languages + translation prompt
 │       ├── speechToken.js      # Azure Speech OAuth / key authorization
 │       └── storage.js          # Local / Azure Blob storage
-└── test/                       # Tests (node:test)
+├── test/                       # Offline tests (node:test)
+└── live-test/                  # Explicit real Azure Speech tests + WAV fixtures
 ```
