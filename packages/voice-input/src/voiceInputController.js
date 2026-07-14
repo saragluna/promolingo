@@ -7,6 +7,7 @@ const STATES = Object.freeze({
 });
 
 const ACTIVE_UTTERANCE_GRACE_MS = 1500;
+const TOKEN_EXPIRY_SAFETY_MS = 60_000;
 
 export class VoiceInputError extends Error {
   constructor(code, message, cause) {
@@ -21,6 +22,7 @@ export class VoiceInputController {
     speechSdk,
     tokenUrl = '/api/speech/token',
     fetchImpl = globalThis.fetch,
+    initialToken = null,
     microphoneDeviceId = '',
     onStateChange = () => {},
     onDiagnostic = () => {},
@@ -39,6 +41,11 @@ export class VoiceInputController {
     // otherwise throw "Illegal invocation" before any HTTP request is sent.
     this.fetchImpl = fetchImpl.bind(globalThis);
     this.microphoneDeviceId = microphoneDeviceId;
+    this.cachedToken = null;
+    this.cachedTokenExpiresAt = 0;
+    if (this.#isValidToken(initialToken)) {
+      this.#cacheToken(initialToken);
+    }
     this.onStateChange = onStateChange;
     this.onDiagnostic = onDiagnostic;
     this.state = STATES.IDLE;
@@ -256,6 +263,10 @@ export class VoiceInputController {
   }
 
   async #fetchToken() {
+    if (this.cachedToken && Date.now() < this.cachedTokenExpiresAt) {
+      return this.cachedToken;
+    }
+
     let response;
     try {
       response = await this.fetchImpl(this.tokenUrl, {
@@ -271,15 +282,26 @@ export class VoiceInputController {
     }
 
     const payload = await response.json();
-    if (
-      !payload?.token ||
-      !payload?.region ||
-      !Array.isArray(payload.languages) ||
-      payload.languages.length === 0
-    ) {
+    if (!this.#isValidToken(payload)) {
       throw new VoiceInputError('TOKEN_FAILED', 'Speech token response is invalid');
     }
+    this.#cacheToken(payload);
     return payload;
+  }
+
+  #isValidToken(payload) {
+    return Boolean(
+      payload?.token &&
+        payload?.region &&
+        Array.isArray(payload.languages) &&
+        payload.languages.length > 0,
+    );
+  }
+
+  #cacheToken(payload) {
+    const expiresInMs = Math.max(0, Number(payload.expiresInSeconds) || 0) * 1000;
+    this.cachedToken = payload;
+    this.cachedTokenExpiresAt = Date.now() + Math.max(0, expiresInMs - TOKEN_EXPIRY_SAFETY_MS);
   }
 
   #startRecognizer() {

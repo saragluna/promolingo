@@ -39,6 +39,7 @@ const stateLabels = {
 
 let voice = null;
 let serviceReady = false;
+let serviceTokenInfo = null;
 let activeMode = 'toggle';
 let operation = Promise.resolve();
 
@@ -90,6 +91,7 @@ function createVoice() {
   voice = new VoiceInputController({
     speechSdk: window.SpeechSDK,
     tokenUrl: '/api/speech/token',
+    initialToken: serviceTokenInfo,
     microphoneDeviceId: elements.microphoneSelect.value,
     onStateChange: updateControls,
     onDiagnostic: handleDiagnostic,
@@ -222,7 +224,10 @@ async function startRecognition() {
   clearError();
   clearResult();
   resetDiagnostics();
+  const startedAt = performance.now();
   await voice.start();
+  const connectionSeconds = (performance.now() - startedAt) / 1000;
+  elements.azureSessionText.textContent = `会话已连接 · ${connectionSeconds.toFixed(2)}s`;
 }
 
 async function stopRecognition() {
@@ -233,6 +238,7 @@ async function stopRecognition() {
 
 async function checkService() {
   serviceReady = false;
+  serviceTokenInfo = null;
   elements.serviceStatus.dataset.tone = 'checking';
   elements.serviceStatusText.textContent = '正在检查 Token 服务';
   updateControls();
@@ -261,6 +267,7 @@ async function checkService() {
     }
 
     elements.candidateLanguages.textContent = tokenInfo.languages.join(', ');
+    serviceTokenInfo = tokenInfo;
     elements.serviceStatus.dataset.tone = 'ready';
     elements.serviceStatusText.textContent = `Azure 已就绪 · ${tokenInfo.region}`;
     serviceReady = true;

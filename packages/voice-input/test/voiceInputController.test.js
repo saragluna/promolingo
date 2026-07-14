@@ -240,6 +240,31 @@ test('uses the selected browser microphone instead of the system default', async
   assert.equal(microphoneConfigs[0].deviceId, 'external-microphone');
 });
 
+test('reuses a valid token fetched while the page checks service readiness', async () => {
+  const { sdk } = createSpeechSdk({
+    results: [{ text: '你好', language: 'zh-CN' }],
+  });
+  let fetchCalls = 0;
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    initialToken: {
+      token: 'ready-token',
+      region: 'japaneast',
+      languages: ['ja-JP', 'en-US', 'zh-CN', 'ko-KR'],
+      expiresInSeconds: 3500,
+    },
+    fetchImpl: async () => {
+      fetchCalls += 1;
+      return tokenFetch()();
+    },
+  });
+
+  await voice.start();
+  await voice.stop();
+
+  assert.equal(fetchCalls, 0);
+});
+
 test('stop rejects when no speech was recognized and still closes resources', async () => {
   const { sdk, instances } = createSpeechSdk();
   const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
