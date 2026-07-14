@@ -285,6 +285,73 @@ h2 {
   text-align: center;
 }
 
+.audio-diagnostics {
+  max-width: 620px;
+  margin: 4px auto 0;
+  padding: 16px;
+  border: 1px solid #dfe3d7;
+  border-radius: 14px;
+  background: #f8f9f4;
+}
+
+.diagnostic-heading {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.diagnostic-heading span,
+.diagnostic-heading strong {
+  display: block;
+}
+
+.diagnostic-heading span {
+  margin-bottom: 4px;
+  color: #7b8176;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.diagnostic-heading strong {
+  font-size: 13px;
+}
+
+.level-meter {
+  height: 7px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e2e5dc;
+}
+
+.level-meter span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #629566;
+  transition: width 80ms linear;
+}
+
+.audio-diagnostics p {
+  margin: 10px 0 0;
+  color: #777e73;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.audio-diagnostics[data-tone="active"] {
+  border-color: #a9c6a9;
+  background: #f3faf3;
+}
+
+.audio-diagnostics[data-tone="error"] {
+  border-color: #e4c2b9;
+  background: #fff5f2;
+}
+
 .error-panel {
   align-items: center;
   justify-content: space-between;

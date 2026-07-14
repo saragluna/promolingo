@@ -8,6 +8,7 @@ function createSpeechSdk({
   startGate = null,
   canceled = null,
   resultsAfterStopCallback = false,
+  noMatchReason = null,
 } = {}) {
   const instances = [];
 
@@ -29,10 +30,25 @@ function createSpeechSdk({
 
     stopContinuousRecognitionAsync(resolve) {
       const emitFinalEvents = () => {
+        this.sessionStarted?.(this, {});
+        if (results.length > 0 || noMatchReason !== null) {
+          this.speechStartDetected?.(this, {});
+        }
         for (const result of results) {
           this.recognized?.(this, {
             result: { ...result, reason: 'recognized' },
           });
+        }
+        if (noMatchReason !== null) {
+          this.recognizing?.(this, {
+            result: { text: '' },
+          });
+          this.recognized?.(this, {
+            result: { reason: 'no-match', noMatchReason },
+          });
+        }
+        if (results.length > 0 || noMatchReason !== null) {
+          this.speechEndDetected?.(this, {});
         }
         if (canceled) {
           this.canceled?.(this, canceled);
@@ -66,6 +82,14 @@ function createSpeechSdk({
       AutoDetectSourceLanguageResult: {
         fromResult: (result) => ({ language: result.language }),
       },
+      NoMatchDetails: {
+        fromResult: (result) => ({ reason: result.noMatchReason }),
+      },
+      NoMatchReason: {
+        NotRecognized: 0,
+        InitialSilenceTimeout: 1,
+        InitialBabbleTimeout: 2,
+      },
       AudioConfig: {
         fromDefaultMicrophoneInput: () => ({ microphone: true }),
       },
@@ -73,6 +97,7 @@ function createSpeechSdk({
         FromConfig: () => new FakeRecognizer(),
       },
       ResultReason: {
+        NoMatch: 'no-match',
         RecognizedSpeech: 'recognized',
       },
     },
@@ -147,6 +172,40 @@ test('stop waits for final recognized events after the SDK stop callback', async
 
   assert.equal(result.text, 'おすすめです');
   assert.equal(result.detectedLanguage, 'ja-JP');
+});
+
+test('NoMatch details distinguish speech that Azure could not recognize', async () => {
+  const { sdk } = createSpeechSdk({ noMatchReason: 0 });
+  const diagnostics = [];
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch(),
+    onDiagnostic: (event) => diagnostics.push(event),
+  });
+
+  await voice.start();
+  await assert.rejects(
+    voice.stop(),
+    (error) =>
+      error instanceof VoiceInputError &&
+      error.code === 'SPEECH_NOT_RECOGNIZED' &&
+      /detected speech/i.test(error.message),
+  );
+  assert.ok(diagnostics.some((event) => event.type === 'speech-start-detected'));
+  assert.ok(
+    diagnostics.some((event) => event.type === 'no-match' && event.reason === 0),
+  );
+});
+
+test('initial silence timeout reports that Azure did not receive speech', async () => {
+  const { sdk } = createSpeechSdk({ noMatchReason: 1 });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await voice.start();
+  await assert.rejects(
+    voice.stop(),
+    (error) => error.code === 'INITIAL_SILENCE_TIMEOUT',
+  );
 });
 
 test('Azure cancellation is returned as a normalized error', async () => {

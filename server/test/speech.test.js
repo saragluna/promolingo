@@ -72,6 +72,8 @@ test('GET /speech-debug/ serves the standalone browser harness', async () => {
   assert.match(html, /PromoLingo Speech Debug/);
   assert.match(html, /jsbrowserpackageraw/);
   assert.match(html, /\/speech-debug\/speech-debug\.js/);
+  assert.match(html, /id="micLevelFill"/);
+  assert.match(html, /id="azureSignalText"/);
 });
 
 test('GET /speech-debug/voice-input/index.js exposes the reusable controller', async () => {

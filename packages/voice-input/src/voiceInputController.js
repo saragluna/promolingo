@@ -20,6 +20,7 @@ export class VoiceInputController {
     tokenUrl = '/api/speech/token',
     fetchImpl = globalThis.fetch,
     onStateChange = () => {},
+    onDiagnostic = () => {},
   } = {}) {
     if (!speechSdk) {
       throw new VoiceInputError('UNSUPPORTED', 'Azure Speech SDK is required');
@@ -35,6 +36,7 @@ export class VoiceInputController {
     // otherwise throw "Illegal invocation" before any HTTP request is sent.
     this.fetchImpl = fetchImpl.bind(globalThis);
     this.onStateChange = onStateChange;
+    this.onDiagnostic = onDiagnostic;
     this.state = STATES.IDLE;
     this.recognizer = null;
     this.segments = [];
@@ -42,6 +44,7 @@ export class VoiceInputController {
     this.startPromise = null;
     this.sessionStoppedPromise = null;
     this.resolveSessionStopped = null;
+    this.noMatchReason = null;
   }
 
   async start() {
@@ -63,6 +66,7 @@ export class VoiceInputController {
     this.#setState(STATES.STARTING);
     this.segments = [];
     this.cancellationError = null;
+    this.noMatchReason = null;
 
     try {
       const token = await this.#fetchToken();
@@ -105,7 +109,7 @@ export class VoiceInputController {
         throw this.cancellationError;
       }
       if (this.segments.length === 0) {
-        throw new VoiceInputError('NO_SPEECH', 'No speech was recognized');
+        throw this.#createNoSpeechError();
       }
 
       return {
@@ -151,9 +155,37 @@ export class VoiceInputController {
       this.resolveSessionStopped = resolve;
     });
 
+    this.recognizer.sessionStarted = () => {
+      this.#emitDiagnostic('session-started');
+    };
+
+    this.recognizer.speechStartDetected = () => {
+      this.#emitDiagnostic('speech-start-detected');
+    };
+
+    this.recognizer.speechEndDetected = () => {
+      this.#emitDiagnostic('speech-end-detected');
+    };
+
+    this.recognizer.recognizing = (_sender, event) => {
+      const text = event?.result?.text?.trim() || '';
+      this.#emitDiagnostic('recognizing', { text });
+    };
+
     this.recognizer.recognized = (_sender, event) => {
       const result = event?.result;
       const text = result?.text?.trim();
+      if (result?.reason === this.speechSdk.ResultReason.NoMatch) {
+        let reason = null;
+        try {
+          reason = this.speechSdk.NoMatchDetails.fromResult(result).reason;
+        } catch {
+          // The generic NO_SPEECH fallback remains available for older SDKs.
+        }
+        this.noMatchReason = reason;
+        this.#emitDiagnostic('no-match', { reason });
+        return;
+      }
       if (result?.reason !== this.speechSdk.ResultReason.RecognizedSpeech || !text) {
         return;
       }
@@ -165,6 +197,7 @@ export class VoiceInputController {
         // A transcription is still useful if Azure omits the language property.
       }
       this.segments.push({ text, language });
+      this.#emitDiagnostic('recognized', { text, language });
     };
 
     this.recognizer.canceled = (_sender, event) => {
@@ -176,6 +209,7 @@ export class VoiceInputController {
     };
 
     this.recognizer.sessionStopped = () => {
+      this.#emitDiagnostic('session-stopped');
       this.resolveSessionStopped?.();
     };
   }
@@ -230,6 +264,37 @@ export class VoiceInputController {
         resolve();
       });
     });
+  }
+
+  #createNoSpeechError() {
+    const reasons = this.speechSdk.NoMatchReason || {};
+    if (this.noMatchReason === reasons.InitialSilenceTimeout) {
+      return new VoiceInputError(
+        'INITIAL_SILENCE_TIMEOUT',
+        'Azure did not receive speech before the initial silence timeout',
+      );
+    }
+    if (this.noMatchReason === reasons.InitialBabbleTimeout) {
+      return new VoiceInputError(
+        'INITIAL_BABBLE_TIMEOUT',
+        'Azure received noise but could not detect speech',
+      );
+    }
+    if (this.noMatchReason === reasons.NotRecognized) {
+      return new VoiceInputError(
+        'SPEECH_NOT_RECOGNIZED',
+        'Azure detected speech but could not recognize it',
+      );
+    }
+    return new VoiceInputError('NO_SPEECH', 'No speech was recognized');
+  }
+
+  #emitDiagnostic(type, details = {}) {
+    try {
+      this.onDiagnostic({ type, ...details });
+    } catch {
+      // Diagnostics are observational and must never interrupt recognition.
+    }
   }
 
   #closeRecognizer() {
