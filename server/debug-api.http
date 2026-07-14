@@ -1,7 +1,7 @@
 @baseUrl = http://localhost:3000
 @image1 = ./samples/sushi-restaurant.jpg
 @image2 = ./samples/sushi-dish.jpg
-@menuImage = ./samples/sushi-restaurant.jpg
+@menuImage = ./samples/menu-english.png
 
 ### Health check
 GET {{baseUrl}}/health
@@ -91,14 +91,13 @@ GET {{baseUrl}}/api/menu/languages
 Accept: application/json
 
 ### Translate menu image to French
-# Replace @menuImage with a real PNG, JPG, JPEG, or WEBP menu file path.
 POST {{baseUrl}}/api/menu/translate
 Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
 
 --debug-boundary
-Content-Disposition: form-data; name="image"; filename="menu.jpg"
-Content-Type: image/jpeg
+Content-Disposition: form-data; name="image"; filename="menu-english.png"
+Content-Type: image/png
 
 < {{menuImage}}
 --debug-boundary
@@ -108,14 +107,13 @@ fr
 --debug-boundary--
 
 ### Error case - unsupported target language
-# Replace @menuImage with a real PNG, JPG, JPEG, or WEBP menu file path.
 POST {{baseUrl}}/api/menu/translate
 Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
 
 --debug-boundary
-Content-Disposition: form-data; name="image"; filename="menu.jpg"
-Content-Type: image/jpeg
+Content-Disposition: form-data; name="image"; filename="menu-english.png"
+Content-Type: image/png
 
 < {{menuImage}}
 --debug-boundary
