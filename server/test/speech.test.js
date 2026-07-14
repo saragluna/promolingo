@@ -64,6 +64,54 @@ test('GET /api/speech/token returns an OAuth token for browser Speech SDK', asyn
   assert.ok(body.expiresInSeconds >= 3500 && body.expiresInSeconds <= 3540);
 });
 
+test('token service reuses a valid Entra token across requests', async () => {
+  let getTokenCalls = 0;
+  const credential = {
+    getToken: async () => {
+      getTokenCalls += 1;
+      return {
+        token: 'cached-entra-token',
+        expiresOnTimestamp: Date.now() + 60 * 60 * 1000,
+      };
+    },
+  };
+  setSpeechCredentialForTesting(credential);
+
+  const first = await issueSpeechToken();
+  const second = await issueSpeechToken();
+
+  assert.equal(getTokenCalls, 1);
+  assert.equal(first.token, second.token);
+  assert.ok(second.expiresInSeconds <= first.expiresInSeconds);
+});
+
+test('token service coalesces concurrent Entra token refreshes', async () => {
+  let getTokenCalls = 0;
+  let releaseToken;
+  const tokenGate = new Promise((resolve) => {
+    releaseToken = resolve;
+  });
+  setSpeechCredentialForTesting({
+    getToken: async () => {
+      getTokenCalls += 1;
+      await tokenGate;
+      return {
+        token: 'shared-entra-token',
+        expiresOnTimestamp: Date.now() + 60 * 60 * 1000,
+      };
+    },
+  });
+
+  const first = issueSpeechToken();
+  const second = issueSpeechToken();
+  await Promise.resolve();
+  assert.equal(getTokenCalls, 1);
+  releaseToken();
+
+  const [firstResult, secondResult] = await Promise.all([first, second]);
+  assert.equal(firstResult.token, secondResult.token);
+});
+
 test('GET /speech-debug/ serves the standalone browser harness', async () => {
   const response = await fetch(`${baseUrl}/speech-debug/`);
   const html = await response.text();

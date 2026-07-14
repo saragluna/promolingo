@@ -6,6 +6,9 @@ const AZURE_COGNITIVE_SCOPE = 'https://cognitiveservices.azure.com/.default';
 const EXPIRY_SAFETY_SECONDS = 60;
 let requestImpl = globalThis.fetch;
 let credentialImpl = null;
+let defaultCredentialImpl = null;
+let entraTokenCache = null;
+let entraTokenRequest = null;
 
 export class SpeechTokenError extends Error {
   constructor(message, status = 502) {
@@ -76,6 +79,47 @@ async function issueEntraToken(resourceId, credential) {
   };
 }
 
+function cachedAuthorization(cache) {
+  const remainingSeconds = Math.floor((cache.expiresAt - Date.now()) / 1000);
+  if (remainingSeconds < 1) return null;
+  return { token: cache.token, expiresInSeconds: remainingSeconds };
+}
+
+async function issueCachedEntraToken(resourceId, credential) {
+  if (
+    entraTokenCache?.resourceId === resourceId &&
+    entraTokenCache.credential === credential
+  ) {
+    const authorization = cachedAuthorization(entraTokenCache);
+    if (authorization) return authorization;
+    entraTokenCache = null;
+  }
+
+  if (
+    entraTokenRequest?.resourceId === resourceId &&
+    entraTokenRequest.credential === credential
+  ) {
+    return entraTokenRequest.promise;
+  }
+
+  const request = issueEntraToken(resourceId, credential).then((authorization) => {
+    entraTokenCache = {
+      resourceId,
+      credential,
+      token: authorization.token,
+      expiresAt: Date.now() + authorization.expiresInSeconds * 1000,
+    };
+    return authorization;
+  });
+  entraTokenRequest = { resourceId, credential, promise: request };
+
+  try {
+    return await request;
+  } finally {
+    if (entraTokenRequest?.promise === request) entraTokenRequest = null;
+  }
+}
+
 export async function issueSpeechToken({
   speechConfig = config.speech,
   fetchImpl = requestImpl,
@@ -90,7 +134,10 @@ export async function issueSpeechToken({
   // Prefer keyless OAuth whenever a resource ID is configured. This avoids
   // accidentally trying a disabled key when both values are present.
   const authorization = resourceId
-    ? await issueEntraToken(resourceId, credential || new DefaultAzureCredential())
+    ? await issueCachedEntraToken(
+        resourceId,
+        credential || (defaultCredentialImpl ||= new DefaultAzureCredential()),
+      )
     : apiKey
       ? await issueKeyToken(endpoint, apiKey, fetchImpl)
       : null;
@@ -112,4 +159,6 @@ export function setSpeechTokenFetchForTesting(fetchImpl) {
 
 export function setSpeechCredentialForTesting(credential) {
   credentialImpl = credential || null;
+  entraTokenCache = null;
+  entraTokenRequest = null;
 }

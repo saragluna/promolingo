@@ -183,7 +183,12 @@ the automatic language candidate configuration to the SDK.
 When resource keys are disabled, set `AZURE_SPEECH_RESOURCE_ID` and leave
 `AZURE_SPEECH_KEY` empty. The server uses `DefaultAzureCredential` with the
 `https://cognitiveservices.azure.com/.default` scope and returns a wrapped
-Speech authorization token; the Entra access token is never stored.
+Speech authorization token; the Entra access token is never logged or persisted.
+
+The server caches the wrapped Entra token in process memory until its safe
+expiry and coalesces concurrent refresh requests. The browser also reuses the
+returned short-lived token until one minute before expiry. Tokens are never
+written to disk or browser storage.
 
 For local development, run `az login`. In Azure, assign the app's managed
 identity the **Cognitive Services Speech User** role on the Speech resource.
