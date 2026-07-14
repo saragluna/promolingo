@@ -7,6 +7,18 @@ export function createApp() {
   const app = express();
 
   app.use(express.json());
+  app.use((req, res, next) => {
+    const startedAt = process.hrtime.bigint();
+
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+      console.log(
+        `${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs.toFixed(1)}ms`,
+      );
+    });
+
+    next();
+  });
 
   // Health check.
   app.get('/health', (req, res) => {
@@ -31,7 +43,7 @@ export function createApp() {
   app.use((err, req, res, next) => {
     const status = err instanceof HttpError ? err.status : err.status || 500;
     if (status >= 500) {
-      console.error(err);
+      console.error(`${req.method} ${req.originalUrl} failed with ${status}:`, err);
     }
     res.status(status).json({ error: err.message || 'Internal server error' });
   });
