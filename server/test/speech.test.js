@@ -62,6 +62,26 @@ test('GET /api/speech/token returns an OAuth token for browser Speech SDK', asyn
   assert.ok(body.expiresInSeconds >= 3500 && body.expiresInSeconds <= 3540);
 });
 
+test('GET /speech-debug/ serves the standalone browser harness', async () => {
+  const response = await fetch(`${baseUrl}/speech-debug/`);
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/html/);
+  assert.match(html, /PromoLingo Speech Debug/);
+  assert.match(html, /jsbrowserpackageraw/);
+  assert.match(html, /\/speech-debug\/speech-debug\.js/);
+});
+
+test('GET /speech-debug/voice-input/index.js exposes the reusable controller', async () => {
+  const response = await fetch(`${baseUrl}/speech-debug/voice-input/index.js`);
+  const source = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /javascript/);
+  assert.match(source, /VoiceInputController/);
+});
+
 test('token service rejects missing configuration without making a request', async () => {
   let called = false;
   await assert.rejects(

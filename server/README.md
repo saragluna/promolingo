@@ -196,6 +196,14 @@ authentication. The configured endpoint should look like
 
 Health check, returns `{ "status": "ok" }`.
 
+### Speech browser debug page
+
+Start the server and open `http://localhost:3000/speech-debug/`. The standalone
+page checks OAuth token readiness, supports click-to-toggle and push-to-talk,
+and displays the detected language, final transcript, segments, and normalized
+errors. It loads the browser Speech SDK from Microsoft's official package URL
+and does not display or log authorization tokens.
+
 ## Storage
 
 - **local** (default): posters are written to `LOCAL_STORAGE_DIR` and served from

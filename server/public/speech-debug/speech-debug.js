@@ -1,0 +1,221 @@
+import { VoiceInputController } from '/speech-debug/voice-input/index.js';
+
+const elements = {
+  serviceStatus: document.querySelector('#serviceStatus'),
+  serviceStatusText: document.querySelector('#serviceStatusText'),
+  statePill: document.querySelector('#statePill'),
+  stateText: document.querySelector('#stateText'),
+  modeSwitch: document.querySelector('#modeSwitch'),
+  modeInputs: [...document.querySelectorAll('input[name="mode"]')],
+  micButton: document.querySelector('#micButton'),
+  micButtonText: document.querySelector('#micButtonText'),
+  interactionHint: document.querySelector('#interactionHint'),
+  errorPanel: document.querySelector('#errorPanel'),
+  errorCode: document.querySelector('#errorCode'),
+  errorMessage: document.querySelector('#errorMessage'),
+  retryButton: document.querySelector('#retryButton'),
+  clearButton: document.querySelector('#clearButton'),
+  detectedLanguage: document.querySelector('#detectedLanguage'),
+  candidateLanguages: document.querySelector('#candidateLanguages'),
+  transcript: document.querySelector('#transcript'),
+  segmentsOutput: document.querySelector('#segmentsOutput'),
+  segmentsDetails: document.querySelector('#segmentsDetails'),
+};
+
+const stateLabels = {
+  idle: '准备就绪',
+  starting: '正在连接',
+  listening: '正在聆听',
+  stopping: '正在完成转写',
+  error: '识别失败',
+};
+
+let voice = null;
+let serviceReady = false;
+let activeMode = 'toggle';
+let operation = Promise.resolve();
+
+function enqueue(task) {
+  operation = operation.then(task).catch(showError);
+  return operation;
+}
+
+function updateControls(state = voice?.state || 'idle') {
+  elements.statePill.dataset.state = state;
+  elements.stateText.textContent = stateLabels[state] || state;
+  elements.micButton.dataset.listening = String(state === 'listening');
+  elements.micButton.dataset.active = String(state === 'starting' || state === 'listening');
+
+  const busy = state === 'starting' || state === 'stopping';
+  elements.modeSwitch.setAttribute('aria-disabled', String(state !== 'idle'));
+  elements.modeInputs.forEach((input) => {
+    input.disabled = state !== 'idle';
+  });
+  elements.micButton.disabled = !serviceReady || state === 'stopping';
+
+  if (!serviceReady) {
+    elements.micButtonText.textContent = '等待服务';
+  } else if (state === 'starting') {
+    elements.micButtonText.textContent = '正在连接…';
+  } else if (state === 'stopping') {
+    elements.micButtonText.textContent = '正在转写…';
+  } else if (activeMode === 'hold') {
+    elements.micButtonText.textContent = state === 'listening' ? '松开停止' : '按住说话';
+  } else {
+    elements.micButtonText.textContent = state === 'listening' ? '停止并转写' : '开始录音';
+  }
+
+  elements.micButton.setAttribute('aria-busy', String(busy));
+}
+
+function setMode(mode) {
+  activeMode = mode;
+  elements.interactionHint.textContent =
+    mode === 'hold'
+      ? '按住按钮开始说话，松开后停止并返回最终文字。'
+      : '点击一次开始说话，再点击一次停止并返回文字。';
+  updateControls();
+}
+
+function clearError() {
+  elements.errorPanel.hidden = true;
+  elements.errorCode.textContent = '';
+  elements.errorMessage.textContent = '';
+}
+
+function showError(error) {
+  const code = error?.code || 'UNEXPECTED_ERROR';
+  const message = error?.message || String(error || '未知错误');
+  elements.errorCode.textContent = code;
+  elements.errorMessage.textContent = message;
+  elements.errorPanel.hidden = false;
+  updateControls();
+}
+
+function clearResult() {
+  elements.detectedLanguage.textContent = '—';
+  elements.transcript.dataset.empty = 'true';
+  elements.transcript.textContent = '停止录音后，最终文字会显示在这里。';
+  elements.segmentsOutput.textContent = '[]';
+  elements.segmentsDetails.open = false;
+}
+
+function showResult(result) {
+  elements.detectedLanguage.textContent = result.detectedLanguage || '未识别';
+  elements.transcript.dataset.empty = 'false';
+  elements.transcript.textContent = result.text;
+  elements.segmentsOutput.textContent = JSON.stringify(result.segments, null, 2);
+}
+
+async function startRecognition() {
+  if (!voice || voice.state !== 'idle') return;
+  clearError();
+  clearResult();
+  await voice.start();
+}
+
+async function stopRecognition() {
+  if (!voice || (voice.state !== 'listening' && voice.state !== 'starting')) return;
+  const result = await voice.stop();
+  showResult(result);
+}
+
+async function checkService() {
+  serviceReady = false;
+  elements.serviceStatus.dataset.tone = 'checking';
+  elements.serviceStatusText.textContent = '正在检查 Token 服务';
+  updateControls();
+  clearError();
+
+  if (!window.SpeechSDK) {
+    elements.serviceStatus.dataset.tone = 'error';
+    elements.serviceStatusText.textContent = 'Speech SDK 加载失败';
+    showError({ code: 'SDK_LOAD_FAILED', message: '无法加载 Microsoft Speech SDK。' });
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/speech/token', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || `Token 服务返回 ${response.status}`);
+    }
+
+    const tokenInfo = await response.json();
+    if (!tokenInfo.region || !Array.isArray(tokenInfo.languages)) {
+      throw new Error('Token 服务响应缺少 Region 或候选语言。');
+    }
+
+    elements.candidateLanguages.textContent = tokenInfo.languages.join(', ');
+    elements.serviceStatus.dataset.tone = 'ready';
+    elements.serviceStatusText.textContent = `Azure 已就绪 · ${tokenInfo.region}`;
+    serviceReady = true;
+    voice = new VoiceInputController({
+      speechSdk: window.SpeechSDK,
+      tokenUrl: '/api/speech/token',
+      onStateChange: updateControls,
+    });
+    updateControls();
+  } catch (error) {
+    elements.serviceStatus.dataset.tone = 'error';
+    elements.serviceStatusText.textContent = 'Token 服务不可用';
+    showError({ code: 'TOKEN_CHECK_FAILED', message: error.message });
+  }
+}
+
+elements.modeInputs.forEach((input) => {
+  input.addEventListener('change', () => {
+    if (input.checked) setMode(input.value);
+  });
+});
+
+elements.micButton.addEventListener('click', () => {
+  if (activeMode !== 'toggle') return;
+  if (voice?.state === 'idle') {
+    enqueue(startRecognition);
+  } else {
+    enqueue(stopRecognition);
+  }
+});
+
+elements.micButton.addEventListener('pointerdown', (event) => {
+  if (activeMode !== 'hold' || elements.micButton.disabled) return;
+  event.preventDefault();
+  elements.micButton.setPointerCapture?.(event.pointerId);
+  enqueue(startRecognition);
+});
+
+elements.micButton.addEventListener('pointerup', (event) => {
+  if (activeMode !== 'hold') return;
+  event.preventDefault();
+  enqueue(stopRecognition);
+});
+
+elements.micButton.addEventListener('pointercancel', () => {
+  if (activeMode === 'hold') enqueue(stopRecognition);
+});
+
+elements.micButton.addEventListener('keydown', (event) => {
+  if (activeMode !== 'hold' || event.repeat || ![' ', 'Enter'].includes(event.key)) return;
+  event.preventDefault();
+  enqueue(startRecognition);
+});
+
+elements.micButton.addEventListener('keyup', (event) => {
+  if (activeMode !== 'hold' || ![' ', 'Enter'].includes(event.key)) return;
+  event.preventDefault();
+  enqueue(stopRecognition);
+});
+
+elements.retryButton.addEventListener('click', () => enqueue(checkService));
+elements.clearButton.addEventListener('click', clearResult);
+
+window.addEventListener('pagehide', () => {
+  voice?.cancel();
+});
+
+setMode('toggle');
+checkService();
