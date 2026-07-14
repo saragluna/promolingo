@@ -40,6 +40,8 @@ export class VoiceInputController {
     this.segments = [];
     this.cancellationError = null;
     this.startPromise = null;
+    this.sessionStoppedPromise = null;
+    this.resolveSessionStopped = null;
   }
 
   async start() {
@@ -145,6 +147,10 @@ export class VoiceInputController {
   }
 
   #connectEvents() {
+    this.sessionStoppedPromise = new Promise((resolve) => {
+      this.resolveSessionStopped = resolve;
+    });
+
     this.recognizer.recognized = (_sender, event) => {
       const result = event?.result;
       const text = result?.text?.trim();
@@ -166,6 +172,11 @@ export class VoiceInputController {
         'RECOGNITION_CANCELED',
         event?.errorDetails || 'Speech recognition was canceled',
       );
+      this.resolveSessionStopped?.();
+    };
+
+    this.recognizer.sessionStopped = () => {
+      this.resolveSessionStopped?.();
     };
   }
 
@@ -202,9 +213,22 @@ export class VoiceInputController {
     });
   }
 
-  #stopRecognizer() {
-    return new Promise((resolve, reject) => {
+  async #stopRecognizer() {
+    await new Promise((resolve, reject) => {
       this.recognizer.stopContinuousRecognitionAsync(resolve, reject);
+    });
+    await this.#waitForFinalEvents();
+  }
+
+  #waitForFinalEvents() {
+    if (!this.sessionStoppedPromise) return Promise.resolve();
+
+    return new Promise((resolve) => {
+      const timeout = setTimeout(resolve, 1500);
+      this.sessionStoppedPromise.then(() => {
+        clearTimeout(timeout);
+        resolve();
+      });
     });
   }
 
@@ -213,6 +237,9 @@ export class VoiceInputController {
       this.recognizer.close();
       this.recognizer = null;
     }
+    this.resolveSessionStopped?.();
+    this.sessionStoppedPromise = null;
+    this.resolveSessionStopped = null;
   }
 
   #requireState(expected) {

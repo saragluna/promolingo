@@ -7,6 +7,7 @@ function createSpeechSdk({
   startError = null,
   startGate = null,
   canceled = null,
+  resultsAfterStopCallback = false,
 } = {}) {
   const instances = [];
 
@@ -27,15 +28,25 @@ function createSpeechSdk({
     }
 
     stopContinuousRecognitionAsync(resolve) {
-      for (const result of results) {
-        this.recognized?.(this, {
-          result: { ...result, reason: 'recognized' },
-        });
+      const emitFinalEvents = () => {
+        for (const result of results) {
+          this.recognized?.(this, {
+            result: { ...result, reason: 'recognized' },
+          });
+        }
+        if (canceled) {
+          this.canceled?.(this, canceled);
+        }
+        this.sessionStopped?.(this, {});
+      };
+
+      if (resultsAfterStopCallback) {
+        resolve();
+        setTimeout(emitFinalEvents, 0);
+      } else {
+        emitFinalEvents();
+        resolve();
       }
-      if (canceled) {
-        this.canceled?.(this, canceled);
-      }
-      resolve();
     }
 
     close() {
@@ -122,6 +133,20 @@ test('stop rejects when no speech was recognized and still closes resources', as
   );
   assert.equal(instances[0].closed, true);
   assert.equal(voice.state, 'idle');
+});
+
+test('stop waits for final recognized events after the SDK stop callback', async () => {
+  const { sdk } = createSpeechSdk({
+    results: [{ text: 'おすすめです', language: 'ja-JP' }],
+    resultsAfterStopCallback: true,
+  });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await voice.start();
+  const result = await voice.stop();
+
+  assert.equal(result.text, 'おすすめです');
+  assert.equal(result.detectedLanguage, 'ja-JP');
 });
 
 test('Azure cancellation is returned as a normalized error', async () => {
