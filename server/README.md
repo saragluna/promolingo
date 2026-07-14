@@ -169,17 +169,14 @@ is marked `Cache-Control: no-store` and never contains the Speech resource key.
 {
   "token": "...",
   "region": "japaneast",
-  "recognitionEndpoint": "wss://your-speech-resource.cognitiveservices.azure.com/stt/speech/universal/v2",
   "languages": ["ja-JP", "en-US", "zh-CN", "ko-KR"],
   "expiresInSeconds": 3540
 }
 ```
 
-The browser voice module in `packages/voice-input` consumes this endpoint.
-Multilingual language identification requires Azure Speech's universal v2
-endpoint. With OAuth, this URL uses the resource custom domain required by
-Microsoft Entra authentication. The browser creates the Speech config from that
-endpoint and then assigns the returned authorization token.
+The browser voice module in `packages/voice-input` consumes this endpoint. It
+creates the Speech config from the authorization token and region, then supplies
+the automatic language candidate configuration to the SDK.
 
 #### Azure Speech OAuth
 

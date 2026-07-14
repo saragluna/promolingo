@@ -318,23 +318,6 @@ h2 {
   font-size: 13px;
 }
 
-.level-meter {
-  height: 7px;
-  margin-top: 14px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e2e5dc;
-}
-
-.level-meter span {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: inherit;
-  background: #629566;
-  transition: width 80ms linear;
-}
-
 .audio-diagnostics p {
   margin: 10px 0 0;
   color: #777e73;

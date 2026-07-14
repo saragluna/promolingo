@@ -58,17 +58,15 @@ only the first four configured values.
 {
   "token": "short-lived-token",
   "region": "eastus",
-  "recognitionEndpoint": "wss://your-speech-resource.cognitiveservices.azure.com/stt/speech/universal/v2",
   "languages": ["ja-JP", "en-US", "zh-CN", "ko-KR"],
   "expiresInSeconds": 540
 }
 ```
 
 The response uses `Cache-Control: no-store`. The subscription key and resource
-endpoint are never returned. `recognitionEndpoint` is the regional universal v2
-Speech endpoint required for multilingual recognition. Its host is the resource
-custom domain required by Microsoft Entra authentication, while the `/stt/speech/universal/v2`
-path enables language identification.
+endpoint are never returned. The browser gives the authorization token, region,
+and candidate language configuration to the Speech SDK, which selects the
+recognition service path.
 
 ## Browser Controller
 

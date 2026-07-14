@@ -11,9 +11,8 @@ const elements = {
   micButtonText: document.querySelector('#micButtonText'),
   interactionHint: document.querySelector('#interactionHint'),
   audioDiagnostics: document.querySelector('#audioDiagnostics'),
-  micSignalText: document.querySelector('#micSignalText'),
+  azureSessionText: document.querySelector('#azureSessionText'),
   azureSignalText: document.querySelector('#azureSignalText'),
-  micLevelFill: document.querySelector('#micLevelFill'),
   diagnosticDetail: document.querySelector('#diagnosticDetail'),
   errorPanel: document.querySelector('#errorPanel'),
   errorCode: document.querySelector('#errorCode'),
@@ -39,9 +38,6 @@ let voice = null;
 let serviceReady = false;
 let activeMode = 'toggle';
 let operation = Promise.resolve();
-let micMonitor = null;
-let heardLocalAudio = false;
-let azureSpeechDetected = false;
 
 function enqueue(task) {
   operation = operation.then(task).catch(showError);
@@ -92,20 +88,8 @@ function clearError() {
 }
 
 function showError(error) {
-  let code = error?.code || 'UNEXPECTED_ERROR';
-  let message = error?.message || String(error || '未知错误');
-  const noSpeechCodes = new Set([
-    'NO_SPEECH',
-    'INITIAL_SILENCE_TIMEOUT',
-    'INITIAL_BABBLE_TIMEOUT',
-  ]);
-  if (noSpeechCodes.has(code) && !heardLocalAudio) {
-    code = 'MICROPHONE_SILENT';
-    message = '浏览器没有检测到麦克风输入音量。请检查 Chrome 的麦克风设备和系统输入音量。';
-  } else if (noSpeechCodes.has(code) && !azureSpeechDetected) {
-    code = 'AUDIO_NOT_REACHING_AZURE';
-    message = '浏览器检测到了音量，但 Azure 没有检测到语音开始。';
-  }
+  const code = error?.code || 'UNEXPECTED_ERROR';
+  const message = error?.message || String(error || '未知错误');
   elements.errorCode.textContent = code;
   elements.errorMessage.textContent = message;
   elements.errorPanel.hidden = false;
@@ -114,79 +98,19 @@ function showError(error) {
 }
 
 function resetDiagnostics() {
-  heardLocalAudio = false;
-  azureSpeechDetected = false;
   elements.audioDiagnostics.dataset.tone = 'idle';
-  elements.micSignalText.textContent = '正在等待音量';
-  elements.azureSignalText.textContent = '正在连接会话';
-  elements.micLevelFill.style.width = '0%';
-  elements.diagnosticDetail.textContent = '请持续说话，观察音量条和 Azure 状态。';
-}
-
-async function startMicMonitor() {
-  stopMicMonitor();
-  if (!navigator.mediaDevices?.getUserMedia) {
-    elements.micSignalText.textContent = '浏览器不支持音量检测';
-    return;
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    const context = new AudioContextClass();
-    await context.resume();
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 512;
-    const source = context.createMediaStreamSource(stream);
-    source.connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-
-    micMonitor = { stream, context, analyser, source, animationFrame: 0 };
-    const updateLevel = () => {
-      if (!micMonitor) return;
-      analyser.getByteTimeDomainData(samples);
-      let sumSquares = 0;
-      for (const sample of samples) {
-        const normalized = (sample - 128) / 128;
-        sumSquares += normalized * normalized;
-      }
-      const rms = Math.sqrt(sumSquares / samples.length);
-      const percentage = Math.min(100, Math.round(rms * 500));
-      elements.micLevelFill.style.width = `${percentage}%`;
-      if (rms >= 0.025) {
-        heardLocalAudio = true;
-        elements.micSignalText.textContent = '已检测到声音';
-        elements.audioDiagnostics.dataset.tone = 'active';
-      }
-      micMonitor.animationFrame = requestAnimationFrame(updateLevel);
-    };
-    updateLevel();
-  } catch (error) {
-    elements.micSignalText.textContent = '无法读取麦克风';
-    elements.diagnosticDetail.textContent = error?.message || '麦克风权限或设备不可用。';
-    elements.audioDiagnostics.dataset.tone = 'error';
-  }
-}
-
-function stopMicMonitor() {
-  if (!micMonitor) return;
-  cancelAnimationFrame(micMonitor.animationFrame);
-  micMonitor.stream.getTracks().forEach((track) => track.stop());
-  micMonitor.source.disconnect();
-  micMonitor.analyser.disconnect();
-  micMonitor.context.close();
-  micMonitor = null;
-  elements.micLevelFill.style.width = '0%';
+  elements.azureSessionText.textContent = '正在连接';
+  elements.azureSignalText.textContent = '等待语音';
+  elements.diagnosticDetail.textContent = '请持续说话，观察 Azure SDK 状态。';
 }
 
 function handleDiagnostic(event) {
   switch (event.type) {
     case 'session-started':
-      elements.azureSignalText.textContent = '会话已连接';
+      elements.azureSessionText.textContent = '会话已连接';
       elements.diagnosticDetail.textContent = 'Azure 会话已连接，正在等待语音。';
       break;
     case 'speech-start-detected':
-      azureSpeechDetected = true;
       elements.azureSignalText.textContent = '已检测到语音';
       elements.audioDiagnostics.dataset.tone = 'active';
       elements.diagnosticDetail.textContent = 'Azure 已检测到语音开始，正在识别文字。';
@@ -239,23 +163,13 @@ async function startRecognition() {
   clearError();
   clearResult();
   resetDiagnostics();
-  await startMicMonitor();
-  try {
-    await voice.start();
-  } catch (error) {
-    stopMicMonitor();
-    throw error;
-  }
+  await voice.start();
 }
 
 async function stopRecognition() {
   if (!voice || (voice.state !== 'listening' && voice.state !== 'starting')) return;
-  try {
-    const result = await voice.stop();
-    showResult(result);
-  } finally {
-    stopMicMonitor();
-  }
+  const result = await voice.stop();
+  showResult(result);
 }
 
 async function checkService() {
@@ -353,7 +267,6 @@ elements.retryButton.addEventListener('click', () => enqueue(checkService));
 elements.clearButton.addEventListener('click', clearResult);
 
 window.addEventListener('pagehide', () => {
-  stopMicMonitor();
   voice?.cancel();
 });
 

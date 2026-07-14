@@ -59,10 +59,7 @@ test('GET /api/speech/token returns an OAuth token for browser Speech SDK', asyn
     'aad#/subscriptions/test/resourceGroups/promolingo/providers/Microsoft.CognitiveServices/accounts/speech#entra-token',
   );
   assert.equal(body.region, 'japaneast');
-  assert.equal(
-    body.recognitionEndpoint,
-    'wss://speech.example.com/stt/speech/universal/v2',
-  );
+  assert.equal(body.recognitionEndpoint, undefined);
   assert.deepEqual(body.languages, ['ja-JP', 'en-US', 'zh-CN', 'ko-KR']);
   assert.ok(body.expiresInSeconds >= 3500 && body.expiresInSeconds <= 3540);
 });
@@ -76,7 +73,7 @@ test('GET /speech-debug/ serves the standalone browser harness', async () => {
   assert.match(html, /PromoLingo Speech Debug/);
   assert.match(html, /jsbrowserpackageraw/);
   assert.match(html, /\/speech-debug\/speech-debug\.js/);
-  assert.match(html, /id="micLevelFill"/);
+  assert.match(html, /id="azureSessionText"/);
   assert.match(html, /id="azureSignalText"/);
 });
 

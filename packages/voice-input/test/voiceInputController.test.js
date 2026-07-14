@@ -121,7 +121,6 @@ function tokenFetch(payload = {}) {
       JSON.stringify({
         token: 'token',
         region: 'japaneast',
-        recognitionEndpoint: 'wss://speech.example.com/stt/speech/universal/v2',
         languages: ['ja-JP', 'en-US'],
         ...payload,
       }),
@@ -159,7 +158,7 @@ test('start and stop return combined final text and detected language', async ()
   assert.equal(voice.state, 'idle');
 });
 
-test('automatic language recognition uses the Speech universal v2 endpoint', async () => {
+test('automatic language recognition lets the SDK select its endpoint from the OAuth region', async () => {
   const { sdk, speechConfigs } = createSpeechSdk({
     results: [{ text: '你好', language: 'zh-CN' }],
   });
@@ -168,13 +167,9 @@ test('automatic language recognition uses the Speech universal v2 endpoint', asy
   await voice.start();
   await voice.stop();
 
-  assert.equal(speechConfigs[0].mode, 'endpoint');
-  assert.equal(
-    speechConfigs[0].endpoint,
-    'wss://speech.example.com/stt/speech/universal/v2',
-  );
-  assert.equal(speechConfigs[0].subscriptionKey, undefined);
-  assert.equal(speechConfigs[0].authorizationToken, 'token');
+  assert.equal(speechConfigs[0].mode, 'region');
+  assert.equal(speechConfigs[0].token, 'token');
+  assert.equal(speechConfigs[0].region, 'japaneast');
 });
 
 test('stop rejects when no speech was recognized and still closes resources', async () => {

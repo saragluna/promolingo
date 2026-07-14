@@ -62,18 +62,15 @@
         <div class="audio-diagnostics" id="audioDiagnostics" data-tone="idle">
           <div class="diagnostic-heading">
             <div>
-              <span>浏览器麦克风</span>
-              <strong id="micSignalText">等待录音</strong>
+              <span>Azure 会话</span>
+              <strong id="azureSessionText">等待连接</strong>
             </div>
             <div>
-              <span>Azure Speech</span>
-              <strong id="azureSignalText">等待会话</strong>
+              <span>语音检测</span>
+              <strong id="azureSignalText">等待录音</strong>
             </div>
           </div>
-          <div class="level-meter" aria-label="麦克风输入音量">
-            <span id="micLevelFill"></span>
-          </div>
-          <p id="diagnosticDetail">开始录音后，这里会显示音频到达了哪一层。</p>
+          <p id="diagnosticDetail">开始录音后，这里会显示 Azure SDK 的识别状态。</p>
         </div>
 
         <div class="error-panel" id="errorPanel" hidden role="alert">

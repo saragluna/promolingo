@@ -70,13 +70,10 @@ export class VoiceInputController {
 
     try {
       const token = await this.#fetchToken();
-      // Azure multilingual speech recognition requires the universal v2
-      // endpoint. With OAuth, create an endpoint config without a subscription
-      // key and attach the short-lived authorization token afterwards.
-      const speechConfig = this.speechSdk.SpeechConfig.fromEndpoint(
-        new URL(token.recognitionEndpoint),
+      const speechConfig = this.speechSdk.SpeechConfig.fromAuthorizationToken(
+        token.token,
+        token.region,
       );
-      speechConfig.authorizationToken = token.token;
       const languageConfig = this.speechSdk.AutoDetectSourceLanguageConfig.fromLanguages(
         token.languages,
       );
@@ -236,7 +233,6 @@ export class VoiceInputController {
     if (
       !payload?.token ||
       !payload?.region ||
-      !payload?.recognitionEndpoint ||
       !Array.isArray(payload.languages) ||
       payload.languages.length === 0
     ) {
