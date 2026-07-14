@@ -169,12 +169,16 @@ is marked `Cache-Control: no-store` and never contains the Speech resource key.
 {
   "token": "...",
   "region": "japaneast",
+  "recognitionEndpoint": "wss://japaneast.stt.speech.microsoft.com/speech/universal/v2",
   "languages": ["ja-JP", "en-US", "zh-CN", "ko-KR"],
   "expiresInSeconds": 3540
 }
 ```
 
 The browser voice module in `packages/voice-input` consumes this endpoint.
+Multilingual language identification requires Azure Speech's universal v2
+endpoint. With OAuth, the browser creates the Speech config from that endpoint
+and then assigns the returned authorization token.
 
 #### Azure Speech OAuth
 

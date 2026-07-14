@@ -24,6 +24,13 @@ function tokenEndpoint(endpoint) {
   }
 }
 
+function universalV2Endpoint(region) {
+  if (!/^[a-z0-9-]+$/i.test(region)) {
+    throw new SpeechTokenError('Azure Speech region is invalid', 503);
+  }
+  return `wss://${region}.stt.speech.microsoft.com/speech/universal/v2`;
+}
+
 async function issueKeyToken(endpoint, apiKey, fetchImpl) {
   if (!endpoint) {
     throw new SpeechTokenError('Azure Speech is not configured', 503);
@@ -102,6 +109,7 @@ export async function issueSpeechToken({
   return {
     ...authorization,
     region,
+    recognitionEndpoint: universalV2Endpoint(region),
     languages,
   };
 }

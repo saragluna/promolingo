@@ -58,12 +58,16 @@ only the first four configured values.
 {
   "token": "short-lived-token",
   "region": "eastus",
+  "recognitionEndpoint": "wss://eastus.stt.speech.microsoft.com/speech/universal/v2",
   "languages": ["ja-JP", "en-US", "zh-CN", "ko-KR"],
   "expiresInSeconds": 540
 }
 ```
 
-The response uses `Cache-Control: no-store`. The subscription key and resource endpoint are never returned.
+The response uses `Cache-Control: no-store`. The subscription key and resource
+endpoint are never returned. `recognitionEndpoint` is the regional universal v2
+Speech endpoint required for multilingual recognition, not the private resource
+endpoint used for server-side authentication.
 
 ## Browser Controller
 

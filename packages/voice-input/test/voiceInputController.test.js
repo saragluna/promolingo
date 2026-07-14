@@ -11,6 +11,7 @@ function createSpeechSdk({
   noMatchReason = null,
 } = {}) {
   const instances = [];
+  const speechConfigs = [];
 
   class FakeRecognizer {
     constructor() {
@@ -72,9 +73,19 @@ function createSpeechSdk({
 
   return {
     instances,
+    speechConfigs,
     sdk: {
       SpeechConfig: {
-        fromAuthorizationToken: (token, region) => ({ token, region }),
+        fromAuthorizationToken: (token, region) => {
+          const config = { mode: 'region', token, region };
+          speechConfigs.push(config);
+          return config;
+        },
+        fromEndpoint: (endpoint, subscriptionKey) => {
+          const config = { mode: 'endpoint', endpoint: endpoint.toString(), subscriptionKey };
+          speechConfigs.push(config);
+          return config;
+        },
       },
       AutoDetectSourceLanguageConfig: {
         fromLanguages: (languages) => ({ languages }),
@@ -110,6 +121,7 @@ function tokenFetch(payload = {}) {
       JSON.stringify({
         token: 'token',
         region: 'japaneast',
+        recognitionEndpoint: 'wss://japaneast.stt.speech.microsoft.com/speech/universal/v2',
         languages: ['ja-JP', 'en-US'],
         ...payload,
       }),
@@ -145,6 +157,24 @@ test('start and stop return combined final text and detected language', async ()
   assert.deepEqual(states, ['starting', 'listening', 'stopping', 'idle']);
   assert.equal(instances[0].closed, true);
   assert.equal(voice.state, 'idle');
+});
+
+test('automatic language recognition uses the Speech universal v2 endpoint', async () => {
+  const { sdk, speechConfigs } = createSpeechSdk({
+    results: [{ text: '你好', language: 'zh-CN' }],
+  });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await voice.start();
+  await voice.stop();
+
+  assert.equal(speechConfigs[0].mode, 'endpoint');
+  assert.equal(
+    speechConfigs[0].endpoint,
+    'wss://japaneast.stt.speech.microsoft.com/speech/universal/v2',
+  );
+  assert.equal(speechConfigs[0].subscriptionKey, '');
+  assert.equal(speechConfigs[0].authorizationToken, 'token');
 });
 
 test('stop rejects when no speech was recognized and still closes resources', async () => {
