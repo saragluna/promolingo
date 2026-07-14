@@ -1,6 +1,7 @@
 import express from 'express';
 import { config } from './config.js';
 import { posterRouter, HttpError } from './routes/poster.js';
+import { menuRouter } from './routes/menu.js';
 import { getLocalStorageDir } from './services/storage.js';
 import { log, logError } from './services/logger.js';
 
@@ -26,6 +27,9 @@ export function createApp() {
 
   // Poster generation API.
   app.use('/api/poster', posterRouter);
+
+  // Menu translation API.
+  app.use('/api/menu', menuRouter);
 
   // Serve locally-stored posters so they can be downloaded.
   if (config.storage.driver === 'local') {

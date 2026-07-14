@@ -1,0 +1,135 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Configure the app for local storage and a mocked Foundry client before the
+// modules read their environment.
+const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'menu-test-'));
+process.env.STORAGE_DRIVER = 'local';
+process.env.LOCAL_STORAGE_DIR = tmpDir;
+process.env.AZURE_OPENAI_ENDPOINT = 'https://example.openai.azure.com';
+process.env.AZURE_OPENAI_API_KEY = 'test-key';
+
+const { createApp } = await import('../src/app.js');
+const { setClientForTesting } = await import('../src/services/foundryClient.js');
+
+// 1x1 transparent PNG.
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+let server;
+let baseUrl;
+// When true, the mocked image client throws to simulate a model failure.
+let failNextEdit = false;
+
+before(async () => {
+  // Mock the Azure OpenAI image client so no real network call is made.
+  setClientForTesting({
+    images: {
+      edit: async () => {
+        if (failNextEdit) {
+          throw new Error('simulated model failure');
+        }
+        return { data: [{ b64_json: PNG_BASE64 }] };
+      },
+    },
+  });
+
+  const app = createApp();
+  await new Promise((resolve) => {
+    server = app.listen(0, resolve);
+  });
+  const { port } = server.address();
+  baseUrl = `http://127.0.0.1:${port}`;
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+function pngBlob() {
+  return new Blob([Buffer.from(PNG_BASE64, 'base64')], { type: 'image/png' });
+}
+
+test('GET /api/menu/languages returns supported languages', async () => {
+  const res = await fetch(`${baseUrl}/api/menu/languages`);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.ok(Array.isArray(body.languages));
+  assert.ok(body.languages.some((language) => language.code === 'fr'));
+});
+
+test('POST /api/menu/translate requires an image', async () => {
+  const form = new FormData();
+  form.set('targetLanguage', 'fr');
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /upload a menu image/i);
+});
+
+test('POST /api/menu/translate requires a targetLanguage', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /targetLanguage is required/i);
+});
+
+test('POST /api/menu/translate rejects unsupported target languages', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguage', 'xx');
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /Unsupported targetLanguage/i);
+});
+
+test('POST /api/menu/translate rejects non-image uploads', async () => {
+  const form = new FormData();
+  form.append('image', new Blob([Buffer.from('hello')], { type: 'text/plain' }), 'menu.txt');
+  form.set('targetLanguage', 'fr');
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /Unsupported image type/i);
+});
+
+test('POST /api/menu/translate returns a downloadable translated menu', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguage', 'FR');
+
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.ok(body.imageUrl, 'imageUrl should be present');
+  assert.ok(body.storageKey, 'storageKey should be present');
+  assert.equal(body.targetLanguage, 'fr');
+
+  // The returned link must be downloadable.
+  const download = await fetch(body.imageUrl);
+  assert.equal(download.status, 200);
+  const bytes = Buffer.from(await download.arrayBuffer());
+  assert.ok(bytes.length > 0);
+});
+
+test('POST /api/menu/translate returns 502 when the model call fails', async () => {
+  failNextEdit = true;
+  try {
+    const form = new FormData();
+    form.append('image', pngBlob(), 'menu.png');
+    form.set('targetLanguage', 'es');
+    const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+    assert.equal(res.status, 502);
+    const body = await res.json();
+    assert.match(body.error, /model failed/i);
+  } finally {
+    failNextEdit = false;
+  }
+});
