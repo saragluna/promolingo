@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { generatePoster } from '../services/foundryClient.js';
 import { saveImage } from '../services/storage.js';
 import { buildPosterPrompt, isAllowedStyle, listStyles } from '../services/prompt.js';
+import { log } from '../services/logger.js';
 
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
@@ -73,6 +74,9 @@ posterRouter.get('/styles', (req, res) => {
 posterRouter.post('/generate', uploadImages, async (req, res, next) => {
   try {
     const images = Array.isArray(req.files) ? req.files : [];
+    log(
+      `Poster generation request received: images=${images.length}, types=${images.map((image) => image.mimetype).join(',') || 'none'}`,
+    );
 
     if (images.length < config.upload.minFiles) {
       throw new HttpError(400, 'Please upload at least one image.');
@@ -95,9 +99,14 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
     }
 
     const composedPrompt = buildPosterPrompt({ style, prompt, restaurantName, additionalDetails });
+    log(
+      `Poster prompt composed: style=${style || 'default'}, restaurantNameProvided=${Boolean(restaurantName)}, customPromptProvided=${Boolean(prompt)}, additionalDetailsProvided=${Boolean(additionalDetails)}`,
+    );
 
     const { buffer, contentType } = await generatePoster(images, composedPrompt);
     const { key, url } = await saveImage(buffer, { contentType });
+
+    log(`Poster generation completed: storageKey=${key}, contentType=${contentType}, bytes=${buffer.length}`);
 
     res.status(201).json({
       imageUrl: absoluteUrl(req, url),

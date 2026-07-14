@@ -16,6 +16,7 @@ import {
   SASProtocol,
 } from '@azure/storage-blob';
 import { config } from '../config.js';
+import { log } from './logger.js';
 
 const EXTENSION_BY_TYPE = {
   'image/png': 'png',
@@ -109,10 +110,19 @@ async function saveAzure(buffer, filename, contentType) {
  */
 export async function saveImage(buffer, { contentType = 'image/png' } = {}) {
   const filename = buildFilename(contentType);
+  const startedAt = process.hrtime.bigint();
+  log(`Saving generated image: driver=${config.storage.driver}, contentType=${contentType}, bytes=${buffer.length}`);
+
+  let result;
   if (config.storage.driver === 'azure') {
-    return saveAzure(buffer, filename, contentType);
+    result = await saveAzure(buffer, filename, contentType);
+  } else {
+    result = await saveLocal(buffer, filename);
   }
-  return saveLocal(buffer, filename);
+
+  const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+  log(`Generated image saved: key=${result.key}, driver=${config.storage.driver}, duration=${durationMs.toFixed(1)}ms`);
+  return result;
 }
 
 export default { saveImage, getLocalStorageDir };
