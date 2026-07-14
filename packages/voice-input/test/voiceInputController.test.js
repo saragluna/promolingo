@@ -108,7 +108,15 @@ function createSpeechSdk({
     sdk: {
       SpeechConfig: {
         fromAuthorizationToken: (token, region) => {
-          const config = { mode: 'region', token, region };
+          const config = {
+            mode: 'region',
+            token,
+            region,
+            properties: {},
+            setProperty(propertyId, value) {
+              this.properties[propertyId] = value;
+            },
+          };
           speechConfigs.push(config);
           return config;
         },
@@ -150,6 +158,9 @@ function createSpeechSdk({
       ResultReason: {
         NoMatch: 'no-match',
         RecognizedSpeech: 'recognized',
+      },
+      PropertyId: {
+        SpeechServiceConnection_LanguageIdMode: 'language-id-mode',
       },
     },
   };
@@ -210,6 +221,7 @@ test('automatic language recognition lets the SDK select its endpoint from the O
   assert.equal(speechConfigs[0].mode, 'region');
   assert.equal(speechConfigs[0].token, 'token');
   assert.equal(speechConfigs[0].region, 'japaneast');
+  assert.equal(speechConfigs[0].properties['language-id-mode'], 'Continuous');
 });
 
 test('uses the selected browser microphone instead of the system default', async () => {

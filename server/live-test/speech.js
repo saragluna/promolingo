@@ -76,6 +76,73 @@ async function recognizeFixture(filename) {
   }
 }
 
+async function recognizeFixtureContinuously(filename) {
+  const access = await requestSpeechAccess();
+  const audioBytes = await readFile(join(fixtureDir, filename));
+  const speechConfig = speechsdk.SpeechConfig.fromAuthorizationToken(
+    access.token,
+    access.region,
+  );
+  speechConfig.setProperty(
+    speechsdk.PropertyId.SpeechServiceConnection_LanguageIdMode,
+    'Continuous',
+  );
+  const autoDetectConfig = speechsdk.AutoDetectSourceLanguageConfig.fromLanguages(
+    access.languages,
+  );
+  const audioConfig = speechsdk.AudioConfig.fromWavFileInput(
+    audioBytes,
+    basename(filename),
+  );
+  const recognizer = speechsdk.SpeechRecognizer.FromConfig(
+    speechConfig,
+    autoDetectConfig,
+    audioConfig,
+  );
+  const segments = [];
+
+  recognizer.recognized = (_sender, event) => {
+    if (event.result.reason !== speechsdk.ResultReason.RecognizedSpeech) return;
+    const detected = speechsdk.AutoDetectSourceLanguageResult.fromResult(event.result);
+    segments.push({ text: event.result.text, language: detected.language });
+  };
+
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(
+        () => reject(new Error('Continuous recognition did not finish')),
+        20_000,
+      );
+      const finish = (callback) => (value) => {
+        clearTimeout(timeout);
+        callback(value);
+      };
+      recognizer.sessionStopped = (_sender, event) => finish(resolve)(event);
+      recognizer.canceled = (_sender, event) => {
+        if (event.reason === speechsdk.CancellationReason.EndOfStream) {
+          finish(resolve)(event);
+          return;
+        }
+        finish((cancellation) =>
+          reject(
+            new Error(
+              cancellation.errorDetails ||
+                `Continuous recognition was canceled: reason=${cancellation.reason}, code=${cancellation.errorCode}`,
+            ),
+          ),
+        )(event);
+      };
+      recognizer.startContinuousRecognitionAsync(() => {}, finish(reject));
+    });
+    await new Promise((resolve, reject) => {
+      recognizer.stopContinuousRecognitionAsync(resolve, reject);
+    });
+    return segments;
+  } finally {
+    recognizer.close();
+  }
+}
+
 test('recognizes a short English WAV and identifies en-US', { timeout: 30_000 }, async (t) => {
   const result = await recognizeFixture('en-US.wav');
   const detected = speechsdk.AutoDetectSourceLanguageResult.fromResult(result);
@@ -94,6 +161,14 @@ test('recognizes a short Mandarin WAV and identifies zh-CN', { timeout: 30_000 }
   assert.equal(result.reason, speechsdk.ResultReason.RecognizedSpeech, result.errorDetails);
   assert.equal(detected.language, 'zh-CN');
   assert.match(result.text, /欢迎|菜单|寿司/);
+});
+
+test('continuous language identification recognizes a short Mandarin WAV', { timeout: 30_000 }, async (t) => {
+  const segments = await recognizeFixtureContinuously('zh-CN.wav');
+
+  t.diagnostic(`continuous zh-CN => ${JSON.stringify(segments)}`);
+  assert.ok(segments.some((segment) => segment.language === 'zh-CN'));
+  assert.match(segments.map((segment) => segment.text).join(' '), /欢迎|菜单|寿司/);
 });
 
 test('recognizes a short Japanese WAV and identifies ja-JP', { timeout: 30_000 }, async (t) => {

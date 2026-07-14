@@ -88,6 +88,10 @@ export class VoiceInputController {
         token.token,
         token.region,
       );
+      speechConfig.setProperty(
+        this.speechSdk.PropertyId.SpeechServiceConnection_LanguageIdMode,
+        'Continuous',
+      );
       const languageConfig = this.speechSdk.AutoDetectSourceLanguageConfig.fromLanguages(
         token.languages,
       );
