@@ -173,7 +173,7 @@ test('automatic language recognition uses the Speech universal v2 endpoint', asy
     speechConfigs[0].endpoint,
     'wss://speech.example.com/stt/speech/universal/v2',
   );
-  assert.equal(speechConfigs[0].subscriptionKey, '');
+  assert.equal(speechConfigs[0].subscriptionKey, undefined);
   assert.equal(speechConfigs[0].authorizationToken, 'token');
 });
 

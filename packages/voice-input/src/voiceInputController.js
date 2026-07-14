@@ -75,7 +75,6 @@ export class VoiceInputController {
       // key and attach the short-lived authorization token afterwards.
       const speechConfig = this.speechSdk.SpeechConfig.fromEndpoint(
         new URL(token.recognitionEndpoint),
-        '',
       );
       speechConfig.authorizationToken = token.token;
       const languageConfig = this.speechSdk.AutoDetectSourceLanguageConfig.fromLanguages(
