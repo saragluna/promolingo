@@ -9,6 +9,7 @@ function createSpeechSdk({
   canceled = null,
   resultsAfterStopCallback = false,
   noMatchReason = null,
+  noMatchLanguage = '',
 } = {}) {
   const instances = [];
   const speechConfigs = [];
@@ -45,7 +46,7 @@ function createSpeechSdk({
             result: { text: '' },
           });
           this.recognized?.(this, {
-            result: { reason: 'no-match', noMatchReason },
+            result: { reason: 'no-match', noMatchReason, language: noMatchLanguage },
           });
         }
         if (results.length > 0 || noMatchReason !== null) {
@@ -199,8 +200,8 @@ test('stop waits for final recognized events after the SDK stop callback', async
   assert.equal(result.detectedLanguage, 'ja-JP');
 });
 
-test('NoMatch details distinguish speech that Azure could not recognize', async () => {
-  const { sdk } = createSpeechSdk({ noMatchReason: 0 });
+test('NoMatch reports when language identification succeeded but transcription failed', async () => {
+  const { sdk } = createSpeechSdk({ noMatchReason: 0, noMatchLanguage: 'zh-CN' });
   const diagnostics = [];
   const voice = new VoiceInputController({
     speechSdk: sdk,
@@ -214,11 +215,35 @@ test('NoMatch details distinguish speech that Azure could not recognize', async 
     (error) =>
       error instanceof VoiceInputError &&
       error.code === 'SPEECH_NOT_RECOGNIZED' &&
-      /detected speech/i.test(error.message),
+      /zh-CN/.test(error.message),
   );
   assert.ok(diagnostics.some((event) => event.type === 'speech-start-detected'));
   assert.ok(
-    diagnostics.some((event) => event.type === 'no-match' && event.reason === 0),
+    diagnostics.some(
+      (event) =>
+        event.type === 'no-match' && event.reason === 0 && event.language === 'zh-CN',
+    ),
+  );
+});
+
+test('NoMatch reports when Azure could not identify a candidate language', async () => {
+  const { sdk } = createSpeechSdk({ noMatchReason: 0, noMatchLanguage: 'unknown' });
+  const diagnostics = [];
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch(),
+    onDiagnostic: (event) => diagnostics.push(event),
+  });
+
+  await voice.start();
+  await assert.rejects(
+    voice.stop(),
+    (error) => error.code === 'LANGUAGE_NOT_IDENTIFIED',
+  );
+  assert.ok(
+    diagnostics.some(
+      (event) => event.type === 'no-match' && event.language === '',
+    ),
   );
 });
 

@@ -45,6 +45,7 @@ export class VoiceInputController {
     this.sessionStoppedPromise = null;
     this.resolveSessionStopped = null;
     this.noMatchReason = null;
+    this.noMatchLanguage = '';
   }
 
   async start() {
@@ -67,6 +68,7 @@ export class VoiceInputController {
     this.segments = [];
     this.cancellationError = null;
     this.noMatchReason = null;
+    this.noMatchLanguage = '';
 
     try {
       const token = await this.#fetchToken();
@@ -177,13 +179,22 @@ export class VoiceInputController {
       const text = result?.text?.trim();
       if (result?.reason === this.speechSdk.ResultReason.NoMatch) {
         let reason = null;
+        let language = '';
         try {
           reason = this.speechSdk.NoMatchDetails.fromResult(result).reason;
         } catch {
           // The generic NO_SPEECH fallback remains available for older SDKs.
         }
+        try {
+          language =
+            this.speechSdk.AutoDetectSourceLanguageResult.fromResult(result).language || '';
+          if (language.toLowerCase() === 'unknown') language = '';
+        } catch {
+          // Empty language means Azure could not identify a candidate language.
+        }
         this.noMatchReason = reason;
-        this.#emitDiagnostic('no-match', { reason });
+        this.noMatchLanguage = language;
+        this.#emitDiagnostic('no-match', { reason, language });
         return;
       }
       if (result?.reason !== this.speechSdk.ResultReason.RecognizedSpeech || !text) {
@@ -281,9 +292,15 @@ export class VoiceInputController {
       );
     }
     if (this.noMatchReason === reasons.NotRecognized) {
+      if (!this.noMatchLanguage) {
+        return new VoiceInputError(
+          'LANGUAGE_NOT_IDENTIFIED',
+          'Azure detected speech but could not identify a candidate language',
+        );
+      }
       return new VoiceInputError(
         'SPEECH_NOT_RECOGNIZED',
-        'Azure detected speech but could not recognize it',
+        `Azure identified ${this.noMatchLanguage} but could not transcribe the speech`,
       );
     }
     return new VoiceInputError('NO_SPEECH', 'No speech was recognized');

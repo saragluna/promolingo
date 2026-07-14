@@ -133,8 +133,11 @@ function handleDiagnostic(event) {
           : event.reason === reasons.InitialBabbleTimeout
             ? '只检测到噪音，等待语音超时'
             : event.reason === reasons.NotRecognized
-              ? '检测到语音，但无法识别文字'
+              ? event.language
+                ? `已识别语言 ${event.language}，但无法转写文字`
+                : '检测到语音，但无法判断候选语言'
               : `无法识别，原因代码 ${String(event.reason)}`;
+      elements.detectedLanguage.textContent = event.language || '未知';
       elements.azureSignalText.textContent = 'NoMatch';
       elements.diagnosticDetail.textContent = reasonText;
       elements.audioDiagnostics.dataset.tone = 'error';
