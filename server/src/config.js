@@ -15,6 +15,11 @@ function parseCsv(value, fallback) {
   return [...new Set(items)];
 }
 
+// Azure Speech DetectAudioAtStart language identification accepts at most four
+// candidate languages. Keep the boundary here so every client receives a valid
+// configuration even when an environment variable contains additional values.
+const MAX_AT_START_LANGUAGE_CANDIDATES = 4;
+
 export const config = {
   // HTTP server
   port: parseIntOr(process.env.PORT, 3000),
@@ -37,8 +42,8 @@ export const config = {
     region: process.env.AZURE_SPEECH_REGION || '',
     languages: parseCsv(
       process.env.AZURE_SPEECH_LANGUAGES,
-      'ja-JP,en-US,zh-CN,ko-KR,fr-FR,de-DE,es-ES',
-    ),
+      'ja-JP,en-US,zh-CN,ko-KR',
+    ).slice(0, MAX_AT_START_LANGUAGE_CANDIDATES),
   },
 
   // Image generation options

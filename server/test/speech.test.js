@@ -6,7 +6,8 @@ process.env.AZURE_SPEECH_KEY = '';
 process.env.AZURE_SPEECH_RESOURCE_ID =
   '/subscriptions/test/resourceGroups/promolingo/providers/Microsoft.CognitiveServices/accounts/speech';
 process.env.AZURE_SPEECH_REGION = 'japaneast';
-process.env.AZURE_SPEECH_LANGUAGES = 'ja-JP, en-US, ja-JP, zh-CN';
+process.env.AZURE_SPEECH_LANGUAGES =
+  'ja-JP, en-US, zh-CN, ko-KR, fr-FR, de-DE, es-ES';
 
 const { createApp } = await import('../src/app.js');
 const {
@@ -58,7 +59,7 @@ test('GET /api/speech/token returns an OAuth token for browser Speech SDK', asyn
     'aad#/subscriptions/test/resourceGroups/promolingo/providers/Microsoft.CognitiveServices/accounts/speech#entra-token',
   );
   assert.equal(body.region, 'japaneast');
-  assert.deepEqual(body.languages, ['ja-JP', 'en-US', 'zh-CN']);
+  assert.deepEqual(body.languages, ['ja-JP', 'en-US', 'zh-CN', 'ko-KR']);
   assert.ok(body.expiresInSeconds >= 3500 && body.expiresInSeconds <= 3540);
 });
 

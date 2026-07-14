@@ -60,7 +60,7 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `AZURE_SPEECH_KEY` | Optional | Speech resource key fallback. Leave empty when keys are disabled. |
 | `AZURE_SPEECH_RESOURCE_ID` | ✅ for OAuth | Full Azure resource ID. When set, OAuth is preferred over key authentication. |
 | `AZURE_SPEECH_REGION` | ✅ for voice | Speech resource region, such as `japaneast`. |
-| `AZURE_SPEECH_LANGUAGES` | | Comma-separated automatic language detection candidates. |
+| `AZURE_SPEECH_LANGUAGES` | | Comma-separated automatic language detection candidates. At-start detection uses at most the first four. |
 | `POSTER_IMAGE_SIZE` | | Output size: `1024x1024`, `1024x1536`, `1536x1024`, `auto`. |
 | `POSTER_IMAGE_QUALITY` | | `low`, `medium`, `high`, or `auto`. |
 | `MAX_UPLOAD_FILES` | | Max number of reference images (default `5`). |
@@ -169,7 +169,7 @@ is marked `Cache-Control: no-store` and never contains the Speech resource key.
 {
   "token": "...",
   "region": "japaneast",
-  "languages": ["ja-JP", "en-US", "zh-CN"],
+  "languages": ["ja-JP", "en-US", "zh-CN", "ko-KR"],
   "expiresInSeconds": 3540
 }
 ```

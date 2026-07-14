@@ -42,7 +42,9 @@ Extend `server/src/config.js` with:
 - `AZURE_SPEECH_REGION`: Azure region required by the browser Speech SDK.
 - `AZURE_SPEECH_LANGUAGES`: comma-separated language candidates.
 
-The default candidate languages are `ja-JP,en-US,zh-CN,ko-KR,fr-FR,de-DE,es-ES`.
+The default candidate languages are `ja-JP,en-US,zh-CN,ko-KR`. Azure at-start
+language identification supports at most four candidates, so the server keeps
+only the first four configured values.
 
 ### Token service
 
@@ -56,7 +58,7 @@ The default candidate languages are `ja-JP,en-US,zh-CN,ko-KR,fr-FR,de-DE,es-ES`.
 {
   "token": "short-lived-token",
   "region": "eastus",
-  "languages": ["ja-JP", "en-US", "zh-CN"],
+  "languages": ["ja-JP", "en-US", "zh-CN", "ko-KR"],
   "expiresInSeconds": 540
 }
 ```
@@ -89,7 +91,7 @@ The UI can map click-to-toggle and press-to-talk gestures onto the same `start()
 
 ## Language Identification
 
-Use at-start language identification because one recording is expected to contain one primary language. Azure compares the audio against the configured candidate languages. The candidate list is configuration rather than a hard-coded product limitation so it can later be narrowed by merchant location or expanded deliberately.
+Use at-start language identification because one recording is expected to contain one primary language. Azure compares the audio against the configured candidate languages. The candidate list can be narrowed by merchant location, but at-start detection is limited to four candidates. Supporting more candidates later requires switching to continuous language identification.
 
 ## State and Errors
 
