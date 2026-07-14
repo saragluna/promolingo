@@ -16,6 +16,7 @@ function createSpeechSdk({
   const instances = [];
   const speechConfigs = [];
   const microphoneConfigs = [];
+  const streamConfigs = [];
 
   class FakeRecognizer {
     constructor() {
@@ -105,6 +106,7 @@ function createSpeechSdk({
     instances,
     speechConfigs,
     microphoneConfigs,
+    streamConfigs,
     sdk: {
       SpeechConfig: {
         fromAuthorizationToken: (token, region) => {
@@ -149,6 +151,11 @@ function createSpeechSdk({
         fromMicrophoneInput: (deviceId) => {
           const config = { microphone: true, deviceId };
           microphoneConfigs.push(config);
+          return config;
+        },
+        fromStreamInput: (stream) => {
+          const config = { stream };
+          streamConfigs.push(config);
           return config;
         },
       },
@@ -263,6 +270,31 @@ test('reuses a valid token fetched while the page checks service readiness', asy
   await voice.stop();
 
   assert.equal(fetchCalls, 0);
+});
+
+test('uses one shared browser MediaStream and closes its tracks after recognition', async () => {
+  const { sdk, streamConfigs } = createSpeechSdk({
+    results: [{ text: '你好', language: 'zh-CN' }],
+  });
+  const track = { stopped: false, stop() { this.stopped = true; } };
+  const stream = { getTracks: () => [track] };
+  const requestedDevices = [];
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch(),
+    microphoneDeviceId: 'jabra-microphone',
+    mediaStreamFactory: async (deviceId) => {
+      requestedDevices.push(deviceId);
+      return stream;
+    },
+  });
+
+  await voice.start();
+  await voice.stop();
+
+  assert.deepEqual(requestedDevices, ['jabra-microphone']);
+  assert.equal(streamConfigs[0].stream, stream);
+  assert.equal(track.stopped, true);
 });
 
 test('stop rejects when no speech was recognized and still closes resources', async () => {

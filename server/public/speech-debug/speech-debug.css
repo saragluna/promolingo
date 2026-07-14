@@ -370,6 +370,37 @@ h2 {
   font-size: 13px;
 }
 
+.input-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.input-meter-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e1e5dc;
+}
+
+.input-meter-track span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #55955b;
+  transition: width 80ms linear;
+}
+
+.input-meter > span {
+  min-width: 108px;
+  color: #737b70;
+  font-size: 11px;
+  text-align: right;
+}
+
 .audio-diagnostics p {
   margin: 10px 0 0;
   color: #777e73;

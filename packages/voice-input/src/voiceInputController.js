@@ -24,6 +24,7 @@ export class VoiceInputController {
     fetchImpl = globalThis.fetch,
     initialToken = null,
     microphoneDeviceId = '',
+    mediaStreamFactory = null,
     onStateChange = () => {},
     onDiagnostic = () => {},
   } = {}) {
@@ -41,6 +42,8 @@ export class VoiceInputController {
     // otherwise throw "Illegal invocation" before any HTTP request is sent.
     this.fetchImpl = fetchImpl.bind(globalThis);
     this.microphoneDeviceId = microphoneDeviceId;
+    this.mediaStreamFactory = mediaStreamFactory;
+    this.mediaStream = null;
     this.cachedToken = null;
     this.cachedTokenExpiresAt = 0;
     if (this.#isValidToken(initialToken)) {
@@ -102,9 +105,7 @@ export class VoiceInputController {
       const languageConfig = this.speechSdk.AutoDetectSourceLanguageConfig.fromLanguages(
         token.languages,
       );
-      const audioConfig = this.microphoneDeviceId
-        ? this.speechSdk.AudioConfig.fromMicrophoneInput(this.microphoneDeviceId)
-        : this.speechSdk.AudioConfig.fromDefaultMicrophoneInput();
+      const audioConfig = await this.#createAudioConfig();
 
       this.recognizer = this.speechSdk.SpeechRecognizer.FromConfig(
         speechConfig,
@@ -289,6 +290,21 @@ export class VoiceInputController {
     return payload;
   }
 
+  async #createAudioConfig() {
+    if (typeof this.mediaStreamFactory === 'function') {
+      this.mediaStream = await this.mediaStreamFactory(this.microphoneDeviceId);
+      if (!this.mediaStream) {
+        throw new VoiceInputError('MICROPHONE_FAILED', 'Unable to open the selected microphone');
+      }
+      this.#emitDiagnostic('audio-stream-started', { stream: this.mediaStream });
+      return this.speechSdk.AudioConfig.fromStreamInput(this.mediaStream);
+    }
+
+    return this.microphoneDeviceId
+      ? this.speechSdk.AudioConfig.fromMicrophoneInput(this.microphoneDeviceId)
+      : this.speechSdk.AudioConfig.fromDefaultMicrophoneInput();
+  }
+
   #isValidToken(payload) {
     return Boolean(
       payload?.token &&
@@ -392,6 +408,11 @@ export class VoiceInputController {
     if (this.recognizer) {
       this.recognizer.close();
       this.recognizer = null;
+    }
+    if (this.mediaStream) {
+      this.mediaStream.getTracks?.().forEach((track) => track.stop());
+      this.#emitDiagnostic('audio-stream-stopped');
+      this.mediaStream = null;
     }
     this.resolveSessionStopped?.();
     this.sessionStoppedPromise = null;

@@ -16,6 +16,8 @@ const elements = {
   audioDiagnostics: document.querySelector('#audioDiagnostics'),
   azureSessionText: document.querySelector('#azureSessionText'),
   azureSignalText: document.querySelector('#azureSignalText'),
+  inputLevelBar: document.querySelector('#inputLevelBar'),
+  inputLevelText: document.querySelector('#inputLevelText'),
   diagnosticDetail: document.querySelector('#diagnosticDetail'),
   errorPanel: document.querySelector('#errorPanel'),
   errorCode: document.querySelector('#errorCode'),
@@ -42,6 +44,9 @@ let serviceReady = false;
 let serviceTokenInfo = null;
 let activeMode = 'toggle';
 let operation = Promise.resolve();
+let meterContext = null;
+let meterSource = null;
+let meterFrame = null;
 
 function enqueue(task) {
   operation = operation.then(task).catch(showError);
@@ -93,9 +98,63 @@ function createVoice() {
     tokenUrl: '/api/speech/token',
     initialToken: serviceTokenInfo,
     microphoneDeviceId: elements.microphoneSelect.value,
+    mediaStreamFactory: (deviceId) =>
+      navigator.mediaDevices.getUserMedia({
+        audio: deviceId
+          ? {
+              deviceId: { exact: deviceId },
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            }
+          : true,
+      }),
     onStateChange: updateControls,
     onDiagnostic: handleDiagnostic,
   });
+}
+
+function stopAudioMeter() {
+  if (meterFrame !== null) cancelAnimationFrame(meterFrame);
+  meterFrame = null;
+  meterSource?.disconnect();
+  meterSource = null;
+  meterContext?.close();
+  meterContext = null;
+  elements.inputLevelBar.style.width = '0%';
+  elements.inputLevelText.textContent = '等待麦克风音量';
+}
+
+async function startAudioMeter(stream) {
+  stopAudioMeter();
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) {
+    elements.inputLevelText.textContent = '浏览器不支持音量检测';
+    return;
+  }
+
+  meterContext = new AudioContext();
+  await meterContext.resume();
+  const analyser = meterContext.createAnalyser();
+  analyser.fftSize = 256;
+  meterSource = meterContext.createMediaStreamSource(stream);
+  meterSource.connect(analyser);
+  const samples = new Uint8Array(analyser.fftSize);
+
+  const updateMeter = () => {
+    analyser.getByteTimeDomainData(samples);
+    let sumSquares = 0;
+    for (const sample of samples) {
+      const centered = (sample - 128) / 128;
+      sumSquares += centered * centered;
+    }
+    const rms = Math.sqrt(sumSquares / samples.length);
+    const level = Math.min(100, Math.round(rms * 500));
+    elements.inputLevelBar.style.width = `${level}%`;
+    elements.inputLevelText.textContent = level < 3 ? '未检测到输入音量' : `输入音量 ${level}%`;
+    meterFrame = requestAnimationFrame(updateMeter);
+  };
+  updateMeter();
 }
 
 async function loadMicrophones({ requestPermission = false } = {}) {
@@ -154,6 +213,7 @@ function showError(error) {
 }
 
 function resetDiagnostics() {
+  stopAudioMeter();
   elements.audioDiagnostics.dataset.tone = 'idle';
   elements.azureSessionText.textContent = '正在连接';
   elements.azureSignalText.textContent = '等待语音';
@@ -162,6 +222,14 @@ function resetDiagnostics() {
 
 function handleDiagnostic(event) {
   switch (event.type) {
+    case 'audio-stream-started':
+      startAudioMeter(event.stream).catch(() => {
+        elements.inputLevelText.textContent = '音量检测启动失败';
+      });
+      break;
+    case 'audio-stream-stopped':
+      stopAudioMeter();
+      break;
     case 'session-started':
       elements.azureSessionText.textContent = '会话已连接';
       elements.diagnosticDetail.textContent = 'Azure 会话已连接，正在等待语音。';
@@ -340,6 +408,7 @@ elements.retryButton.addEventListener('click', () => enqueue(checkService));
 elements.clearButton.addEventListener('click', clearResult);
 
 window.addEventListener('pagehide', () => {
+  stopAudioMeter();
   voice?.cancel();
 });
 
