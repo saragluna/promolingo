@@ -21,6 +21,7 @@ export class VoiceInputController {
     speechSdk,
     tokenUrl = '/api/speech/token',
     fetchImpl = globalThis.fetch,
+    microphoneDeviceId = '',
     onStateChange = () => {},
     onDiagnostic = () => {},
   } = {}) {
@@ -37,6 +38,7 @@ export class VoiceInputController {
     // global object as its receiver. Calling it as `this.fetchImpl(...)` can
     // otherwise throw "Illegal invocation" before any HTTP request is sent.
     this.fetchImpl = fetchImpl.bind(globalThis);
+    this.microphoneDeviceId = microphoneDeviceId;
     this.onStateChange = onStateChange;
     this.onDiagnostic = onDiagnostic;
     this.state = STATES.IDLE;
@@ -51,6 +53,7 @@ export class VoiceInputController {
     this.speechActive = false;
     this.speechEndedPromise = null;
     this.resolveSpeechEnded = null;
+    this.speechWasDetected = false;
   }
 
   async start() {
@@ -77,6 +80,7 @@ export class VoiceInputController {
     this.speechActive = false;
     this.speechEndedPromise = null;
     this.resolveSpeechEnded = null;
+    this.speechWasDetected = false;
 
     try {
       const token = await this.#fetchToken();
@@ -87,7 +91,9 @@ export class VoiceInputController {
       const languageConfig = this.speechSdk.AutoDetectSourceLanguageConfig.fromLanguages(
         token.languages,
       );
-      const audioConfig = this.speechSdk.AudioConfig.fromDefaultMicrophoneInput();
+      const audioConfig = this.microphoneDeviceId
+        ? this.speechSdk.AudioConfig.fromMicrophoneInput(this.microphoneDeviceId)
+        : this.speechSdk.AudioConfig.fromDefaultMicrophoneInput();
 
       this.recognizer = this.speechSdk.SpeechRecognizer.FromConfig(
         speechConfig,
@@ -172,6 +178,7 @@ export class VoiceInputController {
 
     this.recognizer.speechStartDetected = () => {
       this.speechActive = true;
+      this.speechWasDetected = true;
       this.speechEndedPromise = new Promise((resolve) => {
         this.resolveSpeechEnded = resolve;
       });
@@ -209,7 +216,11 @@ export class VoiceInputController {
         }
         this.noMatchReason = reason;
         this.noMatchLanguage = language;
-        this.#emitDiagnostic('no-match', { reason, language });
+        this.#emitDiagnostic('no-match', {
+          reason,
+          language,
+          speechDetected: this.speechWasDetected,
+        });
         return;
       }
       if (result?.reason !== this.speechSdk.ResultReason.RecognizedSpeech || !text) {
@@ -320,6 +331,12 @@ export class VoiceInputController {
     }
     if (this.noMatchReason === reasons.NotRecognized) {
       if (!this.noMatchLanguage) {
+        if (!this.speechWasDetected) {
+          return new VoiceInputError(
+            'NO_SPEECH',
+            'Azure did not detect usable speech from the selected microphone',
+          );
+        }
         return new VoiceInputError(
           'LANGUAGE_NOT_IDENTIFIED',
           'Azure detected speech but could not identify a candidate language',

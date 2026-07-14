@@ -11,9 +11,11 @@ function createSpeechSdk({
   resultsBeforeStopDelayMs = null,
   noMatchReason = null,
   noMatchLanguage = '',
+  speechDetected = true,
 } = {}) {
   const instances = [];
   const speechConfigs = [];
+  const microphoneConfigs = [];
 
   class FakeRecognizer {
     constructor() {
@@ -60,7 +62,7 @@ function createSpeechSdk({
 
       const emitFinalEvents = () => {
         this.sessionStarted?.(this, {});
-        if (results.length > 0 || noMatchReason !== null) {
+        if (results.length > 0 || (noMatchReason !== null && speechDetected)) {
           this.speechStartDetected?.(this, {});
         }
         for (const result of results) {
@@ -76,7 +78,7 @@ function createSpeechSdk({
             result: { reason: 'no-match', noMatchReason, language: noMatchLanguage },
           });
         }
-        if (results.length > 0 || noMatchReason !== null) {
+        if (results.length > 0 || (noMatchReason !== null && speechDetected)) {
           this.speechEndDetected?.(this, {});
         }
         if (canceled) {
@@ -102,6 +104,7 @@ function createSpeechSdk({
   return {
     instances,
     speechConfigs,
+    microphoneConfigs,
     sdk: {
       SpeechConfig: {
         fromAuthorizationToken: (token, region) => {
@@ -130,7 +133,16 @@ function createSpeechSdk({
         InitialBabbleTimeout: 2,
       },
       AudioConfig: {
-        fromDefaultMicrophoneInput: () => ({ microphone: true }),
+        fromDefaultMicrophoneInput: () => {
+          const config = { microphone: true, deviceId: '' };
+          microphoneConfigs.push(config);
+          return config;
+        },
+        fromMicrophoneInput: (deviceId) => {
+          const config = { microphone: true, deviceId };
+          microphoneConfigs.push(config);
+          return config;
+        },
       },
       SpeechRecognizer: {
         FromConfig: () => new FakeRecognizer(),
@@ -198,6 +210,22 @@ test('automatic language recognition lets the SDK select its endpoint from the O
   assert.equal(speechConfigs[0].mode, 'region');
   assert.equal(speechConfigs[0].token, 'token');
   assert.equal(speechConfigs[0].region, 'japaneast');
+});
+
+test('uses the selected browser microphone instead of the system default', async () => {
+  const { sdk, microphoneConfigs } = createSpeechSdk({
+    results: [{ text: '你好', language: 'zh-CN' }],
+  });
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch(),
+    microphoneDeviceId: 'external-microphone',
+  });
+
+  await voice.start();
+  await voice.stop();
+
+  assert.equal(microphoneConfigs[0].deviceId, 'external-microphone');
 });
 
 test('stop rejects when no speech was recognized and still closes resources', async () => {
@@ -284,6 +312,28 @@ test('NoMatch reports when Azure could not identify a candidate language', async
   assert.ok(
     diagnostics.some(
       (event) => event.type === 'no-match' && event.language === '',
+    ),
+  );
+});
+
+test('NoMatch without a speech-start event reports unusable microphone audio', async () => {
+  const { sdk } = createSpeechSdk({
+    noMatchReason: 0,
+    noMatchLanguage: 'unknown',
+    speechDetected: false,
+  });
+  const diagnostics = [];
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: tokenFetch(),
+    onDiagnostic: (event) => diagnostics.push(event),
+  });
+
+  await voice.start();
+  await assert.rejects(voice.stop(), (error) => error.code === 'NO_SPEECH');
+  assert.ok(
+    diagnostics.some(
+      (event) => event.type === 'no-match' && event.speechDetected === false,
     ),
   );
 });

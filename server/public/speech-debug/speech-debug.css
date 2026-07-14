@@ -157,6 +157,58 @@ h2 {
   background: #eff1e8;
 }
 
+.microphone-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  width: min(620px, 100%);
+  margin: 28px auto 0;
+}
+
+.microphone-picker label span {
+  display: block;
+  margin-bottom: 6px;
+  color: #68715f;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.microphone-picker select,
+.microphone-picker button {
+  min-height: 42px;
+  border: 1px solid #d9ded2;
+  border-radius: 11px;
+  background: #fff;
+  color: #30362e;
+}
+
+.microphone-picker select {
+  width: 100%;
+  padding: 0 12px;
+}
+
+.microphone-picker button {
+  align-self: end;
+  padding: 0 14px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.microphone-picker select:disabled,
+.microphone-picker button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.microphone-picker p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #777e73;
+  font-size: 12px;
+}
+
 .mode-switch label {
   position: relative;
   cursor: pointer;

@@ -5,6 +5,9 @@ const elements = {
   serviceStatusText: document.querySelector('#serviceStatusText'),
   statePill: document.querySelector('#statePill'),
   stateText: document.querySelector('#stateText'),
+  microphoneSelect: document.querySelector('#microphoneSelect'),
+  refreshMicrophones: document.querySelector('#refreshMicrophones'),
+  microphoneStatus: document.querySelector('#microphoneStatus'),
   modeSwitch: document.querySelector('#modeSwitch'),
   modeInputs: [...document.querySelectorAll('input[name="mode"]')],
   micButton: document.querySelector('#micButton'),
@@ -55,6 +58,8 @@ function updateControls(state = voice?.state || 'idle') {
   elements.modeInputs.forEach((input) => {
     input.disabled = state !== 'idle';
   });
+  elements.microphoneSelect.disabled = state !== 'idle';
+  elements.refreshMicrophones.disabled = state !== 'idle';
   elements.micButton.disabled = !serviceReady || state === 'stopping';
 
   if (!serviceReady) {
@@ -79,6 +84,55 @@ function setMode(mode) {
       ? '按住按钮开始说话，松开后停止并返回最终文字。'
       : '点击一次开始说话，再点击一次停止并返回文字。';
   updateControls();
+}
+
+function createVoice() {
+  voice = new VoiceInputController({
+    speechSdk: window.SpeechSDK,
+    tokenUrl: '/api/speech/token',
+    microphoneDeviceId: elements.microphoneSelect.value,
+    onStateChange: updateControls,
+    onDiagnostic: handleDiagnostic,
+  });
+}
+
+async function loadMicrophones({ requestPermission = false } = {}) {
+  if (!navigator.mediaDevices?.enumerateDevices) {
+    elements.microphoneStatus.textContent = '当前浏览器不支持列出录音设备。';
+    return;
+  }
+
+  let permissionStream = null;
+  try {
+    if (requestPermission) {
+      permissionStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+
+    const previousValue = elements.microphoneSelect.value;
+    const devices = (await navigator.mediaDevices.enumerateDevices()).filter(
+      (device) => device.kind === 'audioinput' && device.deviceId !== 'default',
+    );
+    elements.microphoneSelect.replaceChildren();
+    elements.microphoneSelect.add(new Option('系统默认麦克风', ''));
+    devices.forEach((device, index) => {
+      elements.microphoneSelect.add(
+        new Option(device.label || `麦克风 ${index + 1}`, device.deviceId),
+      );
+    });
+
+    if ([...elements.microphoneSelect.options].some((option) => option.value === previousValue)) {
+      elements.microphoneSelect.value = previousValue;
+    }
+    elements.microphoneStatus.textContent = devices.length
+      ? `找到 ${devices.length} 个麦克风；请选择正在使用的设备。`
+      : '未发现可选择的麦克风，将使用系统默认设备。';
+    createVoice();
+  } catch (error) {
+    elements.microphoneStatus.textContent = `无法读取麦克风：${error.message}`;
+    throw error;
+  } finally {
+    permissionStream?.getTracks().forEach((track) => track.stop());
+  }
 }
 
 function clearError() {
@@ -135,7 +189,9 @@ function handleDiagnostic(event) {
             : event.reason === reasons.NotRecognized
               ? event.language
                 ? `已识别语言 ${event.language}，但无法转写文字`
-                : '检测到语音，但无法判断候选语言'
+                : event.speechDetected
+                  ? 'Azure 检测到语音，但无法判断候选语言'
+                  : '所选麦克风没有送入可用语音'
               : `无法识别，原因代码 ${String(event.reason)}`;
       elements.detectedLanguage.textContent = event.language || '未知';
       elements.azureSignalText.textContent = 'NoMatch';
@@ -208,12 +264,8 @@ async function checkService() {
     elements.serviceStatus.dataset.tone = 'ready';
     elements.serviceStatusText.textContent = `Azure 已就绪 · ${tokenInfo.region}`;
     serviceReady = true;
-    voice = new VoiceInputController({
-      speechSdk: window.SpeechSDK,
-      tokenUrl: '/api/speech/token',
-      onStateChange: updateControls,
-      onDiagnostic: handleDiagnostic,
-    });
+    createVoice();
+    await loadMicrophones();
     updateControls();
   } catch (error) {
     elements.serviceStatus.dataset.tone = 'error';
@@ -226,6 +278,17 @@ elements.modeInputs.forEach((input) => {
   input.addEventListener('change', () => {
     if (input.checked) setMode(input.value);
   });
+});
+
+elements.microphoneSelect.addEventListener('change', () => {
+  elements.microphoneStatus.textContent = elements.microphoneSelect.value
+    ? `已选择：${elements.microphoneSelect.selectedOptions[0].textContent}`
+    : '将使用浏览器的系统默认输入设备。';
+  createVoice();
+});
+
+elements.refreshMicrophones.addEventListener('click', () => {
+  enqueue(() => loadMicrophones({ requestPermission: true }));
 });
 
 elements.micButton.addEventListener('click', () => {

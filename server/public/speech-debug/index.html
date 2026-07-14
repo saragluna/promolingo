@@ -33,6 +33,17 @@
           </div>
         </div>
 
+        <div class="microphone-picker">
+          <label for="microphoneSelect">
+            <span>录音设备</span>
+            <select id="microphoneSelect">
+              <option value="">系统默认麦克风</option>
+            </select>
+          </label>
+          <button type="button" id="refreshMicrophones">检查麦克风</button>
+          <p id="microphoneStatus">将使用浏览器的系统默认输入设备。</p>
+        </div>
+
         <fieldset class="mode-switch" id="modeSwitch">
           <legend class="sr-only">录音交互模式</legend>
           <label>

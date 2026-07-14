@@ -75,6 +75,8 @@ test('GET /speech-debug/ serves the standalone browser harness', async () => {
   assert.match(html, /\/speech-debug\/speech-debug\.js/);
   assert.match(html, /id="azureSessionText"/);
   assert.match(html, /id="azureSignalText"/);
+  assert.match(html, /id="microphoneSelect"/);
+  assert.match(html, /id="refreshMicrophones"/);
 });
 
 test('GET /speech-debug/voice-input/index.js exposes the reusable controller', async () => {
