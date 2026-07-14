@@ -2,6 +2,7 @@ import express from 'express';
 import { config } from './config.js';
 import { posterRouter, HttpError } from './routes/poster.js';
 import { getLocalStorageDir } from './services/storage.js';
+import { log, logError } from './services/logger.js';
 
 export function createApp() {
   const app = express();
@@ -12,9 +13,7 @@ export function createApp() {
 
     res.on('finish', () => {
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
-      console.log(
-        `${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs.toFixed(1)}ms`,
-      );
+      log(`${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs.toFixed(1)}ms`);
     });
 
     next();
@@ -43,7 +42,7 @@ export function createApp() {
   app.use((err, req, res, next) => {
     const status = err instanceof HttpError ? err.status : err.status || 500;
     if (status >= 500) {
-      console.error(`${req.method} ${req.originalUrl} failed with ${status}:`, err);
+      logError(`${req.method} ${req.originalUrl} failed with ${status}:`, err);
     }
     res.status(status).json({ error: err.message || 'Internal server error' });
   });
