@@ -6,7 +6,7 @@ import { saveImage } from '../services/storage.js';
 import { buildPosterPrompt, isAllowedStyle, listStyles } from '../services/prompt.js';
 import { log } from '../services/logger.js';
 
-const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+export const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -50,7 +50,7 @@ function uploadImages(req, res, next) {
 
 // Coerce a multipart/form field (which may arrive as a string or, if the field
 // is repeated, an array) into a single trimmed string.
-function fieldToString(value) {
+export function fieldToString(value) {
   if (Array.isArray(value)) {
     value = value[0];
   }
@@ -58,7 +58,7 @@ function fieldToString(value) {
 }
 
 // Turn a possibly-relative storage URL into an absolute, downloadable link.
-function absoluteUrl(req, url) {
+export function absoluteUrl(req, url) {
   if (/^https?:\/\//i.test(url)) {
     return url;
   }

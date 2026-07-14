@@ -115,6 +115,45 @@ curl -X POST http://localhost:3000/api/poster/generate \
 
 Returns the list of supported poster styles.
 
+### `POST /api/menu/translate`
+
+Translate a menu image into a target language. Request must be
+`multipart/form-data`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `image` | file | Required. Source menu image (PNG, JPEG or WEBP). |
+| `targetLanguage` | text | Required. ISO 639-1 code from `GET /api/menu/languages` (e.g. `fr`, `es`, `ja`). |
+
+The model recreates the menu with all text rendered in `targetLanguage`,
+preserving the original layout and styling as closely as possible.
+
+**Response** `201 Created`:
+
+```json
+{
+  "imageUrl": "http://localhost:3000/images/poster-...png",
+  "storageKey": "poster-...png",
+  "targetLanguage": "fr"
+}
+```
+
+`imageUrl` is a downloadable link to the translated menu image. Requests fail
+with `400` for a missing/invalid image or unsupported `targetLanguage`, and with
+`502` if the model call fails.
+
+Example:
+
+```bash
+curl -X POST http://localhost:3000/api/menu/translate \
+  -F "image=@menu.jpg" \
+  -F "targetLanguage=fr"
+```
+
+### `GET /api/menu/languages`
+
+Returns the list of supported target languages as `{ code, name }` entries.
+
 ### `GET /health`
 
 Health check, returns `{ "status": "ok" }`.
@@ -144,10 +183,12 @@ server/
 │   ├── index.js                # Server bootstrap
 │   ├── config.js               # Environment configuration
 │   ├── routes/
-│   │   └── poster.js           # Poster API routes + upload handling
+│   │   ├── poster.js           # Poster API routes + upload handling
+│   │   └── menu.js             # Menu translation API routes
 │   └── services/
 │       ├── foundryClient.js    # Azure AI Foundry image generation
 │       ├── prompt.js           # Prompt composition + style validation
+│       ├── menu.js             # Menu languages + translation prompt
 │       └── storage.js          # Local / Azure Blob storage
 └── test/                       # Tests (node:test)
 ```
