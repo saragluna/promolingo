@@ -11,6 +11,11 @@ const speechDebugDir = fileURLToPath(new URL('../public/speech-debug', import.me
 const voiceInputModuleDir = fileURLToPath(
   new URL('../../packages/voice-input/src', import.meta.url),
 );
+const debugStaticOptions = {
+  setHeaders(res) {
+    res.setHeader('Cache-Control', 'no-store');
+  },
+};
 
 export function createApp() {
   const app = express();
@@ -41,8 +46,8 @@ export function createApp() {
 
   // Standalone browser harness for testing Speech before the product frontend
   // is available. Only the reusable voice-input source modules are exposed.
-  app.use('/speech-debug/voice-input', express.static(voiceInputModuleDir));
-  app.use('/speech-debug', express.static(speechDebugDir));
+  app.use('/speech-debug/voice-input', express.static(voiceInputModuleDir, debugStaticOptions));
+  app.use('/speech-debug', express.static(speechDebugDir, debugStaticOptions));
 
   // Serve locally-stored posters so they can be downloaded.
   if (config.storage.driver === 'local') {

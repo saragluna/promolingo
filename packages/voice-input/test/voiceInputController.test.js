@@ -193,3 +193,21 @@ test('invalid token responses fail before microphone recognition starts', async 
   assert.equal(instances.length, 0);
   assert.equal(voice.state, 'idle');
 });
+
+test('token fetch uses the global receiver for WebKit compatibility', async () => {
+  const { sdk } = createSpeechSdk();
+  let receiver;
+  function contextSensitiveFetch() {
+    receiver = this;
+    return tokenFetch()();
+  }
+  const voice = new VoiceInputController({
+    speechSdk: sdk,
+    fetchImpl: contextSensitiveFetch,
+  });
+
+  await voice.start();
+  await voice.cancel();
+
+  assert.equal(receiver, globalThis);
+});

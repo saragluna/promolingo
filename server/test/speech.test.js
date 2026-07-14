@@ -79,6 +79,7 @@ test('GET /speech-debug/voice-input/index.js exposes the reusable controller', a
 
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /javascript/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.match(source, /VoiceInputController/);
 });
 

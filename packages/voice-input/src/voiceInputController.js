@@ -30,7 +30,10 @@ export class VoiceInputController {
 
     this.speechSdk = speechSdk;
     this.tokenUrl = tokenUrl;
-    this.fetchImpl = fetchImpl;
+    // Some WebKit-based browsers require native fetch to be called with the
+    // global object as its receiver. Calling it as `this.fetchImpl(...)` can
+    // otherwise throw "Illegal invocation" before any HTTP request is sent.
+    this.fetchImpl = fetchImpl.bind(globalThis);
     this.onStateChange = onStateChange;
     this.state = STATES.IDLE;
     this.recognizer = null;
