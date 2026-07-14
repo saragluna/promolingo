@@ -6,6 +6,8 @@ const STATES = Object.freeze({
   ERROR: 'error',
 });
 
+const ACTIVE_UTTERANCE_GRACE_MS = 1500;
+
 export class VoiceInputError extends Error {
   constructor(code, message, cause) {
     super(message, cause ? { cause } : undefined);
@@ -46,6 +48,9 @@ export class VoiceInputController {
     this.resolveSessionStopped = null;
     this.noMatchReason = null;
     this.noMatchLanguage = '';
+    this.speechActive = false;
+    this.speechEndedPromise = null;
+    this.resolveSpeechEnded = null;
   }
 
   async start() {
@@ -69,6 +74,9 @@ export class VoiceInputController {
     this.cancellationError = null;
     this.noMatchReason = null;
     this.noMatchLanguage = '';
+    this.speechActive = false;
+    this.speechEndedPromise = null;
+    this.resolveSpeechEnded = null;
 
     try {
       const token = await this.#fetchToken();
@@ -106,6 +114,7 @@ export class VoiceInputController {
     this.#setState(STATES.STOPPING);
 
     try {
+      await this.#waitForActiveUtterance();
       await this.#stopRecognizer();
       if (this.cancellationError) {
         throw this.cancellationError;
@@ -162,10 +171,16 @@ export class VoiceInputController {
     };
 
     this.recognizer.speechStartDetected = () => {
+      this.speechActive = true;
+      this.speechEndedPromise = new Promise((resolve) => {
+        this.resolveSpeechEnded = resolve;
+      });
       this.#emitDiagnostic('speech-start-detected');
     };
 
     this.recognizer.speechEndDetected = () => {
+      this.speechActive = false;
+      this.resolveSpeechEnded?.();
       this.#emitDiagnostic('speech-end-detected');
     };
 
@@ -265,6 +280,18 @@ export class VoiceInputController {
     await this.#waitForFinalEvents();
   }
 
+  async #waitForActiveUtterance() {
+    if (!this.speechActive || !this.speechEndedPromise) return;
+
+    await new Promise((resolve) => {
+      const timeout = setTimeout(resolve, ACTIVE_UTTERANCE_GRACE_MS);
+      this.speechEndedPromise.then(() => {
+        clearTimeout(timeout);
+        resolve();
+      });
+    });
+  }
+
   #waitForFinalEvents() {
     if (!this.sessionStoppedPromise) return Promise.resolve();
 
@@ -315,6 +342,10 @@ export class VoiceInputController {
   }
 
   #closeRecognizer() {
+    this.speechActive = false;
+    this.resolveSpeechEnded?.();
+    this.speechEndedPromise = null;
+    this.resolveSpeechEnded = null;
     if (this.recognizer) {
       this.recognizer.close();
       this.recognizer = null;

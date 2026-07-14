@@ -8,6 +8,7 @@ function createSpeechSdk({
   startGate = null,
   canceled = null,
   resultsAfterStopCallback = false,
+  resultsBeforeStopDelayMs = null,
   noMatchReason = null,
   noMatchLanguage = '',
 } = {}) {
@@ -27,10 +28,36 @@ function createSpeechSdk({
         startGate.then(resolve, reject);
       } else {
         resolve();
+        if (resultsBeforeStopDelayMs !== null) {
+          this.sessionStarted?.(this, {});
+          this.speechStartDetected?.(this, {});
+          this.pendingFinalResult = setTimeout(() => {
+            for (const result of results) {
+              this.recognized?.(this, {
+                result: { ...result, reason: 'recognized' },
+              });
+            }
+            this.speechEndDetected?.(this, {});
+            this.pendingFinalResult = null;
+          }, resultsBeforeStopDelayMs);
+        }
       }
     }
 
     stopContinuousRecognitionAsync(resolve) {
+      if (resultsBeforeStopDelayMs !== null) {
+        if (this.pendingFinalResult) {
+          clearTimeout(this.pendingFinalResult);
+          this.pendingFinalResult = null;
+          this.recognized?.(this, {
+            result: { reason: 'no-match', noMatchReason: 0, language: 'unknown' },
+          });
+        }
+        this.sessionStopped?.(this, {});
+        resolve();
+        return;
+      }
+
       const emitFinalEvents = () => {
         this.sessionStarted?.(this, {});
         if (results.length > 0 || noMatchReason !== null) {
@@ -198,6 +225,20 @@ test('stop waits for final recognized events after the SDK stop callback', async
 
   assert.equal(result.text, 'おすすめです');
   assert.equal(result.detectedLanguage, 'ja-JP');
+});
+
+test('stop lets an active utterance finish before stopping the SDK', async () => {
+  const { sdk } = createSpeechSdk({
+    results: [{ text: '你好', language: 'zh-CN' }],
+    resultsBeforeStopDelayMs: 20,
+  });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await voice.start();
+  const result = await voice.stop();
+
+  assert.equal(result.text, '你好');
+  assert.equal(result.detectedLanguage, 'zh-CN');
 });
 
 test('NoMatch reports when language identification succeeded but transcription failed', async () => {
