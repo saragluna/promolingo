@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:3000
-@image1 = ./samples/restaurant.jpg
-@image2 = ./samples/dish.jpg
+@image1 = ./samples/sushi-restaurant.jpg
+@image2 = ./samples/sushi-dish.jpg
 
 ### Health check
 GET {{baseUrl}}/health
@@ -17,7 +17,7 @@ Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
 
 --debug-boundary
-Content-Disposition: form-data; name="images"; filename="restaurant.jpg"
+Content-Disposition: form-data; name="images"; filename="sushi-restaurant.jpg"
 Content-Type: image/jpeg
 
 < {{image1}}
@@ -30,12 +30,12 @@ Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
 
 --debug-boundary
-Content-Disposition: form-data; name="images"; filename="restaurant.jpg"
+Content-Disposition: form-data; name="images"; filename="sushi-restaurant.jpg"
 Content-Type: image/jpeg
 
 < {{image1}}
 --debug-boundary
-Content-Disposition: form-data; name="images"; filename="dish.jpg"
+Content-Disposition: form-data; name="images"; filename="sushi-dish.jpg"
 Content-Type: image/jpeg
 
 < {{image2}}
@@ -46,15 +46,15 @@ modern
 --debug-boundary
 Content-Disposition: form-data; name="restaurantName"
 
-Bella Napoli
+Sakura Sushi Bar
 --debug-boundary
 Content-Disposition: form-data; name="prompt"
 
-Highlight the wood-fired pizza and cozy dining room atmosphere.
+Highlight fresh sushi platters, precise knife work, and a calm Japanese dining room atmosphere.
 --debug-boundary
 Content-Disposition: form-data; name="additionalDetails"
 
-Include a clear dinner special callout and warm evening lighting.
+Include a chef's omakase special callout, elegant plating, and warm lantern-style evening lighting.
 --debug-boundary--
 
 ### Error case - missing image upload
@@ -75,7 +75,7 @@ Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
 
 --debug-boundary
-Content-Disposition: form-data; name="images"; filename="restaurant.jpg"
+Content-Disposition: form-data; name="images"; filename="sushi-restaurant.jpg"
 Content-Type: image/jpeg
 
 < {{image1}}
