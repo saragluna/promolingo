@@ -121,7 +121,7 @@ function tokenFetch(payload = {}) {
       JSON.stringify({
         token: 'token',
         region: 'japaneast',
-        recognitionEndpoint: 'wss://japaneast.stt.speech.microsoft.com/speech/universal/v2',
+        recognitionEndpoint: 'wss://speech.example.com/stt/speech/universal/v2',
         languages: ['ja-JP', 'en-US'],
         ...payload,
       }),
@@ -171,7 +171,7 @@ test('automatic language recognition uses the Speech universal v2 endpoint', asy
   assert.equal(speechConfigs[0].mode, 'endpoint');
   assert.equal(
     speechConfigs[0].endpoint,
-    'wss://japaneast.stt.speech.microsoft.com/speech/universal/v2',
+    'wss://speech.example.com/stt/speech/universal/v2',
   );
   assert.equal(speechConfigs[0].subscriptionKey, '');
   assert.equal(speechConfigs[0].authorizationToken, 'token');
@@ -294,6 +294,18 @@ test('microphone permission errors are normalized and controller becomes reusabl
   );
   assert.equal(instances[0].closed, true);
   assert.equal(voice.state, 'idle');
+});
+
+test('recognition startup errors retain safe Azure details', async () => {
+  const { sdk } = createSpeechSdk({ startError: 'WebSocket error code: 1006' });
+  const voice = new VoiceInputController({ speechSdk: sdk, fetchImpl: tokenFetch() });
+
+  await assert.rejects(
+    voice.start(),
+    (error) =>
+      error.code === 'RECOGNITION_FAILED' &&
+      /WebSocket error code: 1006/.test(error.message),
+  );
 });
 
 test('invalid token responses fail before microphone recognition starts', async () => {

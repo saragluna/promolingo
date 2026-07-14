@@ -329,7 +329,16 @@ export class VoiceInputController {
     if (/permission|notallowed|denied/i.test(message)) {
       return new VoiceInputError('MICROPHONE_DENIED', 'Microphone permission was denied', error);
     }
-    return new VoiceInputError('RECOGNITION_FAILED', 'Speech recognition failed', error);
+    const safeDetail = message
+      .replace(/aad#[^\s"']+/gi, '[redacted authorization token]')
+      .replace(/Bearer\s+[^\s"']+/gi, 'Bearer [redacted]')
+      .replace(/([?&](?:authorization|token)=)[^&\s]+/gi, '$1[redacted]')
+      .slice(0, 300);
+    return new VoiceInputError(
+      'RECOGNITION_FAILED',
+      `Speech recognition failed: ${safeDetail}`,
+      error,
+    );
   }
 
   #setState(nextState) {

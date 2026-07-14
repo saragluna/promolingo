@@ -24,7 +24,19 @@ function tokenEndpoint(endpoint) {
   }
 }
 
-function universalV2Endpoint(region) {
+function universalV2Endpoint(endpoint, region) {
+  if (endpoint) {
+    try {
+      const url = new URL(endpoint);
+      url.protocol = 'wss:';
+      url.pathname = '/stt/speech/universal/v2';
+      url.search = '';
+      url.hash = '';
+      return url.toString();
+    } catch {
+      throw new SpeechTokenError('Azure Speech endpoint is invalid', 503);
+    }
+  }
   if (!/^[a-z0-9-]+$/i.test(region)) {
     throw new SpeechTokenError('Azure Speech region is invalid', 503);
   }
@@ -109,7 +121,7 @@ export async function issueSpeechToken({
   return {
     ...authorization,
     region,
-    recognitionEndpoint: universalV2Endpoint(region),
+    recognitionEndpoint: universalV2Endpoint(endpoint, region),
     languages,
   };
 }

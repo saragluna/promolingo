@@ -61,7 +61,7 @@ test('GET /api/speech/token returns an OAuth token for browser Speech SDK', asyn
   assert.equal(body.region, 'japaneast');
   assert.equal(
     body.recognitionEndpoint,
-    'wss://japaneast.stt.speech.microsoft.com/speech/universal/v2',
+    'wss://speech.example.com/stt/speech/universal/v2',
   );
   assert.deepEqual(body.languages, ['ja-JP', 'en-US', 'zh-CN', 'ko-KR']);
   assert.ok(body.expiresInSeconds >= 3500 && body.expiresInSeconds <= 3540);
