@@ -1,75 +1,73 @@
+"use client";
+
 import { ArrowRight, Languages, LayoutDashboard, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useI18n } from "./i18n";
 
 const features = [
   {
     href: "/translate",
     icon: Languages,
-    label: "Menu Translation",
-    title: "Localize menu pages dish by dish",
-    description: "Turn uploaded menus or pasted items into market-ready translations with pricing, allergens, tone, and localization controls.",
-    meta: "Translation workspace"
+    key: "translate"
   },
   {
     href: "/poster",
     icon: Sparkles,
-    label: "Poster Studio",
-    title: "Generate campaign posters",
-    description: "Create social-ready menu posters from dish photos, brand direction, layout format, audience, and visual prompts.",
-    meta: "Poster generation workspace"
+    key: "poster"
   }
-];
+] as const;
 
 export default function Home() {
+  const { t } = useI18n();
+
   return (
     <main className="app-frame">
       <header className="product-nav">
-        <Link className="logo-link" href="/" aria-label="PromoLingo home">
+        <Link className="logo-link" href="/" aria-label={t.common.promolingoHome}>
           <img src="/promolingo-logo-header.png" alt="PromoLingo" />
         </Link>
-        <nav className="nav-links" aria-label="Primary navigation">
+        <nav className="nav-links" aria-label={t.common.primaryNavigation}>
           <Link className="nav-link active" href="/">
-            Home
+            {t.common.home}
           </Link>
           <Link className="nav-link" href="/translate">
-            Translate
+            {t.common.translate}
           </Link>
           <Link className="nav-link" href="/poster">
-            Poster
+            {t.common.poster}
           </Link>
         </nav>
       </header>
 
       <section className="dashboard-hero">
         <div>
-          <p className="eyebrow">Restaurant AI production desk</p>
-          <h1>Build menu assets as separate, editable workflows.</h1>
-          <p className="hero-copy">
-            PromoLingo keeps translation and poster generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.
-          </p>
+          <p className="eyebrow">{t.home.eyebrow}</p>
+          <h1>{t.home.title}</h1>
+          <p className="hero-copy">{t.home.copy}</p>
         </div>
-        <div className="dashboard-status" aria-label="Project status">
+        <div className="dashboard-status" aria-label={t.home.statusLabel}>
           <LayoutDashboard size={20} aria-hidden="true" />
           <div>
-            <strong>Hackathon MVP</strong>
-            <span>2 independent creation workspaces</span>
+            <strong>{t.home.statusTitle}</strong>
+            <span>{t.home.statusText}</span>
           </div>
         </div>
       </section>
 
-      <section className="feature-grid" aria-label="Workspaces">
+      <section className="feature-grid" aria-label={t.home.workspacesLabel}>
         {features.map((feature) => {
           const Icon = feature.icon;
+          const copy = t.home.features[feature.key];
           return (
             <Link className="feature-card" href={feature.href} key={feature.href}>
-              <span className="feature-meta">{feature.meta}</span>
+              <span className="feature-meta">{copy.meta}</span>
               <div className="feature-icon">
                 <Icon size={22} aria-hidden="true" />
               </div>
-              <h2>{feature.title}</h2>
-              <p>{feature.description}</p>
+              <h2>{copy.title}</h2>
+              <p>{copy.description}</p>
               <span className="card-link">
-                Open workspace
+                {t.home.openWorkspace}
                 <ArrowRight size={16} aria-hidden="true" />
               </span>
             </Link>

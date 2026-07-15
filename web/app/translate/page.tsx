@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { Translation, useI18n } from "../i18n";
 
 type ChatMessage = {
   id: string;
@@ -68,6 +69,7 @@ const starterGeneratedImages: GeneratedImage[] = [
 ];
 
 export default function TranslatePage() {
+  const { t } = useI18n();
   const [targetLanguages, setTargetLanguages] = useState<string[]>([languageOptions[0]]);
   const [customTargetLanguage, setCustomTargetLanguage] = useState("");
   const [prompt, setPrompt] = useState(defaultTranslationPrompt);
@@ -147,8 +149,8 @@ export default function TranslatePage() {
   const targetLanguageLimitExceeded = resolvedTargetLanguages.length > maxTargetLanguages;
   const customTargetLanguageInvalid = customTargetLanguageMissing || targetLanguageLimitExceeded;
   const customTargetLanguageError = targetLanguageLimitExceeded
-    ? `You selected ${resolvedTargetLanguages.length} target languages. Remove ${resolvedTargetLanguages.length - maxTargetLanguages} to stay within the ${maxTargetLanguages} language limit.`
-    : "Enter at least one custom language. Use commas to separate multiple languages.";
+    ? t.translate.targetLimitError(resolvedTargetLanguages.length, resolvedTargetLanguages.length - maxTargetLanguages, maxTargetLanguages)
+    : t.translate.customMissingError;
   const canGenerateTranslation = resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
 
   function toggleTargetLanguage(language: string) {
@@ -213,12 +215,12 @@ export default function TranslatePage() {
       <WorkspaceHeader active="translate" />
 
       <section className={sidebarCollapsed ? "tool-layout translate-tool-layout sidebar-collapsed" : "tool-layout translate-tool-layout"}>
-        <aside className={sidebarCollapsed ? "translation-sidebar is-collapsed" : "translation-sidebar"} aria-label="Translation parameters">
+        <aside className={sidebarCollapsed ? "translation-sidebar is-collapsed" : "translation-sidebar"} aria-label={t.translate.ariaParameters}>
           {sidebarCollapsed ? (
             <button
               className="sidebar-toggle"
               type="button"
-              aria-label="Expand parameters"
+              aria-label={t.translate.expandParameters}
               aria-expanded={!sidebarCollapsed}
               onClick={() => setSidebarCollapsed((current) => !current)}
             >
@@ -228,39 +230,39 @@ export default function TranslatePage() {
             <div className="translation-sidebar-body">
                 <div className="sidebar-section-heading">
                   <div className="sidebar-title-row">
-                    <h2>Translation setup</h2>
+                    <h2>{t.translate.setupTitle}</h2>
                     <button
                       className="sidebar-toggle"
                       type="button"
-                      aria-label="Collapse parameters"
+                      aria-label={t.translate.collapseParameters}
                       aria-expanded={!sidebarCollapsed}
                       onClick={() => setSidebarCollapsed((current) => !current)}
                     >
                       <PanelLeftClose size={18} aria-hidden="true" />
                     </button>
                   </div>
-                  <p>Upload a source menu and choose where the translated version will be used.</p>
+                  <p>{t.translate.setupDescription}</p>
                 </div>
 
                 <div className="parameter-field">
-                  <span className="field-title">Menu image</span>
+                  <span className="field-title">{t.translate.menuImage}</span>
                   <div className={uploadedFile ? "upload-control has-uploaded-file" : "upload-control"}>
                     <label className="upload-inline upload-button">
-                      <span>{uploadedFile || "Upload image"}</span>
+                      <span>{uploadedFile || t.translate.uploadImage}</span>
                       <input type="file" accept="image/*" onChange={handleUpload} />
                     </label>
                     {uploadedFile ? (
-                      <button className="upload-clear-button" type="button" aria-label="Remove uploaded image" onClick={removeUploadedImage}>
+                      <button className="upload-clear-button" type="button" aria-label={t.translate.removeUploadedImage} onClick={removeUploadedImage}>
                         <X size={14} aria-hidden="true" />
                       </button>
                     ) : null}
                   </div>
-                  <p className="field-helper">Upload a menu photo or screenshot to extract and translate the text.</p>
+                  <p className="field-helper">{t.translate.uploadHelp}</p>
                 </div>
 
                 <div className="parameter-field">
-                  <span className="field-title">Target language</span>
-                  <div className="language-picker" aria-label="Target languages">
+                  <span className="field-title">{t.translate.targetLanguage}</span>
+                  <div className="language-picker" aria-label={t.translate.targetLanguagesAria}>
                     {[...languageOptions, customLanguageOption].map((language) => (
                       <button
                         className={targetLanguages.includes(language) ? "language-option is-selected" : "language-option"}
@@ -270,43 +272,43 @@ export default function TranslatePage() {
                         disabled={!targetLanguages.includes(language) && resolvedTargetLanguages.length >= maxTargetLanguages}
                         onClick={() => toggleTargetLanguage(language)}
                       >
-                        {language}
+                        {getTargetLanguageLabel(language, t)}
                       </button>
                     ))}
                   </div>
                   <span className={targetLanguageLimitExceeded ? "field-helper field-error" : "field-helper"}>
-                    Select up to {maxTargetLanguages} languages for the translated menu output. {resolvedTargetLanguages.length} selected.
+                    {t.translate.targetLimit(maxTargetLanguages, resolvedTargetLanguages.length)}
                   </span>
                 </div>
 
                 {isCustomLanguageSelected ? (
                   <label className="parameter-field">
-                    <span className="field-title">Custom target language</span>
+                    <span className="field-title">{t.translate.customTargetLanguage}</span>
                     <input
                       className={customTargetLanguageInvalid ? "is-invalid" : undefined}
                       value={customTargetLanguage}
                       onChange={(event) => setCustomTargetLanguage(event.target.value)}
-                      placeholder="Enter a language or locale"
+                      placeholder={t.translate.customPlaceholder}
                       aria-invalid={customTargetLanguageInvalid}
                     />
                     <span className={customTargetLanguageInvalid ? "field-helper field-error" : "field-helper"}>
                       {customTargetLanguageInvalid
                         ? customTargetLanguageError
-                        : "Use this for specific locales, dialects, or markets. Separate multiple languages with commas."}
+                        : t.translate.customHelp}
                     </span>
                   </label>
                 ) : null}
 
                 <label className="parameter-field">
-                  <span className="field-title">Translation preferences</span>
+                  <span className="field-title">{t.translate.preferences}</span>
                   <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={7} />
-                  <span className="field-helper">Describe the tone, dish naming style, allergen notes, or preferred description length.</span>
+                  <span className="field-helper">{t.translate.preferencesHelp}</span>
                 </label>
 
                 <div className="translation-sidebar-footer">
                   <button className="primary-button sidebar-generate" type="button" onClick={generateTranslation} disabled={isGenerating || !canGenerateTranslation}>
                     {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Languages size={16} aria-hidden="true" />}
-                    {isGenerating ? "Generating" : "Generate translation"}
+                    {isGenerating ? t.translate.generating : t.translate.generate}
                   </button>
                 </div>
             </div>
@@ -315,13 +317,13 @@ export default function TranslatePage() {
 
         <section
           className={pinnedImage && imageSummaryOpen ? "conversation-shell has-image-summary is-summary-open" : "conversation-shell"}
-          aria-label="Translation conversation"
+          aria-label={t.translate.ariaConversation}
         >
           {pinnedImage ? (
             <button
               className="image-summary-toggle"
               type="button"
-              aria-label={imageSummaryOpen ? "Hide image details" : "Show image details"}
+              aria-label={imageSummaryOpen ? t.translate.hideDetails : t.translate.showDetails}
               aria-expanded={imageSummaryOpen}
               onClick={() => setImageSummaryOpen((current) => !current)}
             >
@@ -341,8 +343,9 @@ export default function TranslatePage() {
             }}
             copiedId={copiedId}
             onCopy={copyText}
+            t={t}
           />
-          {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} copiedId={copiedId} onCopy={copyText} /> : null}
+          {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} copiedId={copiedId} onCopy={copyText} t={t} /> : null}
         </section>
       </section>
     </main>
@@ -350,20 +353,22 @@ export default function TranslatePage() {
 }
 
 function WorkspaceHeader({ active }: { active: "translate" | "poster" }) {
+  const { t } = useI18n();
+
   return (
     <header className="product-nav">
-      <Link className="logo-link" href="/" aria-label="PromoLingo home">
+      <Link className="logo-link" href="/" aria-label={t.common.promolingoHome}>
         <img src="/promolingo-logo-header.png" alt="PromoLingo" />
       </Link>
-      <nav className="nav-links" aria-label="Primary navigation">
+      <nav className="nav-links" aria-label={t.common.primaryNavigation}>
         <Link className="nav-link" href="/">
-          Home
+          {t.common.home}
         </Link>
         <Link className={active === "translate" ? "nav-link active" : "nav-link"} href="/translate">
-          Translate
+          {t.common.translate}
         </Link>
         <Link className={active === "poster" ? "nav-link active" : "nav-link"} href="/poster">
-          Poster
+          {t.common.poster}
         </Link>
       </nav>
     </header>
@@ -379,7 +384,8 @@ function ChatWorkspace({
   generatedImages,
   onPinImage,
   copiedId,
-  onCopy
+  onCopy,
+  t
 }: {
   messages: ChatMessage[];
   value: string;
@@ -390,6 +396,7 @@ function ChatWorkspace({
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
   onCopy: (text: string, id: string) => Promise<void>;
+  t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -399,7 +406,7 @@ function ChatWorkspace({
 
   return (
     <div className="conversation-panel">
-      {generatedImages.length ? <OutputNavigator outputs={generatedImages} onJump={jumpToOutput} /> : null}
+      {generatedImages.length ? <OutputNavigator outputs={generatedImages} onJump={jumpToOutput} t={t} /> : null}
       <div className="conversation-thread">
         {generatedImages.length ? (
           <div className="generated-image-stack">
@@ -413,15 +420,15 @@ function ChatWorkspace({
                 }}
               >
                 <div className="generated-image-card">
-                  <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={`Pin ${image.name}`}>
+                  <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
                     <img src={image.url} alt="" />
                   </button>
                   <div className="generated-image-actions">
-                    <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={`Copy ${image.name}`}>
+                    <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
                       <Copy size={14} aria-hidden="true" />
-                      <span className="sr-only">{copiedId === image.id ? "Copied" : "Copy"}</span>
+                      <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
                     </button>
-                    <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={`Download ${image.name}`}>
+                    <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
                       <Download size={14} aria-hidden="true" />
                     </a>
                   </div>
@@ -441,8 +448,8 @@ function ChatWorkspace({
         {!generatedImages.length ? (
           <div className="conversation-empty">
             <Languages size={24} aria-hidden="true" />
-            <h3>No image generated yet</h3>
-            <p>Upload a menu image, choose the target language, add your preferences, then generate a preview.</p>
+            <h3>{t.translate.noImageTitle}</h3>
+            <p>{t.translate.noImageText}</p>
           </div>
         ) : null}
       </div>
@@ -457,22 +464,22 @@ function ChatWorkspace({
               onSend();
             }
           }}
-          placeholder={disabled ? "Generate a translation first, then ask for changes..." : "Ask for a shorter, more premium, or more literal version..."}
+          placeholder={disabled ? t.translate.composerBeforeGenerate : t.translate.composerReady}
           rows={3}
           disabled={disabled}
         />
         <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || !value.trim()}>
           <Send size={17} aria-hidden="true" />
-          <span className="sr-only">Send</span>
+          <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
     </div>
   );
 }
 
-function OutputNavigator({ outputs, onJump }: { outputs: GeneratedImage[]; onJump: (id: string) => void }) {
+function OutputNavigator({ outputs, onJump, t }: { outputs: GeneratedImage[]; onJump: (id: string) => void; t: Translation }) {
   return (
-    <nav className="output-navigator" aria-label="Generated output navigation">
+    <nav className="output-navigator" aria-label={t.translate.outputNavigation}>
       <div className="output-navigator-track">
         {outputs.map((output, index) => (
           <button
@@ -481,7 +488,7 @@ function OutputNavigator({ outputs, onJump }: { outputs: GeneratedImage[]; onJum
             key={output.id}
             style={{ aspectRatio: `${output.width} / ${output.height}` }}
             onClick={() => onJump(output.id)}
-            aria-label={`Go to output ${index + 1}`}
+            aria-label={t.translate.goToOutput(index + 1)}
           >
             <img src={output.url} alt="" />
           </button>
@@ -491,36 +498,36 @@ function OutputNavigator({ outputs, onJump }: { outputs: GeneratedImage[]; onJum
   );
 }
 
-function ImageSummaryPanel({ image, copiedId, onCopy }: { image: GeneratedImage; copiedId: string; onCopy: (text: string, id: string) => Promise<void> }) {
-  const details = formatImageDetails(image);
+function ImageSummaryPanel({ image, copiedId, onCopy, t }: { image: GeneratedImage; copiedId: string; onCopy: (text: string, id: string) => Promise<void>; t: Translation }) {
+  const details = formatImageDetails(image, t);
 
   return (
-    <aside className="image-summary-panel" aria-label="Selected image details">
+    <aside className="image-summary-panel" aria-label={t.translate.detailsLabel}>
       <div className="image-summary-header">
         <div>
-          <p className="eyebrow">Pinned image</p>
-          <h2>Image details</h2>
+          <p className="eyebrow">{t.translate.pinnedImage}</p>
+          <h2>{t.translate.imageDetails}</h2>
         </div>
         <ImageIcon size={18} aria-hidden="true" />
       </div>
 
       <div className="image-detail-list">
-        <DetailRow label="File name" value={image.name} />
-        <DetailRow label="File size" value={formatBytes(image.size)} />
-        <DetailRow label="Type" value={image.type} />
-        <DetailRow label="Resolution" value={`${image.width} x ${image.height}px`} />
-        <DetailRow label="Width" value={`${image.width}px`} />
-        <DetailRow label="Height" value={`${image.height}px`} />
+        <DetailRow label={t.translate.detailRows.fileName} value={image.name} />
+        <DetailRow label={t.translate.detailRows.fileSize} value={formatBytes(image.size)} />
+        <DetailRow label={t.translate.detailRows.type} value={image.type} />
+        <DetailRow label={t.translate.detailRows.resolution} value={`${image.width} x ${image.height}px`} />
+        <DetailRow label={t.translate.detailRows.width} value={`${image.width}px`} />
+        <DetailRow label={t.translate.detailRows.height} value={`${image.height}px`} />
       </div>
 
       <div className="image-summary-actions">
         <button className="ghost-button compact" type="button" onClick={() => onCopy(details, "image-details")}>
           <Copy size={14} aria-hidden="true" />
-          {copiedId === "image-details" ? "Copied" : "Copy"}
+          {copiedId === "image-details" ? t.common.copied : t.common.copy}
         </button>
         <a className="ghost-button compact" href={image.url} download={image.name}>
           <Download size={14} aria-hidden="true" />
-          Download
+          {t.common.download}
         </a>
       </div>
     </aside>
@@ -536,13 +543,21 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function formatImageDetails(image: GeneratedImage) {
-  return `File name: ${image.name}
-File size: ${formatBytes(image.size)}
-Type: ${image.type}
-Resolution: ${image.width} x ${image.height}px
-Width: ${image.width}px
-Height: ${image.height}px`;
+function getTargetLanguageLabel(language: string, t: Translation) {
+  if (language === customLanguageOption) {
+    return t.translate.customLanguage;
+  }
+
+  return t.translate.languageLabels[language as keyof typeof t.translate.languageLabels] ?? language;
+}
+
+function formatImageDetails(image: GeneratedImage, t: Translation) {
+  return `${t.translate.detailRows.fileName}: ${image.name}
+${t.translate.detailRows.fileSize}: ${formatBytes(image.size)}
+${t.translate.detailRows.type}: ${image.type}
+${t.translate.detailRows.resolution}: ${image.width} x ${image.height}px
+${t.translate.detailRows.width}: ${image.width}px
+${t.translate.detailRows.height}: ${image.height}px`;
 }
 
 function formatBytes(bytes: number) {
