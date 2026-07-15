@@ -7,6 +7,10 @@ function parseIntOr(value, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function parseBoolean(value) {
+  return value?.trim().toLowerCase() === 'true';
+}
+
 function parseCsv(value, fallback) {
   const items = (value || fallback)
     .split(',')
@@ -31,6 +35,8 @@ export const config = {
     apiVersion: process.env.AZURE_OPENAI_API_VERSION || '2025-04-01-preview',
     // Deployment name of the image model in Azure AI Foundry (e.g. gpt-image-1).
     imageDeployment: process.env.AZURE_OPENAI_IMAGE_DEPLOYMENT || 'gpt-image-1',
+    // Optional reasoning-model deployment used to refine image prompts.
+    reasoningDeployment: process.env.AZURE_OPENAI_REASONING_DEPLOYMENT || '',
   },
 
   // Azure Speech. OAuth is preferred when a resource ID is configured; the
@@ -51,6 +57,8 @@ export const config = {
     // Supported sizes for gpt-image-1: 1024x1024, 1024x1536, 1536x1024, auto.
     size: process.env.POSTER_IMAGE_SIZE || '1024x1536',
     quality: process.env.POSTER_IMAGE_QUALITY || 'high',
+    reasoningEnabled: parseBoolean(process.env.POSTER_REASONING_ENABLED),
+    reasoningEffort: process.env.POSTER_REASONING_EFFORT || 'medium',
   },
 
   // Menu translation options

@@ -9,10 +9,12 @@ downloadable image link is returned to the caller.
 
 1. The client uploads **1–5 images** (restaurant environment and food) plus
    optional fields such as the desired poster **style** and a free-text prompt.
-2. The server composes a prompt and calls the Azure AI Foundry image model
-   (`gpt-image-1`) using its **image edits** capability, which accepts multiple
-   reference images and returns a single, newly composed poster.
-3. The poster is saved to the configured storage (local disk or Azure Blob
+2. The server composes a prompt. When optional prompt reasoning is enabled, a
+   reasoning-capable text model first refines it into a composition plan.
+3. The server calls the Azure AI Foundry image model (`gpt-image-1`) using its
+   **image edits** capability, which accepts multiple reference images and
+   returns a single, newly composed poster.
+4. The poster is saved to the configured storage (local disk or Azure Blob
    Storage) and a **downloadable URL** is returned.
 
 ### Why `gpt-image-1`?
@@ -33,6 +35,8 @@ photos.
 - (Optional) An **Azure Storage** account if you want to store posters in Azure
   Blob Storage instead of on local disk.
 - An **Azure Speech** resource is required for browser voice input.
+- (Optional) A reasoning-capable model deployment in the same Azure OpenAI
+  resource if prompt reasoning is enabled.
 
 ## Setup
 
@@ -55,6 +59,7 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `AZURE_OPENAI_ENDPOINT` | ✅ | Endpoint of your Azure AI Foundry / Azure OpenAI resource. |
 | `AZURE_OPENAI_API_KEY` | ⛔️/✅ | API key. Leave empty to use Microsoft Entra ID (`DefaultAzureCredential`). |
 | `AZURE_OPENAI_IMAGE_DEPLOYMENT` | ✅ | Deployment name of the image model (default `gpt-image-1`). |
+| `AZURE_OPENAI_REASONING_DEPLOYMENT` | ✅ if reasoning is enabled | Deployment name of a model that supports the Responses API and `reasoning.effort`. |
 | `AZURE_OPENAI_API_VERSION` | | Azure OpenAI API version (default `2025-04-01-preview`). |
 | `AZURE_SPEECH_ENDPOINT` | ✅ for key auth | Resource endpoint used by the optional key-token fallback. |
 | `AZURE_SPEECH_KEY` | Optional | Speech resource key fallback. Leave empty when keys are disabled. |
@@ -63,6 +68,8 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `AZURE_SPEECH_LANGUAGES` | | Comma-separated automatic language detection candidates. At-start detection uses at most the first four. |
 | `POSTER_IMAGE_SIZE` | | Output size: `1024x1024`, `1024x1536`, `1536x1024`, `auto`. |
 | `POSTER_IMAGE_QUALITY` | | `low`, `medium`, `high`, or `auto`. |
+| `POSTER_REASONING_ENABLED` | | Set to `true` to refine poster prompts before image generation (default `false`). |
+| `POSTER_REASONING_EFFORT` | | Reasoning effort passed to the model (default `medium`; supported values are model-dependent). |
 | `MAX_UPLOAD_FILES` | | Max number of reference images (default `5`). |
 | `MAX_UPLOAD_FILE_SIZE_BYTES` | | Max size per image in bytes (default 10 MB). |
 | `MENU_MAX_TARGET_LANGUAGES` | | Max target languages per menu translation request (default `5`). |
@@ -101,11 +108,14 @@ Generate a poster. Request must be `multipart/form-data`.
 {
   "imageUrl": "http://localhost:3000/images/poster-...png",
   "storageKey": "poster-...png",
-  "prompt": "Create a single, high-quality promotional poster ..."
+  "prompt": "Create a single, high-quality promotional poster ...",
+  "reasoningEnabled": false
 }
 ```
 
-`imageUrl` is a downloadable link to the generated poster.
+`imageUrl` is a downloadable link to the generated poster. `prompt` is the
+prompt actually sent to the image model, so it contains the refined prompt when
+reasoning is enabled.
 
 Example:
 
@@ -117,6 +127,75 @@ curl -X POST http://localhost:3000/api/poster/generate \
   -F "restaurantName=Bella Napoli" \
   -F "prompt=Highlight the wood-fired pizza and cosy atmosphere"
 ```
+
+### Optional prompt reasoning
+
+#### Investigation findings
+
+The Azure OpenAI image edits API used by this project does not expose a
+reasoning or planning control. `gpt-image-1` interprets its prompt as part of
+image generation, but its image endpoint has no equivalent of
+`reasoning.effort`. Azure OpenAI reasoning models do expose that control through
+the [Responses API][responses-api]. This makes a two-model pipeline feasible:
+
+1. Send the composed text prompt to a deployed reasoning model with the
+   Responses API.
+2. Send only the refined prompt and the original reference images to
+   `gpt-image-1` through the existing image edits API.
+
+The alternatives considered were:
+
+| Approach | Quality and support | Latency and cost | Fit |
+| --- | --- | --- | --- |
+| Direct `gpt-image-1` edit | Supported today; no explicit planning control | One model call; lowest | Default for simple or latency-sensitive requests |
+| Responses API reasoning model, then image edit | Explicit, model-dependent reasoning effort; produces an inspectable refined prompt | One additional text-model call and its tokens | **Recommended optional mode** |
+| Foundry Agent Service orchestrating the same calls through a custom tool | Adds tools, state, tracing, and multi-step workflows, but does not add native reasoning to the image edits API | Additional service configuration and orchestration overhead | Useful only if later workflows need tools, review steps, or persistent state |
+
+The separate reasoning-model pipeline is recommended because it adds planning
+without replacing the proven multi-image edit path or requiring agent
+infrastructure. It can improve prompt structure and composition consistency,
+but it does not guarantee better images; quality should be evaluated against
+representative poster prompts.
+
+#### Limitations and safety
+
+- The planner receives the composed text prompt, not the uploaded photos. A
+  multimodal planner could inspect them, but model availability and image-token
+  cost vary, and the image model still performs the actual edit.
+- The additional request increases end-to-end latency and incurs reasoning-model
+  token charges. Higher reasoning effort can increase both.
+- The refined prompt may alter nuance. The planner is instructed to preserve
+  names, facts, and requested wording, and the returned `prompt` makes the
+  result inspectable, but callers should validate exact promotional text.
+- Reasoning output is not a substitute for Azure model safety filters. Both
+  user input and the refined prompt remain untrusted, and the image model still
+  applies its own safety behavior.
+- Model/API availability, supported effort values, quotas, and pricing vary by
+  Azure region and deployment. Reasoning summaries are not hidden
+  chain-of-thought and this application does not request or expose such traces.
+
+See the official documentation for [Azure OpenAI reasoning models][reasoning-models],
+the [Responses API][responses-api], [image generation and editing][image-generation],
+and [Foundry Agent Service][agent-service].
+
+#### Enable reasoning
+
+Deploy a reasoning-capable model that supports the Responses API in the same
+Azure OpenAI resource, then set:
+
+```dotenv
+AZURE_OPENAI_REASONING_DEPLOYMENT=YOUR-REASONING-DEPLOYMENT
+POSTER_REASONING_ENABLED=true
+POSTER_REASONING_EFFORT=medium
+```
+
+Restart the server after changing environment variables. No request changes are
+needed. To restore direct generation, set `POSTER_REASONING_ENABLED=false`.
+
+[reasoning-models]: https://learn.microsoft.com/azure/ai-foundry/openai/how-to/reasoning
+[responses-api]: https://learn.microsoft.com/azure/ai-foundry/openai/how-to/responses
+[image-generation]: https://learn.microsoft.com/azure/ai-foundry/openai/how-to/dall-e
+[agent-service]: https://learn.microsoft.com/azure/ai-foundry/agents/overview
 
 ### `GET /api/poster/styles`
 
