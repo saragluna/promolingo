@@ -77,7 +77,7 @@ test('POST /api/menu/translate requires a targetLanguage', async () => {
   const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
   assert.equal(res.status, 400);
   const body = await res.json();
-  assert.match(body.error, /targetLanguage is required/i);
+  assert.match(body.error, /at least one targetLanguage is required/i);
 });
 
 test('POST /api/menu/translate rejects unsupported target languages', async () => {
@@ -88,6 +88,27 @@ test('POST /api/menu/translate rejects unsupported target languages', async () =
   assert.equal(res.status, 400);
   const body = await res.json();
   assert.match(body.error, /Unsupported targetLanguage/i);
+});
+
+test('POST /api/menu/translate rejects an unsupported language within a list', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguages', 'fr,xx,es');
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /Unsupported targetLanguage "xx"/i);
+});
+
+test('POST /api/menu/translate rejects too many target languages', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  // Six distinct languages exceeds the default limit of five.
+  form.set('targetLanguages', 'fr,es,de,it,pt,nl');
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /Too many target languages/i);
 });
 
 test('POST /api/menu/translate rejects non-image uploads', async () => {
@@ -108,15 +129,40 @@ test('POST /api/menu/translate returns a downloadable translated menu', async ()
   const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
   assert.equal(res.status, 201);
   const body = await res.json();
-  assert.ok(body.imageUrl, 'imageUrl should be present');
-  assert.ok(body.storageKey, 'storageKey should be present');
-  assert.equal(body.targetLanguage, 'fr');
+  assert.ok(Array.isArray(body.results), 'results should be an array');
+  assert.equal(body.results.length, 1);
+  const [result] = body.results;
+  assert.ok(result.imageUrl, 'imageUrl should be present');
+  assert.ok(result.storageKey, 'storageKey should be present');
+  assert.equal(result.targetLanguage, 'fr');
 
   // The returned link must be downloadable.
-  const download = await fetch(body.imageUrl);
+  const download = await fetch(result.imageUrl);
   assert.equal(download.status, 200);
   const bytes = Buffer.from(await download.arrayBuffer());
   assert.ok(bytes.length > 0);
+});
+
+test('POST /api/menu/translate translates into multiple languages', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguages', 'fr, ES, fr');
+
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.ok(Array.isArray(body.results), 'results should be an array');
+  // Duplicate "fr" is collapsed, preserving requested order.
+  assert.deepEqual(
+    body.results.map((result) => result.targetLanguage),
+    ['fr', 'es'],
+  );
+  for (const result of body.results) {
+    assert.ok(result.imageUrl, 'imageUrl should be present');
+    assert.ok(result.storageKey, 'storageKey should be present');
+    const download = await fetch(result.imageUrl);
+    assert.equal(download.status, 200);
+  }
 });
 
 test('POST /api/menu/translate returns 502 when the model call fails', async () => {

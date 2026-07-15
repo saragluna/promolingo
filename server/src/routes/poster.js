@@ -57,6 +57,17 @@ export function fieldToString(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+// Coerce a multipart/form field into a list of trimmed, non-empty strings.
+// The field may arrive as a single string, a comma-separated string, or (when
+// the field is repeated) an array of strings.
+export function fieldToStringArray(value) {
+  const values = Array.isArray(value) ? value : [value];
+  return values
+    .flatMap((entry) => (typeof entry === 'string' ? entry.split(',') : []))
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
 // Turn a possibly-relative storage URL into an absolute, downloadable link.
 export function absoluteUrl(req, url) {
   if (/^https?:\/\//i.test(url)) {
