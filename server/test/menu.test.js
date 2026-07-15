@@ -165,6 +165,21 @@ test('POST /api/menu/translate translates into multiple languages', async () => 
   }
 });
 
+test('POST /api/menu/translate merges targetLanguage and targetLanguages', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguages', 'fr,es');
+  form.set('targetLanguage', 'de');
+
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.deepEqual(
+    body.results.map((result) => result.targetLanguage),
+    ['fr', 'es', 'de'],
+  );
+});
+
 test('POST /api/menu/translate returns 502 when the model call fails', async () => {
   failNextEdit = true;
   try {
