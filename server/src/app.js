@@ -1,9 +1,21 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { posterRouter, HttpError } from './routes/poster.js';
 import { menuRouter } from './routes/menu.js';
+import { speechRouter } from './routes/speech.js';
 import { getLocalStorageDir } from './services/storage.js';
 import { log, logError } from './services/logger.js';
+
+const speechDebugDir = fileURLToPath(new URL('../public/speech-debug', import.meta.url));
+const voiceInputModuleDir = fileURLToPath(
+  new URL('../../packages/voice-input/src', import.meta.url),
+);
+const debugStaticOptions = {
+  setHeaders(res) {
+    res.setHeader('Cache-Control', 'no-store');
+  },
+};
 
 export function createApp() {
   const app = express();
@@ -27,9 +39,15 @@ export function createApp() {
 
   // Poster generation API.
   app.use('/api/poster', posterRouter);
+  app.use('/api/speech', speechRouter);
 
   // Menu translation API.
   app.use('/api/menu', menuRouter);
+
+  // Standalone browser harness for testing Speech before the product frontend
+  // is available. Only the reusable voice-input source modules are exposed.
+  app.use('/speech-debug/voice-input', express.static(voiceInputModuleDir, debugStaticOptions));
+  app.use('/speech-debug', express.static(speechDebugDir, debugStaticOptions));
 
   // Serve locally-stored posters so they can be downloaded.
   if (config.storage.driver === 'local') {

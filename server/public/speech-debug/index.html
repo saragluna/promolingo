@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>PromoLingo Speech Debug</title>
+    <link rel="stylesheet" href="/speech-debug/speech-debug.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">PromoLingo · Speech Lab</p>
+          <h1>语音转文字调试</h1>
+          <p class="subtitle">使用真实麦克风、Azure OAuth 和自动语言识别。</p>
+        </div>
+        <div class="service-status" id="serviceStatus" data-tone="checking">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="serviceStatusText">正在检查 Token 服务</span>
+        </div>
+      </header>
+
+      <section class="control-card" aria-labelledby="controlTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">INPUT</p>
+            <h2 id="controlTitle">选择录音方式</h2>
+          </div>
+          <div class="state-pill" id="statePill" data-state="idle">
+            <span class="state-dot" aria-hidden="true"></span>
+            <span id="stateText">准备就绪</span>
+          </div>
+        </div>
+
+        <div class="microphone-picker">
+          <label for="microphoneSelect">
+            <span>录音设备</span>
+            <select id="microphoneSelect">
+              <option value="">系统默认麦克风</option>
+            </select>
+          </label>
+          <button type="button" id="refreshMicrophones">检查麦克风</button>
+          <p id="microphoneStatus">将使用浏览器的系统默认输入设备。</p>
+        </div>
+
+        <fieldset class="mode-switch" id="modeSwitch">
+          <legend class="sr-only">录音交互模式</legend>
+          <label>
+            <input type="radio" name="mode" value="toggle" checked />
+            <span>点击开始 / 停止</span>
+          </label>
+          <label>
+            <input type="radio" name="mode" value="hold" />
+            <span>按住说话</span>
+          </label>
+        </fieldset>
+
+        <div class="microphone-area">
+          <button class="mic-button" id="micButton" type="button" disabled>
+            <span class="mic-rings" aria-hidden="true"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 15.2a3.7 3.7 0 0 0 3.7-3.7V5.7a3.7 3.7 0 0 0-7.4 0v5.8a3.7 3.7 0 0 0 3.7 3.7Z" />
+              <path d="M18.4 10.8v.7a6.4 6.4 0 0 1-12.8 0v-.7M12 17.9v3M8.8 20.9h6.4" />
+            </svg>
+            <span id="micButtonText">等待服务</span>
+          </button>
+          <p class="interaction-hint" id="interactionHint">
+            点击一次开始说话，再点击一次停止并返回文字。
+          </p>
+        </div>
+
+        <div class="audio-diagnostics" id="audioDiagnostics" data-tone="idle">
+          <div class="diagnostic-heading">
+            <div>
+              <span>Azure 会话</span>
+              <strong id="azureSessionText">等待连接</strong>
+            </div>
+            <div>
+              <span>语音检测</span>
+              <strong id="azureSignalText">等待录音</strong>
+            </div>
+          </div>
+          <div class="input-meter" aria-label="麦克风实时输入音量">
+            <div class="input-meter-track" aria-hidden="true">
+              <span id="inputLevelBar"></span>
+            </div>
+            <span id="inputLevelText">等待麦克风音量</span>
+          </div>
+          <p id="diagnosticDetail">开始录音后，这里会显示 Azure SDK 的识别状态。</p>
+        </div>
+
+        <div class="error-panel" id="errorPanel" hidden role="alert">
+          <div>
+            <strong id="errorCode">ERROR</strong>
+            <p id="errorMessage"></p>
+          </div>
+          <button type="button" id="retryButton">重新检查</button>
+        </div>
+      </section>
+
+      <section class="result-card" aria-labelledby="resultTitle">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">OUTPUT</p>
+            <h2 id="resultTitle">识别结果</h2>
+          </div>
+          <button class="text-button" id="clearButton" type="button">清空</button>
+        </div>
+
+        <div class="result-meta">
+          <div>
+            <span>检测语言</span>
+            <strong id="detectedLanguage">—</strong>
+          </div>
+          <div>
+            <span>候选语言</span>
+            <strong id="candidateLanguages">—</strong>
+          </div>
+        </div>
+
+        <div class="transcript" id="transcript" data-empty="true">
+          停止录音后，最终文字会显示在这里。
+        </div>
+
+        <details class="segments" id="segmentsDetails">
+          <summary>查看分段数据</summary>
+          <pre id="segmentsOutput">[]</pre>
+        </details>
+      </section>
+
+      <footer>
+        音频由浏览器直接发送到 Azure Speech；PromoLingo 服务端不接收或保存录音。
+      </footer>
+    </main>
+
+    <script src="https://aka.ms/csspeech/jsbrowserpackageraw"></script>
+    <script type="module" src="/speech-debug/speech-debug.js"></script>
+  </body>
+</html>

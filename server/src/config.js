@@ -7,6 +7,19 @@ function parseIntOr(value, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function parseCsv(value, fallback) {
+  const items = (value || fallback)
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return [...new Set(items)];
+}
+
+// Azure Speech DetectAudioAtStart language identification accepts at most four
+// candidate languages. Keep the boundary here so every client receives a valid
+// configuration even when an environment variable contains additional values.
+const MAX_AT_START_LANGUAGE_CANDIDATES = 4;
+
 export const config = {
   // HTTP server
   port: parseIntOr(process.env.PORT, 3000),
@@ -18,6 +31,19 @@ export const config = {
     apiVersion: process.env.AZURE_OPENAI_API_VERSION || '2025-04-01-preview',
     // Deployment name of the image model in Azure AI Foundry (e.g. gpt-image-1).
     imageDeployment: process.env.AZURE_OPENAI_IMAGE_DEPLOYMENT || 'gpt-image-1',
+  },
+
+  // Azure Speech. OAuth is preferred when a resource ID is configured; the
+  // optional key fallback also remains server-side.
+  speech: {
+    endpoint: process.env.AZURE_SPEECH_ENDPOINT || '',
+    apiKey: process.env.AZURE_SPEECH_KEY || '',
+    resourceId: process.env.AZURE_SPEECH_RESOURCE_ID || '',
+    region: process.env.AZURE_SPEECH_REGION || '',
+    languages: parseCsv(
+      process.env.AZURE_SPEECH_LANGUAGES,
+      'ja-JP,en-US,zh-CN,ko-KR',
+    ).slice(0, MAX_AT_START_LANGUAGE_CANDIDATES),
   },
 
   // Image generation options

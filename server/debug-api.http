@@ -122,3 +122,6 @@ Content-Disposition: form-data; name="targetLanguage"
 xx
 --debug-boundary--
 
+### Get a short-lived browser Speech token
+GET {{baseUrl}}/api/speech/token
+Accept: application/json
