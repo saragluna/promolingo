@@ -336,6 +336,16 @@ export function useI18n() {
 }
 
 function detectLocale(): Locale {
-  const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
-  return languages.some((language) => language.toLowerCase().startsWith("zh")) ? "zh" : "en";
+  const languageSignals = [
+    ...(navigator.languages?.length ? navigator.languages : []),
+    navigator.language,
+    Intl.DateTimeFormat().resolvedOptions().locale,
+    Intl.NumberFormat().resolvedOptions().locale
+  ];
+
+  return languageSignals.some(isChineseLocale) ? "zh" : "en";
+}
+
+function isChineseLocale(locale: string | undefined) {
+  return Boolean(locale?.toLowerCase().startsWith("zh"));
 }
