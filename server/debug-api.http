@@ -90,7 +90,7 @@ not-a-style
 GET {{baseUrl}}/api/menu/languages
 Accept: application/json
 
-### Translate menu image to French
+### Translate menu image to Chinese and Japanese
 POST {{baseUrl}}/api/menu/translate
 Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
@@ -101,12 +101,16 @@ Content-Type: image/png
 
 < {{menuImage}}
 --debug-boundary
-Content-Disposition: form-data; name="targetLanguage"
+Content-Disposition: form-data; name="targetLanguages"
 
-fr
+zh
+--debug-boundary
+Content-Disposition: form-data; name="targetLanguages"
+
+ja
 --debug-boundary--
 
-### Error case - unsupported target language
+### Error case - unsupported target languages
 POST {{baseUrl}}/api/menu/translate
 Accept: application/json
 Content-Type: multipart/form-data; boundary=debug-boundary
@@ -117,7 +121,7 @@ Content-Type: image/png
 
 < {{menuImage}}
 --debug-boundary
-Content-Disposition: form-data; name="targetLanguage"
+Content-Disposition: form-data; name="targetLanguages"
 
 xx
 --debug-boundary--
