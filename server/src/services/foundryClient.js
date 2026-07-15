@@ -61,13 +61,14 @@ function getReasoningClient() {
       throw new Error('AZURE_OPENAI_ENDPOINT is not configured.');
     }
 
-    const credential = apiKey
+    // The v1 client accepts either a static API key or an async bearer-token setter.
+    const apiKeyOrTokenProvider = apiKey
       ? apiKey
       : getBearerTokenProvider(new DefaultAzureCredential(), AZURE_COGNITIVE_SCOPE);
 
     cachedReasoningClient = new OpenAI({
       baseURL: `${endpoint.replace(/\/+$/, '')}/openai/v1`,
-      apiKey: credential,
+      apiKey: apiKeyOrTokenProvider,
     });
   }
   return cachedReasoningClient;

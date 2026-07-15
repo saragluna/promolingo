@@ -8,7 +8,7 @@ function parseIntOr(value, fallback) {
 }
 
 function parseBoolean(value) {
-  return value?.trim().toLowerCase() === 'true';
+  return typeof value === 'string' && value.trim().toLowerCase() === 'true';
 }
 
 function parseCsv(value, fallback) {
