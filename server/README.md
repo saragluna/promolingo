@@ -65,6 +65,7 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `POSTER_IMAGE_QUALITY` | | `low`, `medium`, `high`, or `auto`. |
 | `MAX_UPLOAD_FILES` | | Max number of reference images (default `5`). |
 | `MAX_UPLOAD_FILE_SIZE_BYTES` | | Max size per image in bytes (default 10 MB). |
+| `MENU_MAX_TARGET_LANGUAGES` | | Max target languages per menu translation request (default `5`). |
 | `STORAGE_DRIVER` | | `local` (default) or `azure`. |
 | `LOCAL_STORAGE_DIR` | | Directory for the local driver (default `generated`). |
 | `PUBLIC_BASE_URL` | | Absolute base URL used to build download links (local driver). |
@@ -123,37 +124,52 @@ Returns the list of supported poster styles.
 
 ### `POST /api/menu/translate`
 
-Translate a menu image into a target language. Request must be
+Translate a menu image into one or more target languages. Request must be
 `multipart/form-data`.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `image` | file | Required. Source menu image (PNG, JPEG or WEBP). |
-| `targetLanguage` | text | Required. ISO 639-1 code from `GET /api/menu/languages` (e.g. `fr`, `es`, `ja`). |
+| `targetLanguages` | text | Required. One or more ISO 639-1 codes from `GET /api/menu/languages` (e.g. `fr`, `es`, `ja`). Provide a comma-separated list (`fr,es`) or repeat the field. |
+| `targetLanguage` | text | Deprecated alias for `targetLanguages` accepting a single code. |
 
-The model recreates the menu with all text rendered in `targetLanguage`,
-preserving the original layout and styling as closely as possible.
+The model recreates the menu with all text rendered in each requested language,
+preserving the original layout and styling as closely as possible. Each language
+is produced by a separate `gpt-image-1` image edit call (the model cannot render
+different languages in a single call), so the number of languages per request is
+capped by `MENU_MAX_TARGET_LANGUAGES` (default `5`). Duplicate languages are
+collapsed.
 
 **Response** `201 Created`:
 
 ```json
 {
-  "imageUrl": "http://localhost:3000/images/poster-...png",
-  "storageKey": "poster-...png",
-  "targetLanguage": "fr"
+  "results": [
+    {
+      "imageUrl": "http://localhost:3000/images/poster-...png",
+      "storageKey": "poster-...png",
+      "targetLanguage": "fr"
+    },
+    {
+      "imageUrl": "http://localhost:3000/images/poster-...png",
+      "storageKey": "poster-...png",
+      "targetLanguage": "es"
+    }
+  ]
 }
 ```
 
-`imageUrl` is a downloadable link to the translated menu image. Requests fail
-with `400` for a missing/invalid image or unsupported `targetLanguage`, and with
-`502` if the model call fails.
+Each `imageUrl` is a downloadable link to a translated menu image. Requests fail
+with `400` for a missing/invalid image, an unsupported language, or when more
+than `MENU_MAX_TARGET_LANGUAGES` languages are requested, and with `502` if a
+model call fails.
 
 Example:
 
 ```bash
 curl -X POST http://localhost:3000/api/menu/translate \
   -F "image=@menu.jpg" \
-  -F "targetLanguage=fr"
+  -F "targetLanguages=fr,es"
 ```
 
 ### `GET /api/menu/languages`

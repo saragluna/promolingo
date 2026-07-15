@@ -53,6 +53,17 @@ export const config = {
     quality: process.env.POSTER_IMAGE_QUALITY || 'high',
   },
 
+  // Menu translation options
+  menu: {
+    // Maximum number of target languages accepted per translation request.
+    //
+    // Menu translation fans out into one `gpt-image-1` image edit call per
+    // language (each language needs its own prompt), so this bounds the number
+    // of model calls per request. It stays within gpt-image-1's ceiling of 10
+    // output images per request and keeps latency/cost predictable.
+    maxTargetLanguages: parseIntOr(process.env.MENU_MAX_TARGET_LANGUAGES, 5),
+  },
+
   // Upload limits
   upload: {
     maxFiles: parseIntOr(process.env.MAX_UPLOAD_FILES, 5),

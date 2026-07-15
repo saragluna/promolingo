@@ -10,7 +10,7 @@ import {
   normalizeLanguage,
 } from '../services/menu.js';
 import { log } from '../services/logger.js';
-import { HttpError, ALLOWED_MIME_TYPES, fieldToString, absoluteUrl } from './poster.js';
+import { HttpError, ALLOWED_MIME_TYPES, fieldToStringArray, absoluteUrl } from './poster.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -54,49 +54,76 @@ menuRouter.post('/translate', uploadMenuImage, async (req, res, next) => {
   try {
     const image = req.file;
     const body = req.body || {};
-    const targetLanguage = fieldToString(body.targetLanguage);
+    // Accept multiple languages via `targetLanguages` (repeated or
+    // comma-separated). `targetLanguage` remains supported as an alias for
+    // single-language requests.
+    const requestedLanguages = [
+      ...fieldToStringArray(body.targetLanguages),
+      ...fieldToStringArray(body.targetLanguage),
+    ];
 
     log(
-      `Menu translation request received: imageType=${image?.mimetype || 'none'}, targetLanguage=${targetLanguage || 'none'}`,
+      `Menu translation request received: imageType=${image?.mimetype || 'none'}, targetLanguages=${requestedLanguages.join(',') || 'none'}`,
     );
 
     if (!image) {
       throw new HttpError(400, 'Please upload a menu image.');
     }
-    if (!targetLanguage) {
-      throw new HttpError(400, 'A targetLanguage is required.');
+    if (requestedLanguages.length === 0) {
+      throw new HttpError(400, 'At least one targetLanguage is required.');
     }
-    if (!isSupportedLanguage(targetLanguage)) {
+
+    // De-duplicate while preserving the requested order.
+    const languages = [];
+    for (const requested of requestedLanguages) {
+      const normalized = normalizeLanguage(requested);
+      if (!isSupportedLanguage(normalized)) {
+        throw new HttpError(
+          400,
+          `Unsupported targetLanguage "${requested}". Supported languages: ${listLanguages()
+            .map((language) => language.code)
+            .join(', ')}.`,
+        );
+      }
+      if (!languages.includes(normalized)) {
+        languages.push(normalized);
+      }
+    }
+
+    const maxLanguages = config.menu.maxTargetLanguages;
+    if (languages.length > maxLanguages) {
       throw new HttpError(
         400,
-        `Unsupported targetLanguage "${targetLanguage}". Supported languages: ${listLanguages()
-          .map((language) => language.code)
-          .join(', ')}.`,
+        `Too many target languages: ${languages.length} requested but at most ${maxLanguages} are allowed per request.`,
       );
     }
 
-    const language = normalizeLanguage(targetLanguage);
-    const prompt = buildMenuTranslationPrompt(language);
+    const results = [];
+    for (const language of languages) {
+      const prompt = buildMenuTranslationPrompt(language);
 
-    let generated;
-    try {
-      generated = await generatePoster([image], prompt);
-    } catch (err) {
-      throw new HttpError(502, 'The menu translation model failed to produce an image.');
+      let generated;
+      try {
+        generated = await generatePoster([image], prompt);
+      } catch (err) {
+        throw new HttpError(502, 'The menu translation model failed to produce an image.');
+      }
+
+      const { buffer, contentType } = generated;
+      const { key, url } = await saveImage(buffer, { contentType });
+
+      log(
+        `Menu translation completed: storageKey=${key}, targetLanguage=${language}, contentType=${contentType}, bytes=${buffer.length}`,
+      );
+
+      results.push({
+        imageUrl: absoluteUrl(req, url),
+        storageKey: key,
+        targetLanguage: language,
+      });
     }
 
-    const { buffer, contentType } = generated;
-    const { key, url } = await saveImage(buffer, { contentType });
-
-    log(
-      `Menu translation completed: storageKey=${key}, targetLanguage=${language}, contentType=${contentType}, bytes=${buffer.length}`,
-    );
-
-    res.status(201).json({
-      imageUrl: absoluteUrl(req, url),
-      storageKey: key,
-      targetLanguage: language,
-    });
+    res.status(201).json({ results });
   } catch (err) {
     next(err);
   }
