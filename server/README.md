@@ -60,7 +60,7 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `AZURE_OPENAI_API_KEY` | ⛔️/✅ | API key. Leave empty to use Microsoft Entra ID (`DefaultAzureCredential`). |
 | `AZURE_OPENAI_IMAGE_DEPLOYMENT` | ✅ | Deployment name of the image model (default `gpt-image-1`). |
 | `AZURE_OPENAI_REASONING_DEPLOYMENT` | ✅ if reasoning is enabled | Deployment name of a model that supports the Responses API and `reasoning.effort`. |
-| `AZURE_OPENAI_API_VERSION` | | Azure OpenAI API version (default `2025-04-01-preview`). |
+| `AZURE_OPENAI_API_VERSION` | | Azure OpenAI Images API version (default `2025-04-01-preview`; the reasoning call uses the Responses API `/openai/v1` route). |
 | `AZURE_SPEECH_ENDPOINT` | ✅ for key auth | Resource endpoint used by the optional key-token fallback. |
 | `AZURE_SPEECH_KEY` | Optional | Speech resource key fallback. Leave empty when keys are disabled. |
 | `AZURE_SPEECH_RESOURCE_ID` | ✅ for OAuth | Full Azure resource ID. When set, OAuth is preferred over key authentication. |
