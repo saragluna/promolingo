@@ -1265,9 +1265,15 @@ textarea.is-invalid:focus {
 .conversation-shell {
   --conversation-lane-padding: clamp(18px, 4vw, 56px);
   --conversation-lane-shift: 0px;
-  --conversation-lane-width: 880px;
+  --conversation-lane-max-width: 720px;
+  --conversation-lane-width: min(
+    var(--conversation-lane-max-width),
+    calc(100% - var(--conversation-summary-space))
+  );
   --conversation-scrollbar-gutter: 15px;
-  --conversation-summary-space: 348px;
+  --conversation-summary-gap: 32px;
+  --conversation-summary-width: 280px;
+  --conversation-summary-space: calc(var(--conversation-summary-width) + var(--conversation-summary-gap));
   background: #ffffff;
   border-left: 1px solid #dfe5ee;
   display: grid;
@@ -1482,17 +1488,10 @@ textarea.is-invalid:focus {
   bottom: 104px;
   display: flex;
   justify-content: center;
-  left: max(
-    0px,
-    calc(
-      max(var(--conversation-lane-padding), calc((100% - var(--conversation-lane-width)) / 2)) +
-        var(--conversation-lane-shift) - 48px
-    )
-  );
+  left: 0;
   pointer-events: none;
   position: absolute;
   top: 0;
-  transition: left 180ms ease;
   width: 42px;
   z-index: 3;
 }
@@ -1607,7 +1606,7 @@ textarea.is-invalid:focus {
   padding: 0;
   pointer-events: auto;
   position: absolute;
-  right: clamp(28px, 4vw, 66px);
+  right: max(24px, calc(var(--conversation-lane-padding) + (100% - var(--conversation-lane-width)) / 2 + 12px));
   transform: translateX(var(--conversation-lane-shift));
   transition: transform 180ms ease;
   width: 36px;

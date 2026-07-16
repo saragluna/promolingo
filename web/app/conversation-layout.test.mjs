@@ -15,7 +15,10 @@ function ruleFor(selector) {
 
 describe("conversation layout CSS", () => {
   test("keeps the chat lane width stable when the image summary is open", () => {
-    assert.match(ruleFor(".conversation-shell"), /--conversation-lane-width:\s*880px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-lane-max-width:\s*720px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-lane-width:\s*min\(/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-gap:\s*32px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-width:\s*280px;/);
     assert.match(ruleFor(".conversation-shell"), /--conversation-scrollbar-gutter:\s*15px;/);
     assert.match(ruleFor(".conversation-shell.is-summary-open"), /--conversation-lane-shift:\s*calc\(var\(--conversation-summary-space\) \/ -2\);/);
     assert.doesNotMatch(css, /padding-right:\s*calc\(348px \+ clamp/);
@@ -29,6 +32,15 @@ describe("conversation layout CSS", () => {
     assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /max-width:\s*var\(--conversation-lane-width\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(
+      ruleFor(".conversation-composer .icon-only"),
+      /right:\s*max\(24px, calc\(var\(--conversation-lane-padding\) \+ \(100% - var\(--conversation-lane-width\)\) \/ 2 \+ 12px\)\);/
+    );
+  });
+
+  test("keeps the output navigator attached to the workspace edge", () => {
+    assert.match(ruleFor(".output-navigator"), /left:\s*0;/);
+    assert.doesNotMatch(ruleFor(".output-navigator"), /var\(--conversation-lane-shift\)/);
   });
 
   test("does not cover the thread scrollbar with the composer layer", () => {
