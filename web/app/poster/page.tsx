@@ -88,10 +88,12 @@ const sampleImages = [
   "https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=900&q=80"
 ];
 
-const posterFormats = ["Square social post", "Story poster", "A4 menu insert", "Delivery banner"];
-const posterStyles = ["Clean editorial", "Bold launch", "Warm neighborhood", "Premium dining", "Festival menu"];
-const audienceOptions = ["Local diners", "Tourists", "Office lunch crowd", "Family dinner", "Delivery customers"];
-const paletteOptions = ["Brand blue and cyan", "Charcoal and gold", "Fresh green and white", "Tomato red and cream"];
+const posterNoneOption = "None";
+const posterCustomOption = "__custom__";
+const posterFormats = ["Square social post", "Story poster", "A4 menu insert", "Delivery banner", posterNoneOption];
+const posterStyles = ["Clean editorial", "Bold launch", "Warm neighborhood", "Premium dining", "Festival menu", posterNoneOption];
+const audienceOptions = ["Local diners", "Tourists", "Office lunch crowd", "Family dinner", "Delivery customers", posterNoneOption];
+const paletteOptions = ["Brand blue and cyan", "Charcoal and gold", "Fresh green and white", "Tomato red and cream", posterNoneOption];
 const posterSessionQueryParam = "session";
 const posterSessionStateVersion = 1;
 const posterSessionStoragePrefix = "promolingo:poster-session:";
@@ -379,7 +381,7 @@ export default function PosterPage() {
         style: index === 0 ? style : poster.style,
         headline: index === 0 ? headline : poster.headline,
         subcopy: index === 0 ? offer : poster.subcopy,
-        prompt: `${prompt} Target audience: ${audience}. Output language: ${language}. Restaurant: ${restaurantName}.`,
+        prompt: `${prompt} Target audience: ${audience}. Restaurant: ${restaurantName}.`,
         palette: index === 0 ? palette : poster.palette
       }))
     );
@@ -624,51 +626,49 @@ export default function PosterPage() {
               </label>
 
               <div className="field-grid two">
-                <label className="parameter-field">
-                  <span className="field-title">{t.poster.format}</span>
-                  <select value={format} onChange={(event) => setFormat(event.target.value)}>
-                    {posterFormats.map((option) => (
-                      <option value={option} key={option}>{t.poster.options.formats[option as keyof typeof t.poster.options.formats]}</option>
-                    ))}
-                  </select>
-                  <span className="field-helper">{t.poster.formatHelp}</span>
-                </label>
-                <label className="parameter-field">
-                  <span className="field-title">{t.poster.style}</span>
-                  <select value={style} onChange={(event) => setStyle(event.target.value)}>
-                    {posterStyles.map((option) => (
-                      <option value={option} key={option}>{t.poster.options.styles[option as keyof typeof t.poster.options.styles]}</option>
-                    ))}
-                  </select>
-                  <span className="field-helper">{t.poster.styleHelp}</span>
-                </label>
+                <PosterOptionField
+                  label={t.poster.format}
+                  value={format}
+                  options={posterFormats}
+                  optionLabels={t.poster.options.formats}
+                  helper={t.poster.formatHelp}
+                  customLabel={t.poster.customOption}
+                  customPlaceholder={t.poster.customFormatPlaceholder}
+                  onChange={setFormat}
+                />
+                <PosterOptionField
+                  label={t.poster.style}
+                  value={style}
+                  options={posterStyles}
+                  optionLabels={t.poster.options.styles}
+                  helper={t.poster.styleHelp}
+                  customLabel={t.poster.customOption}
+                  customPlaceholder={t.poster.customStylePlaceholder}
+                  onChange={setStyle}
+                />
               </div>
 
-              <label className="parameter-field">
-                <span className="field-title">{t.poster.audience}</span>
-                <select value={audience} onChange={(event) => setAudience(event.target.value)}>
-                  {audienceOptions.map((option) => (
-                    <option value={option} key={option}>{t.poster.options.audiences[option as keyof typeof t.poster.options.audiences]}</option>
-                  ))}
-                </select>
-                <span className="field-helper">{t.poster.audienceHelp}</span>
-              </label>
+              <PosterOptionField
+                label={t.poster.audience}
+                value={audience}
+                options={audienceOptions}
+                optionLabels={t.poster.options.audiences}
+                helper={t.poster.audienceHelp}
+                customLabel={t.poster.customOption}
+                customPlaceholder={t.poster.customAudiencePlaceholder}
+                onChange={setAudience}
+              />
 
-              <label className="parameter-field">
-                <span className="field-title">{t.poster.palette}</span>
-                <select value={palette} onChange={(event) => setPalette(event.target.value)}>
-                  {paletteOptions.map((option) => (
-                    <option value={option} key={option}>{t.poster.options.palettes[option as keyof typeof t.poster.options.palettes]}</option>
-                  ))}
-                </select>
-                <span className="field-helper">{t.poster.paletteHelp}</span>
-              </label>
-
-              <label className="parameter-field">
-                <span className="field-title">{t.poster.outputLanguage}</span>
-                <input value={language} onChange={(event) => setLanguage(event.target.value)} />
-                <span className="field-helper">{t.poster.outputLanguageHelp}</span>
-              </label>
+              <PosterOptionField
+                label={t.poster.palette}
+                value={palette}
+                options={paletteOptions}
+                optionLabels={t.poster.options.palettes}
+                helper={t.poster.paletteHelp}
+                customLabel={t.poster.customOption}
+                customPlaceholder={t.poster.customPalettePlaceholder}
+                onChange={setPalette}
+              />
 
               <label className="parameter-field">
                 <span className="field-title">{t.poster.creativeDirection}</span>
@@ -740,6 +740,52 @@ function WorkspaceHeader({ active }: { active: "translate" | "poster" }) {
         </Link>
       </nav>
     </header>
+  );
+}
+
+function PosterOptionField({
+  label,
+  value,
+  options,
+  optionLabels,
+  helper,
+  customLabel,
+  customPlaceholder,
+  onChange
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  optionLabels: Partial<Record<string, string>>;
+  helper: string;
+  customLabel: string;
+  customPlaceholder: string;
+  onChange: (value: string) => void;
+}) {
+  const selectValue = options.includes(value) ? value : posterCustomOption;
+
+  return (
+    <label className="parameter-field">
+      <span className="field-title">{label}</span>
+      <select
+        value={selectValue}
+        onChange={(event) => {
+          const nextValue = event.target.value;
+          onChange(nextValue === posterCustomOption ? "" : nextValue);
+        }}
+      >
+        {options.map((option) => (
+          <option value={option} key={option}>
+            {optionLabels[option] ?? option}
+          </option>
+        ))}
+        <option value={posterCustomOption}>{customLabel}</option>
+      </select>
+      {selectValue === posterCustomOption ? (
+        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={customPlaceholder} />
+      ) : null}
+      <span className="field-helper">{helper}</span>
+    </label>
   );
 }
 

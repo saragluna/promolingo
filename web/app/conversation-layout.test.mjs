@@ -33,12 +33,13 @@ describe("conversation layout CSS", () => {
     assert.match(ruleFor(".conversation-row"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
     assert.match(ruleFor(".generated-image-stack"), /max-width:\s*var\(--conversation-lane-width\);/);
     assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
-    assert.match(ruleFor(".conversation-composer textarea"), /max-width:\s*var\(--conversation-lane-width\);/);
+    assert.match(ruleFor(".conversation-composer"), /grid-template-columns:\s*minmax\(0, var\(--conversation-lane-width\)\);/);
+    assert.match(ruleFor(".conversation-composer textarea"), /grid-area:\s*1 \/ 1;/);
     assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
-    assert.match(
-      ruleFor(".conversation-composer .icon-only"),
-      /right:\s*max\(24px, calc\(var\(--conversation-lane-padding\) \+ \(100% - var\(--conversation-lane-width\)\) \/ 2 \+ 12px\)\);/
-    );
+    assert.match(ruleFor(".conversation-composer .icon-only"), /grid-area:\s*1 \/ 1;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /justify-self:\s*end;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /align-self:\s*end;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /margin:\s*0 14px 10px 0;/);
   });
 
   test("keeps the output navigator attached to the workspace edge", () => {
@@ -52,6 +53,7 @@ describe("conversation layout CSS", () => {
     assert.match(ruleFor(".conversation-composer"), /right:\s*var\(--conversation-scrollbar-gutter\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /pointer-events:\s*auto;/);
     assert.match(ruleFor(".conversation-composer .icon-only"), /pointer-events:\s*auto;/);
+    assert.doesNotMatch(css, /\.conversation-shell\.is-summary-open \.conversation-composer \.icon-only/);
   });
 
   test("scrolls the conversation to the newest sent message", () => {
@@ -60,5 +62,15 @@ describe("conversation layout CSS", () => {
       assert.match(page, /thread\.scrollTo\(\{ top: thread\.scrollHeight, behavior: "smooth" \}\);/);
       assert.match(page, /<div className="conversation-thread" ref=\{threadRef\}>/);
     });
+  });
+
+  test("keeps poster parameters user-facing and customizable", () => {
+    assert.match(posterPage, /function PosterOptionField/);
+    assert.match(posterPage, /const posterNoneOption = "None";/);
+    assert.match(posterPage, /const posterCustomOption = "__custom__";/);
+    assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.outputLanguage\}<\/span>/);
+    assert.match(posterPage, /customPlaceholder=\{t\.poster\.customFormatPlaceholder\}/);
+    assert.match(posterPage, /customPlaceholder=\{t\.poster\.customStylePlaceholder\}/);
+    assert.match(posterPage, /customPlaceholder=\{t\.poster\.customPalettePlaceholder\}/);
   });
 });

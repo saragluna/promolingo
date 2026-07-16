@@ -36,7 +36,7 @@ const en = {
       poster: {
         meta: "Poster generation workspace",
         title: "Generate campaign posters",
-        description: "Create social-ready menu posters from dish photos, brand direction, layout format, audience, and visual prompts."
+        description: "Create social-ready posters from restaurant images, brand direction, layout format, audience, and visual prompts."
       }
     }
   },
@@ -102,7 +102,7 @@ const en = {
     ariaParameters: "Poster parameters",
     ariaConversation: "Poster conversation",
     setupTitle: "Poster setup",
-    setupDescription: "Upload a dish or menu image, then define the campaign direction for the poster.",
+    setupDescription: "Upload any restaurant image, then define the campaign direction for the poster.",
     sessionLabel: "Poster sessions",
     newSession: "New poster session",
     switchSession: "Switch poster session",
@@ -113,13 +113,13 @@ const en = {
     campaignInput: "Campaign input",
     restaurantName: "Restaurant name",
     restaurantNameHelp: "Use the customer-facing restaurant or brand name.",
-    posterHeadline: "Poster headline",
-    headlineHelp: "Keep this short enough to work as the main poster text.",
-    offer: "Offer or subcopy",
-    offerHelp: "Add the supporting offer, date, set menu, or short description.",
-    uploadImage: "Upload dish or menu image",
+    posterHeadline: "Theme",
+    headlineHelp: "Keep this short enough to work as the main poster message.",
+    offer: "Subtheme",
+    offerHelp: "Add the supporting idea, offer, date, set menu, or short description.",
+    uploadImage: "Upload image",
     removeUploadedImage: "Remove uploaded image",
-    uploadHelp: "Upload the source dish, menu, or reference image to guide the poster.",
+    uploadHelp: "Upload any restaurant image, such as dishes, menus, interiors, storefronts, or reference photos.",
     visualControls: "Visual controls",
     format: "Format",
     formatHelp: "Choose the output shape for the final marketing asset.",
@@ -131,6 +131,11 @@ const en = {
     paletteHelp: "Pick a color direction for the generated visual.",
     outputLanguage: "Output language",
     outputLanguageHelp: "Set the language used in the poster copy.",
+    customOption: "Custom...",
+    customFormatPlaceholder: "Enter a custom format",
+    customStylePlaceholder: "Enter a custom style",
+    customAudiencePlaceholder: "Enter a custom audience",
+    customPalettePlaceholder: "Enter a custom palette",
     creativeBrief: "Creative brief",
     creativeDirection: "Creative direction",
     creativeDirectionHelp: "Describe layout, mood, typography, and any must-have details.",
@@ -161,27 +166,31 @@ const en = {
         "Square social post": "Square social post",
         "Story poster": "Story poster",
         "A4 menu insert": "A4 menu insert",
-        "Delivery banner": "Delivery banner"
+        "Delivery banner": "Delivery banner",
+        None: "None"
       },
       styles: {
         "Clean editorial": "Clean editorial",
         "Bold launch": "Bold launch",
         "Warm neighborhood": "Warm neighborhood",
         "Premium dining": "Premium dining",
-        "Festival menu": "Festival menu"
+        "Festival menu": "Festival menu",
+        None: "None"
       },
       audiences: {
         "Local diners": "Local diners",
         Tourists: "Tourists",
         "Office lunch crowd": "Office lunch crowd",
         "Family dinner": "Family dinner",
-        "Delivery customers": "Delivery customers"
+        "Delivery customers": "Delivery customers",
+        None: "None"
       },
       palettes: {
         "Brand blue and cyan": "Brand blue and cyan",
         "Charcoal and gold": "Charcoal and gold",
         "Fresh green and white": "Fresh green and white",
-        "Tomato red and cream": "Tomato red and cream"
+        "Tomato red and cream": "Tomato red and cream",
+        None: "None"
       }
     }
   }
@@ -298,7 +307,7 @@ export const translations = {
       ariaParameters: "海报参数",
       ariaConversation: "海报对话",
       setupTitle: "海报设置",
-      setupDescription: "上传菜品或菜单图片，并定义海报的活动方向。",
+      setupDescription: "上传任意餐厅相关图片，并定义海报的活动方向。",
       sessionLabel: "海报会话",
       newSession: "新建海报会话",
       switchSession: "切换海报会话",
@@ -309,13 +318,13 @@ export const translations = {
       campaignInput: "活动输入",
       restaurantName: "餐厅名称",
       restaurantNameHelp: "填写面向顾客展示的餐厅或品牌名称。",
-      posterHeadline: "海报标题",
-      headlineHelp: "保持简短，适合作为海报主标题。",
-      offer: "优惠或副标题",
-      offerHelp: "填写活动、日期、套餐或简短描述。",
-      uploadImage: "上传菜品或菜单图片",
+      posterHeadline: "主题",
+      headlineHelp: "保持简短，适合作为海报的核心信息。",
+      offer: "副主题",
+      offerHelp: "填写辅助概念、活动、日期、套餐或简短描述。",
+      uploadImage: "上传图片",
       removeUploadedImage: "移除已上传图片",
-      uploadHelp: "上传菜品、菜单或参考图片，用来指导海报生成。",
+      uploadHelp: "上传任意餐厅相关图片，例如菜品、菜单、店内装修、门店外观或参考图片。",
       visualControls: "视觉控制",
       format: "规格",
       formatHelp: "选择最终营销素材的输出尺寸。",
@@ -327,6 +336,11 @@ export const translations = {
       paletteHelp: "选择生成视觉的颜色方向。",
       outputLanguage: "输出语言",
       outputLanguageHelp: "设置海报文案使用的语言。",
+      customOption: "自定义...",
+      customFormatPlaceholder: "输入自定义规格",
+      customStylePlaceholder: "输入自定义风格",
+      customAudiencePlaceholder: "输入自定义受众",
+      customPalettePlaceholder: "输入自定义配色",
       creativeBrief: "创意简报",
       creativeDirection: "创意方向",
       creativeDirectionHelp: "描述版式、氛围、字体和必须包含的细节。",
@@ -357,27 +371,31 @@ export const translations = {
           "Square social post": "方形社媒帖子",
           "Story poster": "竖版 Story 海报",
           "A4 menu insert": "A4 菜单插页",
-          "Delivery banner": "外卖横幅"
+          "Delivery banner": "外卖横幅",
+          None: "无"
         },
         styles: {
           "Clean editorial": "简洁杂志风",
           "Bold launch": "醒目上新风",
           "Warm neighborhood": "温暖街坊风",
           "Premium dining": "高级餐饮风",
-          "Festival menu": "节日菜单风"
+          "Festival menu": "节日菜单风",
+          None: "无"
         },
         audiences: {
           "Local diners": "本地食客",
           Tourists: "游客",
           "Office lunch crowd": "办公午餐人群",
           "Family dinner": "家庭晚餐",
-          "Delivery customers": "外卖顾客"
+          "Delivery customers": "外卖顾客",
+          None: "无"
         },
         palettes: {
           "Brand blue and cyan": "品牌蓝与青色",
           "Charcoal and gold": "炭黑与金色",
           "Fresh green and white": "清新绿与白色",
-          "Tomato red and cream": "番茄红与奶油色"
+          "Tomato red and cream": "番茄红与奶油色",
+          None: "无"
         }
       }
     }

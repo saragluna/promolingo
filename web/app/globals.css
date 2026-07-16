@@ -1578,6 +1578,9 @@ textarea.is-invalid:focus {
   background: #ffffff;
   border-top: 0;
   bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, var(--conversation-lane-width));
+  justify-content: center;
   left: 0;
   padding: 14px var(--conversation-lane-padding);
   pointer-events: none;
@@ -1590,8 +1593,7 @@ textarea.is-invalid:focus {
   border-radius: 16px;
   box-shadow: 0 12px 30px rgba(8, 43, 134, 0.08);
   display: block;
-  margin: 0 auto;
-  max-width: var(--conversation-lane-width);
+  grid-area: 1 / 1;
   min-height: 74px;
   padding: 14px 54px 14px 16px;
   pointer-events: auto;
@@ -1601,15 +1603,19 @@ textarea.is-invalid:focus {
 }
 
 .conversation-composer .icon-only {
+  align-self: end;
   border-radius: 999px;
-  bottom: 24px;
+  bottom: auto;
+  grid-area: 1 / 1;
   height: 36px;
+  justify-self: end;
+  margin: 0 14px 10px 0;
   min-height: 36px;
   min-width: 36px;
   padding: 0;
   pointer-events: auto;
-  position: absolute;
-  right: max(24px, calc(var(--conversation-lane-padding) + (100% - var(--conversation-lane-width)) / 2 + 12px));
+  position: relative;
+  right: auto;
   transform: translateX(var(--conversation-lane-shift));
   transition: transform 180ms ease;
   width: 36px;
@@ -2068,10 +2074,6 @@ textarea.is-invalid:focus {
 
   .conversation-shell.is-summary-open .image-summary-toggle {
     right: 28px;
-  }
-
-  .conversation-shell.is-summary-open .conversation-composer .icon-only {
-    right: clamp(28px, 4vw, 66px);
   }
 
   .stage-toolbar {
