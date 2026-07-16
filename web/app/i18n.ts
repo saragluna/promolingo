@@ -340,9 +340,9 @@ export function useI18n() {
 }
 
 function detectLocale(): Locale {
-  const languageSignals = getBrowserLanguageSignals();
+  const primaryLocale = getPrimaryBrowserLocale();
 
-  return languageSignals.some(isChineseLocale) ? "zh" : "en";
+  return isChineseLocale(primaryLocale) ? "zh" : "en";
 }
 
 function readBootstrappedLocale(): Locale | null {
@@ -362,24 +362,24 @@ function syncDocumentLocale(locale: Locale) {
   document.documentElement.dataset.promolingoLocale = locale;
 }
 
-function getBrowserLanguageSignals() {
+function getPrimaryBrowserLocale() {
   if (typeof navigator === "undefined") {
-    return [];
+    return undefined;
   }
 
-  const languageSignals = [
-    ...(navigator.languages?.length ? navigator.languages : []),
-    navigator.language
-  ];
+  if (navigator.language) {
+    return navigator.language;
+  }
+
+  if (navigator.languages?.length) {
+    return navigator.languages[0];
+  }
 
   if (typeof Intl !== "undefined") {
-    languageSignals.push(
-      Intl.DateTimeFormat().resolvedOptions().locale,
-      Intl.NumberFormat().resolvedOptions().locale
-    );
+    return Intl.DateTimeFormat().resolvedOptions().locale || Intl.NumberFormat().resolvedOptions().locale;
   }
 
-  return languageSignals;
+  return undefined;
 }
 
 function isChineseLocale(locale: string | undefined) {

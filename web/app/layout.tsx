@@ -4,20 +4,14 @@ import "./globals.css";
 const localeBootstrapScript = `
   (function () {
     try {
-      var signals = [];
-      if (navigator.languages && navigator.languages.length) {
-        signals = signals.concat(Array.prototype.slice.call(navigator.languages));
+      var primaryLocale = navigator.language;
+      if (!primaryLocale && navigator.languages && navigator.languages.length) {
+        primaryLocale = navigator.languages[0];
       }
-      if (navigator.language) {
-        signals.push(navigator.language);
+      if (!primaryLocale && window.Intl) {
+        primaryLocale = Intl.DateTimeFormat().resolvedOptions().locale || Intl.NumberFormat().resolvedOptions().locale;
       }
-      if (window.Intl) {
-        signals.push(Intl.DateTimeFormat().resolvedOptions().locale);
-        signals.push(Intl.NumberFormat().resolvedOptions().locale);
-      }
-      var locale = signals.some(function (value) {
-        return typeof value === "string" && value.toLowerCase().indexOf("zh") === 0;
-      }) ? "zh" : "en";
+      var locale = typeof primaryLocale === "string" && primaryLocale.toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
       document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
       document.documentElement.dataset.promolingoLocale = locale;
     } catch (error) {
