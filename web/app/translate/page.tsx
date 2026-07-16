@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { Translation, useI18n } from "../i18n";
+import { Translation, translations, useI18n } from "../i18n";
+import { getLocaleLanguageCode, Locale } from "../i18n-config";
 
 type ChatMessage = {
   id: string;
@@ -47,7 +48,26 @@ type PersistedTranslateState = {
   messages: ChatMessage[];
 };
 
-const languageOptions = ["English", "Japanese", "Korean", "Spanish", "French", "Arabic", "German", "Italian", "Portuguese", "Thai", "Vietnamese", "Indonesian"];
+type TargetLanguageOption = {
+  code: string;
+  id: string;
+};
+
+const languageOptions: TargetLanguageOption[] = [
+  { id: "Chinese", code: "zh" },
+  { id: "English", code: "en" },
+  { id: "Japanese", code: "ja" },
+  { id: "Korean", code: "ko" },
+  { id: "Spanish", code: "es" },
+  { id: "French", code: "fr" },
+  { id: "German", code: "de" },
+  { id: "Italian", code: "it" },
+  { id: "Portuguese", code: "pt" },
+  { id: "Arabic", code: "ar" },
+  { id: "Thai", code: "th" },
+  { id: "Vietnamese", code: "vi" },
+  { id: "Indonesian", code: "id" }
+];
 const customLanguageOption = "Custom language";
 const maxTargetLanguages = 10;
 const translateSessionQueryParam = "session";
@@ -55,9 +75,8 @@ const translateSessionStateVersion = 1;
 const translateSessionStoragePrefix = "promolingo:translate-session:";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
-const defaultTranslationPromptEn = "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.";
-const defaultTranslationPromptZh = "让菜名对第一次到店的顾客也清晰易懂。描述保持简洁，不要过度夸张。";
-const defaultTranslationPrompts = [defaultTranslationPromptEn, defaultTranslationPromptZh];
+const defaultTranslationPromptEn = translations.en.translate.defaultPrompt;
+const defaultTranslationPrompts = Object.values(translations).map((translation) => translation.translate.defaultPrompt);
 const starterGeneratedImages: GeneratedImage[] = [
   {
     id: "menu-image-1",
@@ -71,8 +90,9 @@ const starterGeneratedImages: GeneratedImage[] = [
 ];
 
 export default function TranslatePage() {
-  const { t } = useI18n();
-  const [targetLanguages, setTargetLanguages] = useState<string[]>([languageOptions[0]]);
+  const { locale, t } = useI18n();
+  const targetLanguageOptions = getTargetLanguageOptions(locale);
+  const [targetLanguages, setTargetLanguages] = useState<string[]>(() => [getDefaultTargetLanguage(locale)]);
   const [customTargetLanguage, setCustomTargetLanguage] = useState("");
   const [prompt, setPrompt] = useState(defaultTranslationPromptEn);
   const [uploadedFile, setUploadedFile] = useState("");
@@ -144,8 +164,13 @@ export default function TranslatePage() {
     setPrompt((current) => (isDefaultTranslationPrompt(current) ? t.translate.defaultPrompt : current));
   }, [t.translate.defaultPrompt]);
 
+  useEffect(() => {
+    setTargetLanguages((current) => reconcileTargetLanguages(current, locale));
+  }, [locale]);
+
   const isCustomLanguageSelected = targetLanguages.includes(customLanguageOption);
-  const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption);
+  const visibleTargetLanguageIds = targetLanguageOptions.map((option) => option.id);
+  const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption && visibleTargetLanguageIds.includes(language));
   const customTargetLanguageList = customTargetLanguage
     .split(/[,，]/)
     .map((language) => language.trim())
@@ -269,7 +294,7 @@ export default function TranslatePage() {
                 <div className="parameter-field">
                   <span className="field-title">{t.translate.targetLanguage}</span>
                   <div className="language-picker" aria-label={t.translate.targetLanguagesAria}>
-                    {[...languageOptions, customLanguageOption].map((language) => (
+                    {[...targetLanguageOptions.map((option) => option.id), customLanguageOption].map((language) => (
                       <button
                         className={targetLanguages.includes(language) ? "language-option is-selected" : "language-option"}
                         type="button"
@@ -278,7 +303,7 @@ export default function TranslatePage() {
                         disabled={!targetLanguages.includes(language) && resolvedTargetLanguages.length >= maxTargetLanguages}
                         onClick={() => toggleTargetLanguage(language)}
                       >
-                        {getTargetLanguageLabel(language, t)}
+                        {getTargetLanguageLabel(language, locale, t)}
                       </button>
                     ))}
                   </div>
@@ -549,12 +574,42 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function getTargetLanguageLabel(language: string, t: Translation) {
+function getTargetLanguageLabel(language: string, locale: Locale, t: Translation) {
   if (language === customLanguageOption) {
     return t.translate.customLanguage;
   }
 
-  return t.translate.languageLabels[language as keyof typeof t.translate.languageLabels] ?? language;
+  const languageOption = languageOptions.find((option) => option.id === language);
+
+  if (!languageOption) {
+    return language;
+  }
+
+  return getLocalizedLanguageName(languageOption.code, locale) ?? languageOption.id;
+}
+
+function getTargetLanguageOptions(locale: Locale) {
+  const currentLanguageCode = getLocaleLanguageCode(locale);
+  return languageOptions.filter((language) => language.code !== currentLanguageCode);
+}
+
+function getDefaultTargetLanguage(locale: Locale) {
+  return getTargetLanguageOptions(locale)[0]?.id ?? customLanguageOption;
+}
+
+function reconcileTargetLanguages(targetLanguages: string[], locale: Locale) {
+  const visibleTargetLanguageIds = getTargetLanguageOptions(locale).map((option) => option.id);
+  const nextTargetLanguages = targetLanguages.filter((language) => language === customLanguageOption || visibleTargetLanguageIds.includes(language));
+
+  return nextTargetLanguages.length ? nextTargetLanguages : [getDefaultTargetLanguage(locale)];
+}
+
+function getLocalizedLanguageName(languageCode: string, locale: Locale) {
+  try {
+    return new Intl.DisplayNames([locale], { type: "language" }).of(languageCode);
+  } catch {
+    return null;
+  }
 }
 
 function isDefaultTranslationPrompt(value: string) {
@@ -666,7 +721,7 @@ function normalizeTranslateSessionState(value: unknown): PersistedTranslateState
 
   return {
     version: translateSessionStateVersion,
-    targetLanguages: readStringArray(value.targetLanguages, [languageOptions[0]]),
+    targetLanguages: readStringArray(value.targetLanguages, [getDefaultTargetLanguage("en")]),
     customTargetLanguage: readString(value.customTargetLanguage, ""),
     prompt: readString(value.prompt, defaultTranslationPromptEn),
     uploadedFile: readString(value.uploadedFile, ""),

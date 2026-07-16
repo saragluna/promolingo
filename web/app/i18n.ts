@@ -1,165 +1,162 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { getHtmlLang, getTextDirection, isSupportedLocale, Locale, resolveLocale } from "./i18n-config";
 
-export type Locale = "en" | "zh";
-
-export const translations = {
-  en: {
-    common: {
-      home: "Home",
-      translate: "Translate",
-      poster: "Poster",
-      copy: "Copy",
-      copied: "Copied",
-      download: "Download",
-      close: "Close",
-      send: "Send",
-      primaryNavigation: "Primary navigation",
-      promolingoHome: "PromoLingo home"
-    },
-    home: {
-      eyebrow: "Restaurant AI production desk",
-      title: "Build menu assets as separate, editable workflows.",
-      copy: "PromoLingo keeps translation and poster generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.",
-      statusLabel: "Project status",
-      statusTitle: "Hackathon MVP",
-      statusText: "2 independent creation workspaces",
-      workspacesLabel: "Workspaces",
-      openWorkspace: "Open workspace",
-      features: {
-        translate: {
-          meta: "Translation workspace",
-          title: "Localize menu pages dish by dish",
-          description: "Turn uploaded menus or pasted items into market-ready translations with pricing, allergens, tone, and localization controls."
-        },
-        poster: {
-          meta: "Poster generation workspace",
-          title: "Generate campaign posters",
-          description: "Create social-ready menu posters from dish photos, brand direction, layout format, audience, and visual prompts."
-        }
-      }
-    },
-    translate: {
-      ariaParameters: "Translation parameters",
-      ariaConversation: "Translation conversation",
-      setupTitle: "Translation setup",
-      setupDescription: "Upload a source menu and choose where the translated version will be used.",
-      expandParameters: "Expand parameters",
-      collapseParameters: "Collapse parameters",
-      menuImage: "Menu image",
-      uploadImage: "Upload image",
-      removeUploadedImage: "Remove uploaded image",
-      uploadHelp: "Upload a menu photo or screenshot to extract and translate the text.",
-      targetLanguage: "Target language",
-      targetLanguagesAria: "Target languages",
-      customLanguage: "Custom language",
-      targetLimit: (max: number, selected: number) => `Select up to ${max} languages for the translated menu output. ${selected} selected.`,
-      targetLimitError: (selected: number, over: number, max: number) => `You selected ${selected} target languages. Remove ${over} to stay within the ${max} language limit.`,
-      customMissingError: "Enter at least one custom language. Use commas to separate multiple languages.",
-      customTargetLanguage: "Custom target language",
-      customPlaceholder: "Enter a language or locale",
-      customHelp: "Use this for specific locales, dialects, or markets. Separate multiple languages with commas.",
-      preferences: "Translation preferences",
-      defaultPrompt: "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.",
-      preferencesHelp: "Describe the tone, dish naming style, allergen notes, or preferred description length.",
-      generating: "Generating",
-      generate: "Generate translation",
-      hideDetails: "Hide image details",
-      showDetails: "Show image details",
-      noImageTitle: "No image generated yet",
-      noImageText: "Upload a menu image, choose the target language, add your preferences, then generate a preview.",
-      composerBeforeGenerate: "Generate a translation first, then ask for changes...",
-      composerReady: "Ask for a shorter, more premium, or more literal version...",
-      outputNavigation: "Generated output navigation",
-      goToOutput: (index: number) => `Go to output ${index}`,
-      pinImage: (name: string) => `Pin ${name}`,
-      copyImage: (name: string) => `Copy ${name}`,
-      downloadImage: (name: string) => `Download ${name}`,
-      pinnedImage: "Pinned image",
-      imageDetails: "Image details",
-      detailsLabel: "Selected image details",
-      detailRows: {
-        fileName: "File name",
-        fileSize: "File size",
-        type: "Type",
-        resolution: "Resolution",
-        width: "Width",
-        height: "Height"
+const en = {
+  common: {
+    home: "Home",
+    translate: "Translate",
+    poster: "Poster",
+    copy: "Copy",
+    copied: "Copied",
+    download: "Download",
+    close: "Close",
+    send: "Send",
+    primaryNavigation: "Primary navigation",
+    promolingoHome: "PromoLingo home"
+  },
+  home: {
+    eyebrow: "Restaurant AI production desk",
+    title: "Build menu assets as separate, editable workflows.",
+    copy: "PromoLingo keeps translation and poster generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.",
+    statusLabel: "Project status",
+    statusTitle: "Hackathon MVP",
+    statusText: "2 independent creation workspaces",
+    workspacesLabel: "Workspaces",
+    openWorkspace: "Open workspace",
+    features: {
+      translate: {
+        meta: "Translation workspace",
+        title: "Localize menu pages dish by dish",
+        description: "Turn uploaded menus or pasted items into market-ready translations with pricing, allergens, tone, and localization controls."
       },
-      languageLabels: {
-        English: "English",
-        Japanese: "Japanese",
-        Korean: "Korean",
-        Spanish: "Spanish",
-        French: "French",
-        Arabic: "Arabic",
-        German: "German",
-        Italian: "Italian",
-        Portuguese: "Portuguese",
-        Thai: "Thai",
-        Vietnamese: "Vietnamese",
-        Indonesian: "Indonesian"
-      }
-    },
-    poster: {
-      backHome: "Home",
-      eyebrow: "Poster Studio",
-      title: "Generate restaurant posters as editable visual concepts.",
-      generate: "Generate posters",
-      generating: "Generating",
-      ariaParameters: "Poster parameters",
-      ariaConversation: "Poster conversation",
-      campaignInput: "Campaign input",
-      restaurantName: "Restaurant name",
-      posterHeadline: "Poster headline",
-      offer: "Offer or subcopy",
-      uploadImage: "Upload dish or menu image",
-      visualControls: "Visual controls",
-      format: "Format",
-      style: "Style",
-      audience: "Audience",
-      palette: "Palette",
-      outputLanguage: "Output language",
-      creativeBrief: "Creative brief",
-      creativeDirection: "Creative direction",
-      emptyTitle: "No posters generated yet",
-      emptyText: "Choose the poster format, style, audience, and creative direction, then generate a draft.",
-      composerPlaceholder: "Ask for a bolder, cleaner, shorter, or warmer version...",
-      openPoster: (title: string) => `Open ${title}`,
-      copyPoster: (title: string) => `Copy ${title}`,
-      downloadPoster: (title: string) => `Download ${title}`,
-      options: {
-        formats: {
-          "Square social post": "Square social post",
-          "Story poster": "Story poster",
-          "A4 menu insert": "A4 menu insert",
-          "Delivery banner": "Delivery banner"
-        },
-        styles: {
-          "Clean editorial": "Clean editorial",
-          "Bold launch": "Bold launch",
-          "Warm neighborhood": "Warm neighborhood",
-          "Premium dining": "Premium dining",
-          "Festival menu": "Festival menu"
-        },
-        audiences: {
-          "Local diners": "Local diners",
-          Tourists: "Tourists",
-          "Office lunch crowd": "Office lunch crowd",
-          "Family dinner": "Family dinner",
-          "Delivery customers": "Delivery customers"
-        },
-        palettes: {
-          "Brand blue and cyan": "Brand blue and cyan",
-          "Charcoal and gold": "Charcoal and gold",
-          "Fresh green and white": "Fresh green and white",
-          "Tomato red and cream": "Tomato red and cream"
-        }
+      poster: {
+        meta: "Poster generation workspace",
+        title: "Generate campaign posters",
+        description: "Create social-ready menu posters from dish photos, brand direction, layout format, audience, and visual prompts."
       }
     }
   },
-  zh: {
+  translate: {
+    ariaParameters: "Translation parameters",
+    ariaConversation: "Translation conversation",
+    setupTitle: "Translation setup",
+    setupDescription: "Upload a source menu and choose where the translated version will be used.",
+    expandParameters: "Expand parameters",
+    collapseParameters: "Collapse parameters",
+    menuImage: "Menu image",
+    uploadImage: "Upload image",
+    removeUploadedImage: "Remove uploaded image",
+    uploadHelp: "Upload a menu photo or screenshot to extract and translate the text.",
+    targetLanguage: "Target language",
+    targetLanguagesAria: "Target languages",
+    customLanguage: "Custom language",
+    targetLimit: (max: number, selected: number) => `Select up to ${max} languages for the translated menu output. ${selected} selected.`,
+    targetLimitError: (selected: number, over: number, max: number) => `You selected ${selected} target languages. Remove ${over} to stay within the ${max} language limit.`,
+    customMissingError: "Enter at least one custom language. Use commas to separate multiple languages.",
+    customTargetLanguage: "Custom target language",
+    customPlaceholder: "Enter a language or locale",
+    customHelp: "Use this for specific locales, dialects, or markets. Separate multiple languages with commas.",
+    preferences: "Translation preferences",
+    defaultPrompt: "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.",
+    preferencesHelp: "Describe the tone, dish naming style, allergen notes, or preferred description length.",
+    generating: "Generating",
+    generate: "Generate translation",
+    hideDetails: "Hide image details",
+    showDetails: "Show image details",
+    noImageTitle: "No image generated yet",
+    noImageText: "Upload a menu image, choose the target language, add your preferences, then generate a preview.",
+    composerBeforeGenerate: "Generate a translation first, then ask for changes...",
+    composerReady: "Ask for a shorter, more premium, or more literal version...",
+    outputNavigation: "Generated output navigation",
+    goToOutput: (index: number) => `Go to output ${index}`,
+    pinImage: (name: string) => `Pin ${name}`,
+    copyImage: (name: string) => `Copy ${name}`,
+    downloadImage: (name: string) => `Download ${name}`,
+    pinnedImage: "Pinned image",
+    imageDetails: "Image details",
+    detailsLabel: "Selected image details",
+    detailRows: {
+      fileName: "File name",
+      fileSize: "File size",
+      type: "Type",
+      resolution: "Resolution",
+      width: "Width",
+      height: "Height"
+    }
+  },
+  poster: {
+    backHome: "Home",
+    eyebrow: "Poster Studio",
+    title: "Generate restaurant posters as editable visual concepts.",
+    generate: "Generate posters",
+    generating: "Generating",
+    ariaParameters: "Poster parameters",
+    ariaConversation: "Poster conversation",
+    campaignInput: "Campaign input",
+    restaurantName: "Restaurant name",
+    posterHeadline: "Poster headline",
+    offer: "Offer or subcopy",
+    uploadImage: "Upload dish or menu image",
+    visualControls: "Visual controls",
+    format: "Format",
+    style: "Style",
+    audience: "Audience",
+    palette: "Palette",
+    outputLanguage: "Output language",
+    creativeBrief: "Creative brief",
+    creativeDirection: "Creative direction",
+    emptyTitle: "No posters generated yet",
+    emptyText: "Choose the poster format, style, audience, and creative direction, then generate a draft.",
+    composerPlaceholder: "Ask for a bolder, cleaner, shorter, or warmer version...",
+    openPoster: (title: string) => `Open ${title}`,
+    copyPoster: (title: string) => `Copy ${title}`,
+    downloadPoster: (title: string) => `Download ${title}`,
+    options: {
+      formats: {
+        "Square social post": "Square social post",
+        "Story poster": "Story poster",
+        "A4 menu insert": "A4 menu insert",
+        "Delivery banner": "Delivery banner"
+      },
+      styles: {
+        "Clean editorial": "Clean editorial",
+        "Bold launch": "Bold launch",
+        "Warm neighborhood": "Warm neighborhood",
+        "Premium dining": "Premium dining",
+        "Festival menu": "Festival menu"
+      },
+      audiences: {
+        "Local diners": "Local diners",
+        Tourists: "Tourists",
+        "Office lunch crowd": "Office lunch crowd",
+        "Family dinner": "Family dinner",
+        "Delivery customers": "Delivery customers"
+      },
+      palettes: {
+        "Brand blue and cyan": "Brand blue and cyan",
+        "Charcoal and gold": "Charcoal and gold",
+        "Fresh green and white": "Fresh green and white",
+        "Tomato red and cream": "Tomato red and cream"
+      }
+    }
+  }
+};
+
+export type Translation = typeof en;
+
+type TranslationOverrides<T> = {
+  [K in keyof T]?: T[K] extends (...args: infer Args) => infer Return
+    ? (...args: Args) => Return
+    : T[K] extends object
+      ? TranslationOverrides<T[K]>
+      : T[K];
+};
+
+export const translations = {
+  en,
+  "zh-CN": createTranslation({
     common: {
       home: "首页",
       translate: "翻译",
@@ -208,8 +205,8 @@ export const translations = {
       targetLanguage: "目标语言",
       targetLanguagesAria: "目标语言",
       customLanguage: "自定义语言",
-      targetLimit: (max: number, selected: number) => `最多选择 ${max} 种语言用于菜单翻译输出。已选择 ${selected} 种。`,
-      targetLimitError: (selected: number, over: number, max: number) => `你选择了 ${selected} 种目标语言。请移除 ${over} 种，保持在 ${max} 种语言限制内。`,
+      targetLimit: (max, selected) => `最多选择 ${max} 种语言用于菜单翻译输出。已选择 ${selected} 种。`,
+      targetLimitError: (selected, over, max) => `你选择了 ${selected} 种目标语言。请移除 ${over} 种，保持在 ${max} 种语言限制内。`,
       customMissingError: "请输入至少一种自定义语言。可用逗号分隔多个语言。",
       customTargetLanguage: "自定义目标语言",
       customPlaceholder: "输入语言或地区",
@@ -226,10 +223,10 @@ export const translations = {
       composerBeforeGenerate: "先生成翻译，然后再要求修改...",
       composerReady: "要求改得更短、更高级或更直译...",
       outputNavigation: "生成结果导航",
-      goToOutput: (index: number) => `跳转到第 ${index} 个结果`,
-      pinImage: (name: string) => `固定 ${name}`,
-      copyImage: (name: string) => `复制 ${name}`,
-      downloadImage: (name: string) => `下载 ${name}`,
+      goToOutput: (index) => `跳转到第 ${index} 个结果`,
+      pinImage: (name) => `固定 ${name}`,
+      copyImage: (name) => `复制 ${name}`,
+      downloadImage: (name) => `下载 ${name}`,
       pinnedImage: "固定图片",
       imageDetails: "图片详情",
       detailsLabel: "所选图片详情",
@@ -240,20 +237,6 @@ export const translations = {
         resolution: "分辨率",
         width: "宽度",
         height: "高度"
-      },
-      languageLabels: {
-        English: "英语",
-        Japanese: "日语",
-        Korean: "韩语",
-        Spanish: "西班牙语",
-        French: "法语",
-        Arabic: "阿拉伯语",
-        German: "德语",
-        Italian: "意大利语",
-        Portuguese: "葡萄牙语",
-        Thai: "泰语",
-        Vietnamese: "越南语",
-        Indonesian: "印尼语"
       }
     },
     poster: {
@@ -280,9 +263,9 @@ export const translations = {
       emptyTitle: "还没有生成海报",
       emptyText: "选择海报规格、风格、受众和创意方向，然后生成草稿。",
       composerPlaceholder: "要求改得更大胆、更干净、更短或更温暖...",
-      openPoster: (title: string) => `打开 ${title}`,
-      copyPoster: (title: string) => `复制 ${title}`,
-      downloadPoster: (title: string) => `下载 ${title}`,
+      openPoster: (title) => `打开 ${title}`,
+      copyPoster: (title) => `复制 ${title}`,
+      downloadPoster: (title) => `下载 ${title}`,
       options: {
         formats: {
           "Square social post": "方形社媒帖子",
@@ -312,10 +295,719 @@ export const translations = {
         }
       }
     }
-  }
-} as const;
-
-export type Translation = (typeof translations)[Locale];
+  }),
+  ja: createTranslation({
+    common: {
+      home: "ホーム",
+      translate: "翻訳",
+      poster: "ポスター",
+      copy: "コピー",
+      copied: "コピー済み",
+      download: "ダウンロード",
+      close: "閉じる",
+      send: "送信",
+      primaryNavigation: "メインナビゲーション",
+      promolingoHome: "PromoLingo ホーム"
+    },
+    home: {
+      eyebrow: "レストラン向け AI 制作デスク",
+      title: "メニュー素材を独立した編集可能なワークフローで作成。",
+      copy: "PromoLingo はメニュー翻訳とポスター生成を別々のワークスペースに分け、各出力を調整、確認、拡大、コピー、ダウンロードできます。",
+      statusLabel: "プロジェクト状況",
+      statusText: "2 つの独立した制作ワークスペース",
+      workspacesLabel: "ワークスペース",
+      openWorkspace: "ワークスペースを開く",
+      features: {
+        translate: {
+          meta: "翻訳ワークスペース",
+          title: "料理ごとにメニューページをローカライズ",
+          description: "アップロードしたメニューや料理項目を、市場に合う翻訳へ変換し、価格、アレルゲン、トーン、ローカライズ方針を調整できます。"
+        },
+        poster: {
+          meta: "ポスター生成ワークスペース",
+          title: "キャンペーンポスターを生成",
+          description: "料理写真、ブランド方針、レイアウト形式、対象客、ビジュアルプロンプトから、SNS 向けメニューポスターを作成します。"
+        }
+      }
+    },
+    translate: {
+      ariaParameters: "翻訳パラメーター",
+      ariaConversation: "翻訳チャット",
+      setupTitle: "翻訳設定",
+      setupDescription: "元のメニューをアップロードし、翻訳版を使う市場を選択します。",
+      expandParameters: "パラメーターを展開",
+      collapseParameters: "パラメーターを閉じる",
+      menuImage: "メニュー画像",
+      uploadImage: "画像をアップロード",
+      removeUploadedImage: "アップロード画像を削除",
+      uploadHelp: "メニュー写真またはスクリーンショットをアップロードして、文字を抽出して翻訳します。",
+      targetLanguage: "翻訳先言語",
+      targetLanguagesAria: "翻訳先言語",
+      customLanguage: "カスタム言語",
+      targetLimit: (max, selected) => `翻訳メニューの出力言語は最大 ${max} 件まで選択できます。現在 ${selected} 件選択中。`,
+      targetLimitError: (selected, over, max) => `${selected} 件の翻訳先言語が選択されています。上限 ${max} 件に収めるため ${over} 件削除してください。`,
+      customMissingError: "カスタム言語を 1 つ以上入力してください。複数の場合はカンマで区切れます。",
+      customTargetLanguage: "カスタム翻訳先言語",
+      customPlaceholder: "言語またはロケールを入力",
+      customHelp: "特定の地域、方言、市場向けに使います。複数の言語はカンマで区切ります。",
+      preferences: "翻訳の好み",
+      defaultPrompt: "初めて来店するお客様にも料理名が分かりやすいようにしてください。説明は簡潔にし、過度な表現は避けてください。",
+      preferencesHelp: "トーン、料理名の付け方、アレルゲン表記、説明の長さの希望を記入します。",
+      generating: "生成中",
+      generate: "翻訳を生成",
+      hideDetails: "画像詳細を隠す",
+      showDetails: "画像詳細を表示",
+      noImageTitle: "生成された画像はまだありません",
+      noImageText: "メニュー画像をアップロードし、翻訳先言語と好みを選択してプレビューを生成します。",
+      composerBeforeGenerate: "先に翻訳を生成してから修正を依頼してください...",
+      composerReady: "より短く、高級感を出す、直訳寄りにするなどを依頼...",
+      outputNavigation: "生成結果ナビゲーション",
+      goToOutput: (index) => `結果 ${index} へ移動`,
+      pinImage: (name) => `${name} を固定`,
+      copyImage: (name) => `${name} をコピー`,
+      downloadImage: (name) => `${name} をダウンロード`,
+      pinnedImage: "固定画像",
+      imageDetails: "画像詳細",
+      detailsLabel: "選択中の画像詳細",
+      detailRows: {
+        fileName: "ファイル名",
+        fileSize: "ファイルサイズ",
+        type: "種類",
+        resolution: "解像度",
+        width: "幅",
+        height: "高さ"
+      }
+    },
+    poster: {
+      backHome: "ホーム",
+      eyebrow: "ポスタースタジオ",
+      title: "レストランポスターを編集可能なビジュアル案として生成。",
+      generate: "ポスターを生成",
+      generating: "生成中",
+      ariaParameters: "ポスターパラメーター",
+      ariaConversation: "ポスターチャット",
+      campaignInput: "キャンペーン入力",
+      restaurantName: "レストラン名",
+      posterHeadline: "ポスター見出し",
+      offer: "オファーまたは補足文",
+      uploadImage: "料理またはメニュー画像をアップロード",
+      visualControls: "ビジュアル設定",
+      format: "形式",
+      style: "スタイル",
+      audience: "対象客",
+      palette: "配色",
+      outputLanguage: "出力言語",
+      creativeBrief: "クリエイティブ概要",
+      creativeDirection: "クリエイティブ方針",
+      emptyTitle: "ポスターはまだ生成されていません",
+      emptyText: "形式、スタイル、対象客、クリエイティブ方針を選んでドラフトを生成します。",
+      composerPlaceholder: "より大胆に、すっきり、短く、温かい雰囲気になどを依頼...",
+      openPoster: (title) => `${title} を開く`,
+      copyPoster: (title) => `${title} をコピー`,
+      downloadPoster: (title) => `${title} をダウンロード`,
+      options: {
+        formats: {
+          "Square social post": "正方形 SNS 投稿",
+          "Story poster": "ストーリーポスター",
+          "A4 menu insert": "A4 メニュー差し込み",
+          "Delivery banner": "デリバリーバナー"
+        },
+        styles: {
+          "Clean editorial": "クリーンな編集風",
+          "Bold launch": "大胆なローンチ",
+          "Warm neighborhood": "温かい街のお店風",
+          "Premium dining": "プレミアムダイニング",
+          "Festival menu": "フェスティバルメニュー"
+        },
+        audiences: {
+          "Local diners": "地元のお客様",
+          Tourists: "観光客",
+          "Office lunch crowd": "オフィスランチ層",
+          "Family dinner": "家族の夕食",
+          "Delivery customers": "デリバリー利用者"
+        },
+        palettes: {
+          "Brand blue and cyan": "ブランドブルーとシアン",
+          "Charcoal and gold": "チャコールとゴールド",
+          "Fresh green and white": "フレッシュグリーンとホワイト",
+          "Tomato red and cream": "トマトレッドとクリーム"
+        }
+      }
+    }
+  }),
+  ko: createTranslation({
+    common: {
+      home: "홈",
+      translate: "번역",
+      poster: "포스터",
+      copy: "복사",
+      copied: "복사됨",
+      download: "다운로드",
+      close: "닫기",
+      send: "보내기",
+      primaryNavigation: "기본 탐색",
+      promolingoHome: "PromoLingo 홈"
+    },
+    home: {
+      eyebrow: "레스토랑 AI 제작 데스크",
+      title: "메뉴 자산을 독립적이고 편집 가능한 워크플로로 제작하세요.",
+      copy: "PromoLingo는 메뉴 번역과 포스터 생성을 각각의 워크스페이스로 분리해, 결과물을 조정, 검토, 확대, 복사, 다운로드할 수 있게 합니다.",
+      statusLabel: "프로젝트 상태",
+      statusText: "2개의 독립 제작 워크스페이스",
+      workspacesLabel: "워크스페이스",
+      openWorkspace: "워크스페이스 열기",
+      features: {
+        translate: {
+          meta: "번역 워크스페이스",
+          title: "메뉴 페이지를 요리별로 현지화",
+          description: "업로드한 메뉴나 입력한 항목을 시장에 맞는 번역으로 바꾸고 가격, 알레르기, 톤, 현지화 설정을 조정합니다."
+        },
+        poster: {
+          meta: "포스터 생성 워크스페이스",
+          title: "캠페인 포스터 생성",
+          description: "음식 사진, 브랜드 방향, 레이아웃 형식, 대상 고객, 시각 프롬프트를 바탕으로 소셜용 메뉴 포스터를 만듭니다."
+        }
+      }
+    },
+    translate: {
+      setupTitle: "번역 설정",
+      setupDescription: "원본 메뉴를 업로드하고 번역본을 사용할 시장을 선택하세요.",
+      menuImage: "메뉴 이미지",
+      uploadImage: "이미지 업로드",
+      removeUploadedImage: "업로드한 이미지 삭제",
+      uploadHelp: "메뉴 사진이나 스크린샷을 업로드해 텍스트를 추출하고 번역합니다.",
+      targetLanguage: "대상 언어",
+      customLanguage: "사용자 지정 언어",
+      targetLimit: (max, selected) => `번역 메뉴 출력 언어는 최대 ${max}개까지 선택할 수 있습니다. 현재 ${selected}개 선택됨.`,
+      targetLimitError: (selected, over, max) => `${selected}개의 대상 언어를 선택했습니다. ${max}개 제한에 맞추려면 ${over}개를 제거하세요.`,
+      customMissingError: "사용자 지정 언어를 하나 이상 입력하세요. 여러 언어는 쉼표로 구분할 수 있습니다.",
+      customTargetLanguage: "사용자 지정 대상 언어",
+      customPlaceholder: "언어 또는 로케일 입력",
+      customHelp: "특정 지역, 방언 또는 시장에 사용합니다. 여러 언어는 쉼표로 구분하세요.",
+      preferences: "번역 선호도",
+      defaultPrompt: "처음 방문한 고객도 요리 이름을 쉽게 이해할 수 있게 해 주세요. 설명은 간결하게 유지하고 과장 표현은 피하세요.",
+      preferencesHelp: "톤, 요리명 스타일, 알레르기 표기, 설명 길이 선호를 적어 주세요.",
+      generating: "생성 중",
+      generate: "번역 생성",
+      noImageTitle: "아직 생성된 이미지가 없습니다",
+      noImageText: "메뉴 이미지를 업로드하고 대상 언어와 선호도를 선택한 뒤 미리보기를 생성하세요.",
+      composerBeforeGenerate: "먼저 번역을 생성한 뒤 수정을 요청하세요...",
+      composerReady: "더 짧게, 더 고급스럽게, 더 직역에 가깝게 요청하세요...",
+      goToOutput: (index) => `결과 ${index}로 이동`,
+      pinImage: (name) => `${name} 고정`,
+      copyImage: (name) => `${name} 복사`,
+      downloadImage: (name) => `${name} 다운로드`,
+      pinnedImage: "고정된 이미지",
+      imageDetails: "이미지 세부 정보",
+      detailsLabel: "선택한 이미지 세부 정보",
+      detailRows: {
+        fileName: "파일 이름",
+        fileSize: "파일 크기",
+        type: "유형",
+        resolution: "해상도",
+        width: "너비",
+        height: "높이"
+      }
+    },
+    poster: {
+      backHome: "홈",
+      eyebrow: "포스터 스튜디오",
+      title: "레스토랑 포스터를 편집 가능한 시각 콘셉트로 생성하세요.",
+      generate: "포스터 생성",
+      generating: "생성 중",
+      campaignInput: "캠페인 입력",
+      restaurantName: "레스토랑 이름",
+      posterHeadline: "포스터 헤드라인",
+      offer: "혜택 또는 보조 문구",
+      uploadImage: "요리 또는 메뉴 이미지 업로드",
+      visualControls: "시각 설정",
+      format: "형식",
+      style: "스타일",
+      audience: "대상 고객",
+      palette: "팔레트",
+      outputLanguage: "출력 언어",
+      creativeBrief: "크리에이티브 브리프",
+      creativeDirection: "크리에이티브 방향",
+      emptyTitle: "아직 생성된 포스터가 없습니다",
+      emptyText: "포스터 형식, 스타일, 대상 고객, 크리에이티브 방향을 선택한 뒤 초안을 생성하세요.",
+      composerPlaceholder: "더 대담하게, 깔끔하게, 짧게, 따뜻하게 요청하세요...",
+      openPoster: (title) => `${title} 열기`,
+      copyPoster: (title) => `${title} 복사`,
+      downloadPoster: (title) => `${title} 다운로드`
+    }
+  }),
+  es: createTranslation({
+    common: {
+      home: "Inicio",
+      translate: "Traducir",
+      poster: "Póster",
+      copy: "Copiar",
+      copied: "Copiado",
+      download: "Descargar",
+      close: "Cerrar",
+      send: "Enviar",
+      primaryNavigation: "Navegación principal",
+      promolingoHome: "Inicio de PromoLingo"
+    },
+    home: {
+      eyebrow: "Mesa de producción con IA para restaurantes",
+      title: "Crea activos de menú como flujos separados y editables.",
+      copy: "PromoLingo separa la traducción de menús y la generación de pósters para que cada resultado pueda ajustarse, revisarse, ampliarse, copiarse y descargarse.",
+      statusLabel: "Estado del proyecto",
+      statusText: "2 espacios de creación independientes",
+      workspacesLabel: "Espacios de trabajo",
+      openWorkspace: "Abrir espacio",
+      features: {
+        translate: {
+          meta: "Espacio de traducción",
+          title: "Localiza páginas de menú plato por plato",
+          description: "Convierte menús subidos o platos pegados en traducciones listas para el mercado con controles de precio, alérgenos, tono y localización."
+        },
+        poster: {
+          meta: "Espacio de pósters",
+          title: "Genera pósters de campaña",
+          description: "Crea pósters de menú listos para redes a partir de fotos de platos, dirección de marca, formato, audiencia y prompts visuales."
+        }
+      }
+    },
+    translate: {
+      setupTitle: "Configuración de traducción",
+      setupDescription: "Sube un menú de origen y elige dónde se usará la versión traducida.",
+      menuImage: "Imagen del menú",
+      uploadImage: "Subir imagen",
+      removeUploadedImage: "Eliminar imagen subida",
+      uploadHelp: "Sube una foto o captura del menú para extraer y traducir el texto.",
+      targetLanguage: "Idioma de destino",
+      customLanguage: "Idioma personalizado",
+      targetLimit: (max, selected) => `Selecciona hasta ${max} idiomas para la salida del menú traducido. ${selected} seleccionados.`,
+      targetLimitError: (selected, over, max) => `Seleccionaste ${selected} idiomas de destino. Elimina ${over} para mantenerte dentro del límite de ${max}.`,
+      customMissingError: "Introduce al menos un idioma personalizado. Usa comas para separar varios idiomas.",
+      customTargetLanguage: "Idioma de destino personalizado",
+      customPlaceholder: "Introduce un idioma o locale",
+      customHelp: "Úsalo para regiones, dialectos o mercados específicos. Separa varios idiomas con comas.",
+      preferences: "Preferencias de traducción",
+      defaultPrompt: "Haz que los nombres de los platos sean claros para clientes primerizos. Mantén las descripciones concisas y evita exageraciones.",
+      preferencesHelp: "Describe el tono, estilo de nombres, notas de alérgenos o longitud preferida.",
+      generating: "Generando",
+      generate: "Generar traducción",
+      noImageTitle: "Aún no hay imagen generada",
+      noImageText: "Sube una imagen del menú, elige el idioma de destino, añade preferencias y genera una vista previa.",
+      composerBeforeGenerate: "Genera una traducción primero y luego pide cambios...",
+      composerReady: "Pide una versión más corta, premium o literal...",
+      goToOutput: (index) => `Ir al resultado ${index}`,
+      pinImage: (name) => `Fijar ${name}`,
+      copyImage: (name) => `Copiar ${name}`,
+      downloadImage: (name) => `Descargar ${name}`,
+      pinnedImage: "Imagen fijada",
+      imageDetails: "Detalles de imagen",
+      detailsLabel: "Detalles de la imagen seleccionada",
+      detailRows: {
+        fileName: "Nombre del archivo",
+        fileSize: "Tamaño",
+        type: "Tipo",
+        resolution: "Resolución",
+        width: "Ancho",
+        height: "Alto"
+      }
+    },
+    poster: {
+      backHome: "Inicio",
+      eyebrow: "Estudio de pósters",
+      title: "Genera pósters de restaurante como conceptos visuales editables.",
+      generate: "Generar pósters",
+      generating: "Generando",
+      campaignInput: "Entrada de campaña",
+      restaurantName: "Nombre del restaurante",
+      posterHeadline: "Título del póster",
+      offer: "Oferta o texto secundario",
+      uploadImage: "Subir imagen de plato o menú",
+      visualControls: "Controles visuales",
+      format: "Formato",
+      style: "Estilo",
+      audience: "Audiencia",
+      palette: "Paleta",
+      outputLanguage: "Idioma de salida",
+      creativeBrief: "Brief creativo",
+      creativeDirection: "Dirección creativa",
+      emptyTitle: "Aún no hay pósters generados",
+      emptyText: "Elige formato, estilo, audiencia y dirección creativa; luego genera un borrador.",
+      composerPlaceholder: "Pide una versión más audaz, limpia, corta o cálida...",
+      openPoster: (title) => `Abrir ${title}`,
+      copyPoster: (title) => `Copiar ${title}`,
+      downloadPoster: (title) => `Descargar ${title}`
+    }
+  }),
+  fr: createTranslation({
+    common: {
+      home: "Accueil",
+      translate: "Traduire",
+      poster: "Affiche",
+      copy: "Copier",
+      copied: "Copié",
+      download: "Télécharger",
+      close: "Fermer",
+      send: "Envoyer",
+      primaryNavigation: "Navigation principale",
+      promolingoHome: "Accueil PromoLingo"
+    },
+    home: {
+      eyebrow: "Poste de production IA pour restaurants",
+      title: "Créez des ressources de menu dans des flux séparés et modifiables.",
+      copy: "PromoLingo sépare la traduction de menus et la génération d'affiches afin que chaque résultat puisse être ajusté, vérifié, agrandi, copié et téléchargé.",
+      statusLabel: "État du projet",
+      statusText: "2 espaces de création indépendants",
+      workspacesLabel: "Espaces de travail",
+      openWorkspace: "Ouvrir l'espace",
+      features: {
+        translate: {
+          meta: "Espace de traduction",
+          title: "Localisez les pages de menu plat par plat",
+          description: "Transformez les menus importés ou les plats collés en traductions prêtes pour le marché avec contrôles de prix, allergènes, ton et localisation."
+        },
+        poster: {
+          meta: "Espace de génération d'affiches",
+          title: "Générez des affiches de campagne",
+          description: "Créez des affiches de menu prêtes pour les réseaux sociaux à partir de photos de plats, de la direction de marque, du format, du public et de prompts visuels."
+        }
+      }
+    },
+    translate: {
+      setupTitle: "Paramètres de traduction",
+      setupDescription: "Importez un menu source et choisissez où la version traduite sera utilisée.",
+      menuImage: "Image du menu",
+      uploadImage: "Importer une image",
+      removeUploadedImage: "Supprimer l'image importée",
+      uploadHelp: "Importez une photo ou capture du menu pour extraire et traduire le texte.",
+      targetLanguage: "Langue cible",
+      customLanguage: "Langue personnalisée",
+      targetLimit: (max, selected) => `Sélectionnez jusqu'à ${max} langues pour le menu traduit. ${selected} sélectionnées.`,
+      targetLimitError: (selected, over, max) => `Vous avez sélectionné ${selected} langues cibles. Retirez-en ${over} pour rester dans la limite de ${max}.`,
+      customMissingError: "Saisissez au moins une langue personnalisée. Séparez plusieurs langues par des virgules.",
+      customTargetLanguage: "Langue cible personnalisée",
+      customPlaceholder: "Saisir une langue ou locale",
+      customHelp: "Pour des régions, dialectes ou marchés spécifiques. Séparez plusieurs langues par des virgules.",
+      preferences: "Préférences de traduction",
+      defaultPrompt: "Rendez les noms de plats clairs pour les nouveaux clients. Gardez des descriptions concises et évitez les promesses excessives.",
+      preferencesHelp: "Décrivez le ton, le style des noms, les allergènes ou la longueur souhaitée.",
+      generating: "Génération",
+      generate: "Générer la traduction",
+      noImageTitle: "Aucune image générée",
+      noImageText: "Importez une image de menu, choisissez la langue cible, ajoutez vos préférences, puis générez un aperçu.",
+      composerBeforeGenerate: "Générez d'abord une traduction, puis demandez des modifications...",
+      composerReady: "Demandez une version plus courte, plus premium ou plus littérale...",
+      goToOutput: (index) => `Aller au résultat ${index}`,
+      pinImage: (name) => `Épingler ${name}`,
+      copyImage: (name) => `Copier ${name}`,
+      downloadImage: (name) => `Télécharger ${name}`,
+      pinnedImage: "Image épinglée",
+      imageDetails: "Détails de l'image",
+      detailsLabel: "Détails de l'image sélectionnée",
+      detailRows: {
+        fileName: "Nom du fichier",
+        fileSize: "Taille",
+        type: "Type",
+        resolution: "Résolution",
+        width: "Largeur",
+        height: "Hauteur"
+      }
+    },
+    poster: {
+      backHome: "Accueil",
+      eyebrow: "Studio d'affiches",
+      title: "Générez des affiches de restaurant comme concepts visuels modifiables.",
+      generate: "Générer des affiches",
+      generating: "Génération",
+      campaignInput: "Entrée de campagne",
+      restaurantName: "Nom du restaurant",
+      posterHeadline: "Titre de l'affiche",
+      offer: "Offre ou texte secondaire",
+      uploadImage: "Importer une image de plat ou menu",
+      visualControls: "Contrôles visuels",
+      format: "Format",
+      style: "Style",
+      audience: "Public",
+      palette: "Palette",
+      outputLanguage: "Langue de sortie",
+      creativeBrief: "Brief créatif",
+      creativeDirection: "Direction créative",
+      emptyTitle: "Aucune affiche générée",
+      emptyText: "Choisissez le format, le style, le public et la direction créative, puis générez un brouillon.",
+      composerPlaceholder: "Demandez une version plus audacieuse, nette, courte ou chaleureuse...",
+      openPoster: (title) => `Ouvrir ${title}`,
+      copyPoster: (title) => `Copier ${title}`,
+      downloadPoster: (title) => `Télécharger ${title}`
+    }
+  }),
+  de: createTranslation({
+    common: {
+      home: "Start",
+      translate: "Übersetzen",
+      poster: "Poster",
+      copy: "Kopieren",
+      copied: "Kopiert",
+      download: "Herunterladen",
+      close: "Schließen",
+      send: "Senden",
+      primaryNavigation: "Hauptnavigation",
+      promolingoHome: "PromoLingo Start"
+    },
+    home: {
+      eyebrow: "KI-Produktionsdesk für Restaurants",
+      title: "Erstellen Sie Menü-Assets als getrennte, bearbeitbare Workflows.",
+      copy: "PromoLingo trennt Menüübersetzung und Postergenerierung in eigene Arbeitsbereiche, damit jedes Ergebnis angepasst, geprüft, vergrößert, kopiert und heruntergeladen werden kann.",
+      statusLabel: "Projektstatus",
+      statusText: "2 unabhängige Kreativbereiche",
+      workspacesLabel: "Arbeitsbereiche",
+      openWorkspace: "Arbeitsbereich öffnen"
+    },
+    translate: {
+      setupTitle: "Übersetzung einrichten",
+      setupDescription: "Laden Sie ein Quellmenü hoch und wählen Sie, wo die übersetzte Version verwendet wird.",
+      menuImage: "Menübild",
+      uploadImage: "Bild hochladen",
+      removeUploadedImage: "Hochgeladenes Bild entfernen",
+      uploadHelp: "Laden Sie ein Menüfoto oder einen Screenshot hoch, um den Text zu extrahieren und zu übersetzen.",
+      targetLanguage: "Zielsprache",
+      customLanguage: "Benutzerdefinierte Sprache",
+      targetLimit: (max, selected) => `Wählen Sie bis zu ${max} Sprachen für das übersetzte Menü. ${selected} ausgewählt.`,
+      targetLimitError: (selected, over, max) => `Sie haben ${selected} Zielsprachen gewählt. Entfernen Sie ${over}, um innerhalb des Limits von ${max} zu bleiben.`,
+      customMissingError: "Geben Sie mindestens eine benutzerdefinierte Sprache ein. Mehrere Sprachen mit Kommas trennen.",
+      customTargetLanguage: "Benutzerdefinierte Zielsprache",
+      customPlaceholder: "Sprache oder Locale eingeben",
+      customHelp: "Für bestimmte Regionen, Dialekte oder Märkte. Mehrere Sprachen mit Kommas trennen.",
+      preferences: "Übersetzungspräferenzen",
+      defaultPrompt: "Machen Sie die Gerichtsnamen für Erstbesucher verständlich. Halten Sie Beschreibungen kurz und vermeiden Sie Übertreibungen.",
+      preferencesHelp: "Beschreiben Sie Ton, Stil der Gerichtsnamen, Allergenhinweise oder gewünschte Länge.",
+      generating: "Wird generiert",
+      generate: "Übersetzung generieren",
+      noImageTitle: "Noch kein Bild generiert",
+      noImageText: "Laden Sie ein Menübild hoch, wählen Sie Zielsprachen und Präferenzen und generieren Sie eine Vorschau.",
+      composerBeforeGenerate: "Generieren Sie zuerst eine Übersetzung und bitten Sie dann um Änderungen...",
+      composerReady: "Bitten Sie um eine kürzere, hochwertigere oder wörtlichere Version..."
+    },
+    poster: {
+      backHome: "Start",
+      eyebrow: "Poster-Studio",
+      title: "Erstellen Sie Restaurantposter als bearbeitbare visuelle Konzepte.",
+      generate: "Poster generieren",
+      generating: "Wird generiert",
+      campaignInput: "Kampagneneingabe",
+      restaurantName: "Restaurantname",
+      posterHeadline: "Posterüberschrift",
+      offer: "Angebot oder Unterzeile",
+      uploadImage: "Gericht- oder Menübild hochladen",
+      visualControls: "Visuelle Einstellungen",
+      format: "Format",
+      style: "Stil",
+      audience: "Zielgruppe",
+      palette: "Palette",
+      outputLanguage: "Ausgabesprache",
+      creativeBrief: "Kreativbriefing",
+      creativeDirection: "Kreative Richtung",
+      emptyTitle: "Noch keine Poster generiert",
+      emptyText: "Wählen Sie Format, Stil, Zielgruppe und kreative Richtung und generieren Sie einen Entwurf.",
+      composerPlaceholder: "Bitten Sie um eine mutigere, klarere, kürzere oder wärmere Version..."
+    }
+  }),
+  it: createTranslation({
+    common: {
+      home: "Home",
+      translate: "Traduci",
+      poster: "Poster",
+      copy: "Copia",
+      copied: "Copiato",
+      download: "Scarica",
+      close: "Chiudi",
+      send: "Invia",
+      primaryNavigation: "Navigazione principale",
+      promolingoHome: "Home PromoLingo"
+    },
+    home: {
+      eyebrow: "Desk di produzione AI per ristoranti",
+      title: "Crea asset di menu come workflow separati e modificabili.",
+      copy: "PromoLingo separa traduzione del menu e generazione poster in workspace dedicati, così ogni output può essere regolato, revisionato, ingrandito, copiato e scaricato.",
+      statusLabel: "Stato progetto",
+      statusText: "2 workspace creativi indipendenti",
+      workspacesLabel: "Workspace",
+      openWorkspace: "Apri workspace"
+    },
+    translate: {
+      setupTitle: "Impostazioni traduzione",
+      setupDescription: "Carica un menu sorgente e scegli dove verrà usata la versione tradotta.",
+      menuImage: "Immagine menu",
+      uploadImage: "Carica immagine",
+      removeUploadedImage: "Rimuovi immagine caricata",
+      uploadHelp: "Carica una foto o schermata del menu per estrarre e tradurre il testo.",
+      targetLanguage: "Lingua di destinazione",
+      customLanguage: "Lingua personalizzata",
+      targetLimit: (max, selected) => `Seleziona fino a ${max} lingue per il menu tradotto. ${selected} selezionate.`,
+      targetLimitError: (selected, over, max) => `Hai selezionato ${selected} lingue di destinazione. Rimuovine ${over} per restare nel limite di ${max}.`,
+      customMissingError: "Inserisci almeno una lingua personalizzata. Usa virgole per separare più lingue.",
+      customTargetLanguage: "Lingua di destinazione personalizzata",
+      customPlaceholder: "Inserisci lingua o locale",
+      customHelp: "Per regioni, dialetti o mercati specifici. Separa più lingue con virgole.",
+      preferences: "Preferenze di traduzione",
+      defaultPrompt: "Rendi chiari i nomi dei piatti per i nuovi clienti. Mantieni descrizioni concise ed evita promesse eccessive.",
+      preferencesHelp: "Descrivi tono, stile dei nomi, allergeni o lunghezza preferita.",
+      generating: "Generazione",
+      generate: "Genera traduzione",
+      noImageTitle: "Nessuna immagine generata",
+      noImageText: "Carica un'immagine del menu, scegli la lingua di destinazione, aggiungi preferenze e genera un'anteprima."
+    },
+    poster: {
+      backHome: "Home",
+      eyebrow: "Studio poster",
+      title: "Genera poster per ristoranti come concept visivi modificabili.",
+      generate: "Genera poster",
+      generating: "Generazione",
+      campaignInput: "Input campagna",
+      restaurantName: "Nome ristorante",
+      posterHeadline: "Titolo poster",
+      offer: "Offerta o testo secondario",
+      uploadImage: "Carica immagine piatto o menu",
+      visualControls: "Controlli visivi",
+      format: "Formato",
+      style: "Stile",
+      audience: "Pubblico",
+      palette: "Palette",
+      outputLanguage: "Lingua output",
+      creativeBrief: "Brief creativo",
+      creativeDirection: "Direzione creativa"
+    }
+  }),
+  pt: createTranslation({
+    common: {
+      home: "Início",
+      translate: "Traduzir",
+      poster: "Pôster",
+      copy: "Copiar",
+      copied: "Copiado",
+      download: "Baixar",
+      close: "Fechar",
+      send: "Enviar",
+      primaryNavigation: "Navegação principal",
+      promolingoHome: "Início do PromoLingo"
+    },
+    home: {
+      eyebrow: "Mesa de produção com IA para restaurantes",
+      title: "Crie ativos de menu como fluxos separados e editáveis.",
+      copy: "O PromoLingo separa tradução de menus e geração de pôsteres em workspaces próprios, para que cada saída possa ser ajustada, revisada, ampliada, copiada e baixada.",
+      statusLabel: "Status do projeto",
+      statusText: "2 workspaces independentes de criação",
+      workspacesLabel: "Workspaces",
+      openWorkspace: "Abrir workspace"
+    },
+    translate: {
+      setupTitle: "Configuração de tradução",
+      setupDescription: "Envie um menu de origem e escolha onde a versão traduzida será usada.",
+      menuImage: "Imagem do menu",
+      uploadImage: "Enviar imagem",
+      removeUploadedImage: "Remover imagem enviada",
+      uploadHelp: "Envie uma foto ou captura do menu para extrair e traduzir o texto.",
+      targetLanguage: "Idioma de destino",
+      customLanguage: "Idioma personalizado",
+      targetLimit: (max, selected) => `Selecione até ${max} idiomas para o menu traduzido. ${selected} selecionados.`,
+      targetLimitError: (selected, over, max) => `Você selecionou ${selected} idiomas de destino. Remova ${over} para ficar no limite de ${max}.`,
+      customMissingError: "Insira pelo menos um idioma personalizado. Use vírgulas para separar vários idiomas.",
+      customTargetLanguage: "Idioma de destino personalizado",
+      customPlaceholder: "Digite um idioma ou locale",
+      customHelp: "Use para regiões, dialetos ou mercados específicos. Separe vários idiomas com vírgulas.",
+      preferences: "Preferências de tradução",
+      defaultPrompt: "Deixe os nomes dos pratos claros para clientes de primeira viagem. Mantenha descrições concisas e evite exageros.",
+      preferencesHelp: "Descreva tom, estilo dos nomes, alergênicos ou tamanho preferido.",
+      generating: "Gerando",
+      generate: "Gerar tradução",
+      noImageTitle: "Nenhuma imagem gerada ainda",
+      noImageText: "Envie uma imagem do menu, escolha o idioma de destino, adicione preferências e gere uma prévia."
+    },
+    poster: {
+      backHome: "Início",
+      eyebrow: "Estúdio de pôsteres",
+      title: "Gere pôsteres de restaurante como conceitos visuais editáveis.",
+      generate: "Gerar pôsteres",
+      generating: "Gerando",
+      campaignInput: "Entrada da campanha",
+      restaurantName: "Nome do restaurante",
+      posterHeadline: "Título do pôster",
+      offer: "Oferta ou texto secundário",
+      uploadImage: "Enviar imagem de prato ou menu",
+      visualControls: "Controles visuais",
+      format: "Formato",
+      style: "Estilo",
+      audience: "Público",
+      palette: "Paleta",
+      outputLanguage: "Idioma de saída",
+      creativeBrief: "Brief criativo",
+      creativeDirection: "Direção criativa"
+    }
+  }),
+  ar: createTranslation({
+    common: {
+      home: "الرئيسية",
+      translate: "ترجمة",
+      poster: "ملصق",
+      copy: "نسخ",
+      copied: "تم النسخ",
+      download: "تنزيل",
+      close: "إغلاق",
+      send: "إرسال",
+      primaryNavigation: "التنقل الرئيسي",
+      promolingoHome: "صفحة PromoLingo الرئيسية"
+    },
+    home: {
+      eyebrow: "منصة إنتاج بالذكاء الاصطناعي للمطاعم",
+      title: "أنشئ أصول القوائم عبر مسارات عمل مستقلة وقابلة للتحرير.",
+      copy: "يفصل PromoLingo بين ترجمة القوائم وإنشاء الملصقات في مساحات عمل مستقلة، بحيث يمكن ضبط كل نتيجة ومراجعتها وتكبيرها ونسخها وتنزيلها.",
+      statusLabel: "حالة المشروع",
+      statusText: "مساحتا إنشاء مستقلتان",
+      workspacesLabel: "مساحات العمل",
+      openWorkspace: "فتح مساحة العمل"
+    },
+    translate: {
+      setupTitle: "إعداد الترجمة",
+      setupDescription: "ارفع قائمة مصدر واختر السوق الذي ستستخدم فيه النسخة المترجمة.",
+      menuImage: "صورة القائمة",
+      uploadImage: "رفع صورة",
+      removeUploadedImage: "إزالة الصورة المرفوعة",
+      uploadHelp: "ارفع صورة قائمة أو لقطة شاشة لاستخراج النص وترجمته.",
+      targetLanguage: "لغة الهدف",
+      customLanguage: "لغة مخصصة",
+      targetLimit: (max, selected) => `اختر حتى ${max} لغات لإخراج القائمة المترجمة. تم اختيار ${selected}.`,
+      targetLimitError: (selected, over, max) => `لقد اخترت ${selected} لغات هدف. أزل ${over} للبقاء ضمن حد ${max}.`,
+      customMissingError: "أدخل لغة مخصصة واحدة على الأقل. استخدم الفواصل للفصل بين عدة لغات.",
+      customTargetLanguage: "لغة هدف مخصصة",
+      customPlaceholder: "أدخل لغة أو إعدادًا محليًا",
+      customHelp: "استخدم هذا لمناطق أو لهجات أو أسواق محددة. افصل عدة لغات بفواصل.",
+      preferences: "تفضيلات الترجمة",
+      defaultPrompt: "اجعل أسماء الأطباق واضحة للزوار الجدد. اجعل الوصف مختصرًا وتجنب المبالغة.",
+      preferencesHelp: "صف النبرة أو أسلوب أسماء الأطباق أو ملاحظات الحساسية أو طول الوصف المطلوب.",
+      generating: "جار الإنشاء",
+      generate: "إنشاء الترجمة",
+      noImageTitle: "لم يتم إنشاء أي صورة بعد",
+      noImageText: "ارفع صورة القائمة، واختر لغة الهدف، وأضف تفضيلاتك، ثم أنشئ معاينة."
+    },
+    poster: {
+      backHome: "الرئيسية",
+      eyebrow: "استوديو الملصقات",
+      title: "أنشئ ملصقات مطاعم كتصورات بصرية قابلة للتحرير.",
+      generate: "إنشاء الملصقات",
+      generating: "جار الإنشاء",
+      campaignInput: "مدخلات الحملة",
+      restaurantName: "اسم المطعم",
+      posterHeadline: "عنوان الملصق",
+      offer: "العرض أو النص الفرعي",
+      uploadImage: "رفع صورة طبق أو قائمة",
+      visualControls: "إعدادات الشكل",
+      format: "التنسيق",
+      style: "النمط",
+      audience: "الجمهور",
+      palette: "لوحة الألوان",
+      outputLanguage: "لغة الإخراج",
+      creativeBrief: "موجز إبداعي",
+      creativeDirection: "الاتجاه الإبداعي"
+    }
+  })
+} satisfies Record<Locale, Translation>;
 
 export function useI18n() {
   const [locale, setLocale] = useState<Locale>(() => readBootstrappedLocale() ?? detectLocale());
@@ -339,10 +1031,30 @@ export function useI18n() {
   return useMemo(() => ({ locale, t: translations[locale] }), [locale]);
 }
 
-function detectLocale(): Locale {
-  const primaryLocale = getPrimaryBrowserLocale();
+function createTranslation(overrides: TranslationOverrides<Translation>): Translation {
+  return mergeTranslation(en, overrides);
+}
 
-  return isChineseLocale(primaryLocale) ? "zh" : "en";
+function mergeTranslation<T>(base: T, overrides: unknown): T {
+  if (!isRecord(base) || !isRecord(overrides)) {
+    return (overrides ?? base) as T;
+  }
+
+  const merged: Record<string, unknown> = { ...base };
+
+  Object.entries(overrides).forEach(([key, overrideValue]) => {
+    if (overrideValue === undefined) {
+      return;
+    }
+
+    merged[key] = mergeTranslation(base[key as keyof typeof base], overrideValue);
+  });
+
+  return merged as T;
+}
+
+function detectLocale(): Locale {
+  return resolveLocale(getPrimaryBrowserLocale());
 }
 
 function readBootstrappedLocale(): Locale | null {
@@ -350,7 +1062,8 @@ function readBootstrappedLocale(): Locale | null {
     return null;
   }
 
-  return parseLocale(document.documentElement.dataset.promolingoLocale);
+  const locale = document.documentElement.dataset.promolingoLocale;
+  return isSupportedLocale(locale) ? locale : null;
 }
 
 function syncDocumentLocale(locale: Locale) {
@@ -358,7 +1071,8 @@ function syncDocumentLocale(locale: Locale) {
     return;
   }
 
-  document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  document.documentElement.lang = getHtmlLang(locale);
+  document.documentElement.dir = getTextDirection(locale);
   document.documentElement.dataset.promolingoLocale = locale;
 }
 
@@ -382,14 +1096,6 @@ function getPrimaryBrowserLocale() {
   return undefined;
 }
 
-function isChineseLocale(locale: string | undefined) {
-  return Boolean(locale?.toLowerCase().startsWith("zh"));
-}
-
-function parseLocale(locale: string | undefined): Locale | null {
-  if (locale === "zh" || locale === "en") {
-    return locale;
-  }
-
-  return null;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
