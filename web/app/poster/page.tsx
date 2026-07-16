@@ -14,8 +14,9 @@ import {
   Upload
 } from "lucide-react";
 import Link from "next/link";
-import { ChangeEvent, useState } from "react";
+import { ChangeEvent, useEffect, useState } from "react";
 import { Translation, useI18n } from "../i18n";
+import { fetchPosterStyles, generatePoster } from "../api-client";
 
 type PosterResult = {
   id: string;
@@ -35,95 +36,106 @@ type ChatMessage = {
   text: string;
 };
 
-const sampleImages = [
-  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=900&q=80"
-];
-
 const posterFormats = ["Square social post", "Story poster", "A4 menu insert", "Delivery banner"];
-const posterStyles = ["Clean editorial", "Bold launch", "Warm neighborhood", "Premium dining", "Festival menu"];
 const audienceOptions = ["Local diners", "Tourists", "Office lunch crowd", "Family dinner", "Delivery customers"];
 const paletteOptions = ["Brand blue and cyan", "Charcoal and gold", "Fresh green and white", "Tomato red and cream"];
-
-const starterPosters: PosterResult[] = [
-  {
-    id: "p1",
-    title: "Signature Dish Poster",
-    format: "Square social post",
-    style: "Clean editorial",
-    headline: "Charcoal Chicken Rice",
-    subcopy: "Smoky, tender, and ready for lunch service.",
-    prompt: "Close-up food hero, clean typography, visible sauce gloss, balanced white space.",
-    imageUrl: sampleImages[0],
-    palette: "Brand blue and cyan"
-  },
-  {
-    id: "p2",
-    title: "Weekend Set Menu",
-    format: "Story poster",
-    style: "Warm neighborhood",
-    headline: "Weekend Table Set",
-    subcopy: "A polished poster for dine-in dinner traffic.",
-    prompt: "Warm lighting, inviting table scene, clear offer block, social story composition.",
-    imageUrl: sampleImages[1],
-    palette: "Charcoal and gold"
-  },
-  {
-    id: "p3",
-    title: "Delivery Banner",
-    format: "Delivery banner",
-    style: "Bold launch",
-    headline: "New Lunch Combo",
-    subcopy: "Fast to scan, appetizing, and platform-ready.",
-    prompt: "Top-down dish layout, clean background, strong product visibility, compact text.",
-    imageUrl: sampleImages[2],
-    palette: "Brand blue and cyan"
-  }
-];
 
 export default function PosterPage() {
   const { t } = useI18n();
   const [restaurantName, setRestaurantName] = useState("Lotus Table");
   const [format, setFormat] = useState(posterFormats[0]);
-  const [style, setStyle] = useState(posterStyles[0]);
+  const [styleOptions, setStyleOptions] = useState<string[]>([]);
+  const [style, setStyle] = useState("");
   const [audience, setAudience] = useState(audienceOptions[0]);
   const [palette, setPalette] = useState(paletteOptions[0]);
   const [language, setLanguage] = useState("English");
   const [headline, setHeadline] = useState("Charcoal Chicken Rice");
   const [offer, setOffer] = useState("Weekend lunch special");
   const [prompt, setPrompt] = useState("Create a refined restaurant poster with clear dish photography, concise text hierarchy, and enough empty space for a QR code.");
-  const [uploadedFile, setUploadedFile] = useState("");
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [results, setResults] = useState<PosterResult[]>([]);
   const [selectedResult, setSelectedResult] = useState<PosterResult | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
+  useEffect(() => {
+    let active = true;
+    fetchPosterStyles()
+      .then((styles) => {
+        if (!active || styles.length === 0) {
+          return;
+        }
+        setStyleOptions(styles);
+        setStyle((current) => current || styles[0]);
+      })
+      .catch(() => {
+        // Styles are optional for the backend; leave the selector empty on failure.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file.name);
+    const files = event.target.files ? Array.from(event.target.files) : [];
+    if (files.length) {
+      setUploadedFiles((current) => [...current, ...files].slice(0, 5));
     }
     event.target.value = "";
   }
 
   async function generatePosters() {
+    if (uploadedFiles.length === 0) {
+      setError(t.common.uploadRequired);
+      return;
+    }
+
     setIsGenerating(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 700));
-    setResults(
-      starterPosters.map((poster, index) => ({
-        ...poster,
-        format: index === 0 ? format : poster.format,
-        style: index === 0 ? style : poster.style,
-        headline: index === 0 ? headline : poster.headline,
-        subcopy: index === 0 ? offer : poster.subcopy,
-        prompt: `${prompt} Target audience: ${audience}. Output language: ${language}.`,
-        palette: index === 0 ? palette : poster.palette
-      }))
-    );
-    setIsGenerating(false);
+    setError("");
+
+    // Fields the backend does not accept directly are folded into
+    // additionalDetails so the composed prompt still reflects them.
+    const additionalDetails = [
+      `Poster format: ${format}.`,
+      `Target audience: ${audience}.`,
+      `Colour palette: ${palette}.`,
+      headline ? `Headline: ${headline}.` : "",
+      offer ? `Offer / subcopy: ${offer}.` : "",
+      `Output language: ${language}.`
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    try {
+      const response = await generatePoster({
+        images: uploadedFiles,
+        style: style || undefined,
+        prompt: prompt || undefined,
+        restaurantName: restaurantName || undefined,
+        additionalDetails
+      });
+
+      const poster: PosterResult = {
+        id: response.storageKey || crypto.randomUUID(),
+        title: restaurantName || "Poster",
+        format,
+        style: style || "",
+        headline,
+        subcopy: offer,
+        prompt: response.prompt,
+        imageUrl: response.imageUrl,
+        palette
+      };
+
+      setResults((current) => [poster, ...current]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   function refinePosters() {
@@ -171,6 +183,12 @@ export default function PosterPage() {
         </button>
       </section>
 
+      {error ? (
+        <p className="field-helper field-error" role="alert">
+          {t.common.generationFailed}: {error}
+        </p>
+      ) : null}
+
       <section className="tool-layout poster-tool-layout">
         <aside className="parameter-stack" aria-label={t.poster.ariaParameters}>
           <details className="parameter-panel" open>
@@ -194,8 +212,12 @@ export default function PosterPage() {
             </label>
             <label className="upload-inline">
               <Upload size={16} aria-hidden="true" />
-              <span>{uploadedFile || t.poster.uploadImage}</span>
-              <input type="file" accept="image/*" onChange={handleUpload} />
+              <span>
+                {uploadedFiles.length
+                  ? uploadedFiles.map((file) => file.name).join(", ")
+                  : t.poster.uploadImage}
+              </span>
+              <input type="file" accept="image/*" multiple onChange={handleUpload} />
             </label>
           </details>
 
@@ -218,8 +240,10 @@ export default function PosterPage() {
               <label>
                 {t.poster.style}
                 <select value={style} onChange={(event) => setStyle(event.target.value)}>
-                  {posterStyles.map((option) => (
-                    <option value={option} key={option}>{t.poster.options.styles[option as keyof typeof t.poster.options.styles]}</option>
+                  {styleOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {option.charAt(0).toUpperCase() + option.slice(1)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -320,13 +344,8 @@ function WorkspaceHeader({ active }: { active: "translate" | "poster" }) {
 
 function PosterPreview({ poster, large = false }: { poster: PosterResult; large?: boolean }) {
   return (
-    <div className={large ? "poster-preview large" : "poster-preview"}>
+    <div className={large ? "poster-preview is-generated large" : "poster-preview is-generated"}>
       <img src={poster.imageUrl} alt={poster.title} />
-      <div className="poster-overlay">
-        <span>{poster.style}</span>
-        <h4>{poster.headline}</h4>
-        <p>{poster.subcopy}</p>
-      </div>
     </div>
   );
 }

@@ -16,7 +16,10 @@ export const translations = {
       close: "Close",
       send: "Send",
       primaryNavigation: "Primary navigation",
-      promolingoHome: "PromoLingo home"
+      promolingoHome: "PromoLingo home",
+      generationFailed: "Generation failed",
+      loadingOptions: "Loading options...",
+      uploadRequired: "Please upload at least one image first."
     },
     home: {
       eyebrow: "Restaurant AI production desk",
@@ -169,7 +172,10 @@ export const translations = {
       close: "关闭",
       send: "发送",
       primaryNavigation: "主导航",
-      promolingoHome: "PromoLingo 首页"
+      promolingoHome: "PromoLingo 首页",
+      generationFailed: "生成失败",
+      loadingOptions: "正在加载选项...",
+      uploadRequired: "请先至少上传一张图片。"
     },
     home: {
       eyebrow: "餐厅 AI 内容工作台",
