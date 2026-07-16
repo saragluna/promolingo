@@ -53,6 +53,7 @@ type PersistedTranslateState = {
 type TranslateSessionSummary = {
   id: string;
   name: string;
+  createdAt: number;
   updatedAt: number;
 };
 
@@ -122,6 +123,7 @@ export default function TranslatePage() {
   const [sessionId, setSessionId] = useState("");
   const [sessionSummaries, setSessionSummaries] = useState<TranslateSessionSummary[]>([]);
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
+  const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
 
@@ -135,6 +137,7 @@ export default function TranslatePage() {
     const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
       id: nextSessionId,
       name: sessionName,
+      createdAt: Date.now(),
       updatedAt: Date.now()
     });
 
@@ -167,9 +170,11 @@ export default function TranslatePage() {
     const sessionName = buildTranslateSessionName(uploadedFile, sessionTargetLanguages, t);
     writeTranslateSessionState(sessionId, nextState);
     setSessionSummaries((current) => {
+      const currentSession = current.find((session) => session.id === sessionId);
       const nextSessionSummaries = upsertTranslateSessionSummary(current, {
         id: sessionId,
         name: sessionName,
+        createdAt: currentSession?.createdAt ?? Date.now(),
         updatedAt: Date.now()
       });
 
@@ -199,6 +204,16 @@ export default function TranslatePage() {
   useEffect(() => {
     setTargetLanguages((current) => reconcileTargetLanguages(current, locale));
   }, [locale]);
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => {
+      setRelativeTimeNow(Date.now());
+    }, 30000);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, []);
 
   useEffect(() => {
     if (!sessionsExpanded) {
@@ -326,6 +341,7 @@ export default function TranslatePage() {
     const nextSessionSummary = {
       id: nextSessionId,
       name: buildTranslateSessionName(nextState.uploadedFile, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      createdAt: Date.now(),
       updatedAt: Date.now()
     };
     const nextSessionSummaries = upsertTranslateSessionSummary(sessionSummaries, nextSessionSummary);
@@ -375,6 +391,7 @@ export default function TranslatePage() {
     const nextSessionSummary = {
       id: nextSessionId,
       name: buildTranslateSessionName(nextState.uploadedFile, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      createdAt: Date.now(),
       updatedAt: Date.now()
     };
 
@@ -422,7 +439,7 @@ export default function TranslatePage() {
                     </button>
                     <div className="translation-session-current">
                       <span>{currentSessionName}</span>
-                      {currentSessionSummary ? <small>{formatSessionUpdatedAt(currentSessionSummary.updatedAt)}</small> : null}
+                      {currentSessionSummary ? <small>{formatSessionTime(currentSessionSummary.createdAt, relativeTimeNow)}</small> : null}
                     </div>
                     <button className="session-new-button" type="button" onClick={createNewSession} aria-label={t.translate.newSession}>
                       <SquarePen size={17} aria-hidden="true" />
@@ -435,7 +452,7 @@ export default function TranslatePage() {
                         <div className={session.id === sessionId ? "translation-session-item is-active" : "translation-session-item"} key={session.id}>
                           <button className="translation-session-switch" type="button" onClick={() => switchSession(session.id)}>
                             <span>{session.name}</span>
-                            <small>{formatSessionUpdatedAt(session.updatedAt)}</small>
+                            <small>{formatSessionTime(session.createdAt, relativeTimeNow)}</small>
                           </button>
                           <button
                             className="session-archive-button"
@@ -942,9 +959,12 @@ function normalizeTranslateSessionIndex(value: unknown): PersistedTranslateSessi
         return [];
       }
 
+      const createdAt = typeof session.createdAt === "number" ? session.createdAt : session.updatedAt;
+
       return [{
         id: session.id,
         name: session.name,
+        createdAt,
         updatedAt: session.updatedAt
       }];
     })
@@ -1009,8 +1029,8 @@ function truncateText(value: string, maxLength: number) {
   return `${characters.slice(0, Math.max(0, maxLength - 1)).join("")}…`;
 }
 
-function formatSessionUpdatedAt(updatedAt: number) {
-  const diffInSeconds = Math.max(0, Math.round((Date.now() - updatedAt) / 1000));
+function formatSessionTime(timestamp: number, now: number) {
+  const diffInSeconds = Math.max(0, Math.round((now - timestamp) / 1000));
 
   if (diffInSeconds < 60) {
     return "Just now";
