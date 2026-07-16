@@ -2,6 +2,11 @@
 
 PromoLingo generates promotional restaurant posters from photos and prompts.
 
+## Web
+
+The Next.js frontend lives in [`web/`](web/). It contains the menu translation
+and poster generation MVP interface.
+
 ## Backend
 
 The Node.js backend that generates posters using Azure AI Foundry lives in
