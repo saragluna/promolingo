@@ -83,4 +83,10 @@ describe("conversation layout CSS", () => {
     assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && resolvedTargetLanguages\.length > 0/);
     assert.match(ruleFor(".field-grid.two"), /align-items:\s*start;/);
   });
+
+  test("migrates legacy poster dish-name defaults to the current locale theme", () => {
+    assert.match(posterPage, /const legacyPosterDefaultValues/);
+    assert.match(posterPage, /"炭烤鸡肉饭"/);
+    assert.match(posterPage, /legacyPosterDefaultValues\[key\]\?\.includes\(trimmedValue\)/);
+  });
 });

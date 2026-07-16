@@ -101,6 +101,20 @@ const posterSessionIndexStorageKey = "promolingo:poster-session-index";
 const posterActiveSessionStorageKey = "promolingo:poster-active-session";
 const posterTabSessionStorageKey = "promolingo:poster-tab-session";
 const sessionNameMaxLength = 42;
+const legacyPosterDefaultValues: Partial<Record<keyof Translation["poster"]["defaults"], string[]>> = {
+  headline: [
+    "Charcoal Chicken Rice",
+    "炭烤鸡肉饭",
+    "炭火チキンライス",
+    "숯불 치킨 라이스",
+    "Arroz con pollo a la brasa",
+    "Riz au poulet grillé au charbon",
+    "Holzkohle-Hähnchenreis",
+    "Riso con pollo alla brace",
+    "Arroz com frango na brasa",
+    "أرز بالدجاج المشوي على الفحم"
+  ]
+};
 
 const starterPosters: PosterResult[] = [
   {
@@ -1204,7 +1218,11 @@ function getPosterFormatLabel(format: string, t: Translation) {
 }
 
 function isPosterDefaultValue(value: string, key: keyof Translation["poster"]["defaults"]) {
-  return Object.values(translations).some((translation) => translation.poster.defaults[key] === value);
+  const trimmedValue = value.trim();
+  return (
+    Object.values(translations).some((translation) => translation.poster.defaults[key] === trimmedValue) ||
+    (legacyPosterDefaultValues[key]?.includes(trimmedValue) ?? false)
+  );
 }
 
 function readPosterResults(value: unknown): PosterResult[] {
