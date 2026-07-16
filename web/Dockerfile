@@ -28,6 +28,9 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
+# Troubleshooting tools (curl, ping, dig/nslookup, netstat, etc.).
+RUN apk add --no-cache curl iputils bind-tools busybox-extras
+
 # Copy the self-contained standalone build (minimal server + pruned deps).
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

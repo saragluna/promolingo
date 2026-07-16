@@ -61,7 +61,7 @@
                     "env": [
                         {
                             "name": "NEXT_PUBLIC_API_BASE_URL",
-                            "value": "http://promolingo-server:3001"
+                            "value": "http://promolingo-server"
                         }
                     ],
                     "probes": [
