@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { config } from '../config.js';
-import { generatePoster } from '../services/foundryClient.js';
+import { generatePoster, refinePosterPrompt } from '../services/foundryClient.js';
 import { saveImage } from '../services/storage.js';
 import { buildPosterPrompt, isAllowedStyle, listStyles } from '../services/prompt.js';
 import { log } from '../services/logger.js';
@@ -114,7 +114,10 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
       `Poster prompt composed: style=${style || 'default'}, restaurantNameProvided=${Boolean(restaurantName)}, customPromptProvided=${Boolean(prompt)}, additionalDetailsProvided=${Boolean(additionalDetails)}`,
     );
 
-    const { buffer, contentType } = await generatePoster(images, composedPrompt);
+    const generationPrompt = config.image.reasoningEnabled
+      ? await refinePosterPrompt(composedPrompt)
+      : composedPrompt;
+    const { buffer, contentType } = await generatePoster(images, generationPrompt);
     const { key, url } = await saveImage(buffer, { contentType });
 
     log(`Poster generation completed: storageKey=${key}, contentType=${contentType}, bytes=${buffer.length}`);
@@ -122,7 +125,8 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
     res.status(201).json({
       imageUrl: absoluteUrl(req, url),
       storageKey: key,
-      prompt: composedPrompt,
+      prompt: generationPrompt,
+      reasoningEnabled: config.image.reasoningEnabled,
     });
   } catch (err) {
     next(err);
