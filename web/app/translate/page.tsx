@@ -690,6 +690,24 @@ function ChatWorkspace({
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
+  const threadRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!messages.length) {
+      return;
+    }
+
+    const thread = threadRef.current;
+    if (!thread) {
+      return;
+    }
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [messages.length]);
 
   function jumpToOutput(id: string) {
     outputRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -698,7 +716,7 @@ function ChatWorkspace({
   return (
     <div className="conversation-panel">
       {generatedImages.length ? <OutputNavigator outputs={generatedImages} onJump={jumpToOutput} t={t} /> : null}
-      <div className="conversation-thread">
+      <div className="conversation-thread" ref={threadRef}>
         {generatedImages.length ? (
           <div className="generated-image-stack">
             {generatedImages.map((image) => (

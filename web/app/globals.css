@@ -1271,9 +1271,12 @@ textarea.is-invalid:focus {
     calc(100% - var(--conversation-summary-space))
   );
   --conversation-scrollbar-gutter: 15px;
-  --conversation-summary-gap: 32px;
+  --conversation-summary-edge-offset: 14px;
   --conversation-summary-width: 280px;
-  --conversation-summary-space: calc(var(--conversation-summary-width) + var(--conversation-summary-gap));
+  --conversation-summary-space: calc(
+    var(--conversation-summary-width) + var(--conversation-summary-edge-offset) -
+      var(--conversation-scrollbar-gutter)
+  );
   background: #ffffff;
   border-left: 1px solid #dfe5ee;
   display: grid;
@@ -1572,7 +1575,7 @@ textarea.is-invalid:focus {
 }
 
 .conversation-composer {
-  background: transparent;
+  background: #ffffff;
   border-top: 0;
   bottom: 0;
   left: 0;

@@ -780,6 +780,24 @@ function PosterChatWorkspace({
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
+  const threadRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!messages.length) {
+      return;
+    }
+
+    const thread = threadRef.current;
+    if (!thread) {
+      return;
+    }
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [messages.length]);
 
   function jumpToOutput(id: string) {
     outputRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -788,7 +806,7 @@ function PosterChatWorkspace({
   return (
     <div className="conversation-panel">
       {results.length ? <PosterOutputNavigator outputs={results} onJump={jumpToOutput} t={t} /> : null}
-      <div className="conversation-thread">
+      <div className="conversation-thread" ref={threadRef}>
         {results.length ? (
           <div className="generated-image-stack">
             {results.map((poster) => (

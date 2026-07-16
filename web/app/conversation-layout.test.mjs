@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
+const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
 
 function ruleFor(selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -17,9 +19,10 @@ describe("conversation layout CSS", () => {
   test("keeps the chat lane width stable when the image summary is open", () => {
     assert.match(ruleFor(".conversation-shell"), /--conversation-lane-max-width:\s*720px;/);
     assert.match(ruleFor(".conversation-shell"), /--conversation-lane-width:\s*min\(/);
-    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-gap:\s*32px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-edge-offset:\s*14px;/);
     assert.match(ruleFor(".conversation-shell"), /--conversation-summary-width:\s*280px;/);
     assert.match(ruleFor(".conversation-shell"), /--conversation-scrollbar-gutter:\s*15px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-space:\s*calc\(/);
     assert.match(ruleFor(".conversation-shell.is-summary-open"), /--conversation-lane-shift:\s*calc\(var\(--conversation-summary-space\) \/ -2\);/);
     assert.doesNotMatch(css, /padding-right:\s*calc\(348px \+ clamp/);
     assert.doesNotMatch(css, /right:\s*calc\(348px \+ clamp/);
@@ -44,10 +47,18 @@ describe("conversation layout CSS", () => {
   });
 
   test("does not cover the thread scrollbar with the composer layer", () => {
-    assert.match(ruleFor(".conversation-composer"), /background:\s*transparent;/);
+    assert.match(ruleFor(".conversation-composer"), /background:\s*#ffffff;/);
     assert.match(ruleFor(".conversation-composer"), /pointer-events:\s*none;/);
     assert.match(ruleFor(".conversation-composer"), /right:\s*var\(--conversation-scrollbar-gutter\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /pointer-events:\s*auto;/);
     assert.match(ruleFor(".conversation-composer .icon-only"), /pointer-events:\s*auto;/);
+  });
+
+  test("scrolls the conversation to the newest sent message", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /const threadRef = useRef<HTMLDivElement \| null>\(null\);/);
+      assert.match(page, /thread\.scrollTo\(\{ top: thread\.scrollHeight, behavior: "smooth" \}\);/);
+      assert.match(page, /<div className="conversation-thread" ref=\{threadRef\}>/);
+    });
   });
 });
