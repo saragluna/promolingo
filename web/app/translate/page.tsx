@@ -305,6 +305,7 @@ export default function TranslatePage() {
     writeActiveTranslateSessionId(nextSessionId);
     replaceTranslateSessionUrl(nextSessionId);
     setSessionId(nextSessionId);
+    setSessionsExpanded(false);
   }
 
   function switchSession(nextSessionId: string) {
@@ -317,6 +318,7 @@ export default function TranslatePage() {
     writeActiveTranslateSessionId(nextSessionId);
     replaceTranslateSessionUrl(nextSessionId);
     setSessionId(nextSessionId);
+    setSessionsExpanded(false);
   }
 
   function archiveSession(archivedSessionId: string) {
@@ -531,7 +533,7 @@ export default function TranslatePage() {
             onCopy={copyText}
             t={t}
           />
-          {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} copiedId={copiedId} onCopy={copyText} t={t} /> : null}
+          {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} t={t} /> : null}
         </section>
       </section>
     </main>
@@ -684,9 +686,7 @@ function OutputNavigator({ outputs, onJump, t }: { outputs: GeneratedImage[]; on
   );
 }
 
-function ImageSummaryPanel({ image, copiedId, onCopy, t }: { image: GeneratedImage; copiedId: string; onCopy: (text: string, id: string) => Promise<void>; t: Translation }) {
-  const details = formatImageDetails(image, t);
-
+function ImageSummaryPanel({ image, t }: { image: GeneratedImage; t: Translation }) {
   return (
     <aside className="image-summary-panel" aria-label={t.translate.detailsLabel}>
       <div className="image-summary-header">
@@ -704,17 +704,6 @@ function ImageSummaryPanel({ image, copiedId, onCopy, t }: { image: GeneratedIma
         <DetailRow label={t.translate.detailRows.resolution} value={`${image.width} x ${image.height}px`} />
         <DetailRow label={t.translate.detailRows.width} value={`${image.width}px`} />
         <DetailRow label={t.translate.detailRows.height} value={`${image.height}px`} />
-      </div>
-
-      <div className="image-summary-actions">
-        <button className="ghost-button compact" type="button" onClick={() => onCopy(details, "image-details")}>
-          <Copy size={14} aria-hidden="true" />
-          {copiedId === "image-details" ? t.common.copied : t.common.copy}
-        </button>
-        <a className="ghost-button compact" href={image.url} download={image.name}>
-          <Download size={14} aria-hidden="true" />
-          {t.common.download}
-        </a>
       </div>
     </aside>
   );
@@ -769,15 +758,6 @@ function getLocalizedLanguageName(languageCode: string, locale: Locale) {
 
 function isDefaultTranslationPrompt(value: string) {
   return defaultTranslationPrompts.includes(value);
-}
-
-function formatImageDetails(image: GeneratedImage, t: Translation) {
-  return `${t.translate.detailRows.fileName}: ${image.name}
-${t.translate.detailRows.fileSize}: ${formatBytes(image.size)}
-${t.translate.detailRows.type}: ${image.type}
-${t.translate.detailRows.resolution}: ${image.width} x ${image.height}px
-${t.translate.detailRows.width}: ${image.width}px
-${t.translate.detailRows.height}: ${image.height}px`;
 }
 
 function formatBytes(bytes: number) {
