@@ -61,6 +61,21 @@ describe("uploaded image helpers", () => {
     );
   });
 
+  test("materializes selected files before the source list is cleared", () => {
+    const fileList = {
+      0: { name: "selected-menu.png", size: 100, type: "image/png", lastModified: 1 },
+      length: 1
+    };
+    const images = createUploadedImages(fileList);
+
+    fileList.length = 0;
+    delete fileList[0];
+
+    assert.deepEqual(images, [
+      { name: "selected-menu.png", size: 100, type: "image/png", lastModified: 1 }
+    ]);
+  });
+
   test("restores legacy single-file sessions as one uploaded image", () => {
     assert.deepEqual(readUploadedImages(undefined, "old-menu.png"), [
       { name: "old-menu.png", size: 0, type: "", lastModified: 0 }

@@ -322,9 +322,10 @@ export default function TranslatePage() {
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
+    const selectedImages = files ? createUploadedImages(files) : [];
 
-    if (files?.length) {
-      setUploadedImages((current) => [...current, ...createUploadedImages(files)]);
+    if (selectedImages.length) {
+      setUploadedImages((current) => [...current, ...selectedImages]);
     }
 
     event.target.value = "";
