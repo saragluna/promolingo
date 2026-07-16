@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+
+const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+
+function ruleFor(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`${escaped}\\s*\\{(?<body>[\\s\\S]*?)\\n\\}`));
+
+  assert.ok(match?.groups?.body, `Missing CSS rule for ${selector}`);
+  return match.groups.body;
+}
+
+describe("conversation layout CSS", () => {
+  test("keeps the chat lane width stable when the image summary is open", () => {
+    assert.match(ruleFor(".conversation-shell"), /--conversation-lane-width:\s*880px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-scrollbar-gutter:\s*15px;/);
+    assert.match(ruleFor(".conversation-shell.is-summary-open"), /--conversation-lane-shift:\s*calc\(var\(--conversation-summary-space\) \/ -2\);/);
+    assert.doesNotMatch(css, /padding-right:\s*calc\(348px \+ clamp/);
+    assert.doesNotMatch(css, /right:\s*calc\(348px \+ clamp/);
+  });
+
+  test("aligns generated outputs, messages, and the composer to the same moving lane", () => {
+    assert.match(ruleFor(".conversation-row"), /max-width:\s*var\(--conversation-lane-width\);/);
+    assert.match(ruleFor(".conversation-row"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*var\(--conversation-lane-width\);/);
+    assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".conversation-composer textarea"), /max-width:\s*var\(--conversation-lane-width\);/);
+    assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+  });
+
+  test("does not cover the thread scrollbar with the composer layer", () => {
+    assert.match(ruleFor(".conversation-composer"), /background:\s*transparent;/);
+    assert.match(ruleFor(".conversation-composer"), /pointer-events:\s*none;/);
+    assert.match(ruleFor(".conversation-composer"), /right:\s*var\(--conversation-scrollbar-gutter\);/);
+    assert.match(ruleFor(".conversation-composer textarea"), /pointer-events:\s*auto;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /pointer-events:\s*auto;/);
+  });
+});

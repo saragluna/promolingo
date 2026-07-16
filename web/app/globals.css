@@ -1263,6 +1263,11 @@ textarea.is-invalid:focus {
 }
 
 .conversation-shell {
+  --conversation-lane-padding: clamp(18px, 4vw, 56px);
+  --conversation-lane-shift: 0px;
+  --conversation-lane-width: 880px;
+  --conversation-scrollbar-gutter: 15px;
+  --conversation-summary-space: 348px;
   background: #ffffff;
   border-left: 1px solid #dfe5ee;
   display: grid;
@@ -1276,6 +1281,10 @@ textarea.is-invalid:focus {
 
 .conversation-shell.has-image-summary {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.conversation-shell.is-summary-open {
+  --conversation-lane-shift: calc(var(--conversation-summary-space) / -2);
 }
 
 .conversation-panel {
@@ -1300,7 +1309,7 @@ textarea.is-invalid:focus {
   gap: 16px;
   height: 100%;
   overflow: auto;
-  padding: 22px clamp(18px, 4vw, 56px) 126px;
+  padding: 22px var(--conversation-lane-padding) 126px;
   scrollbar-gutter: stable;
 }
 
@@ -1309,7 +1318,9 @@ textarea.is-invalid:focus {
   display: flex;
   gap: 10px;
   margin: 0 auto;
-  max-width: 880px;
+  max-width: var(--conversation-lane-width);
+  transform: translateX(var(--conversation-lane-shift));
+  transition: transform 180ms ease;
   width: 100%;
 }
 
@@ -1402,8 +1413,10 @@ textarea.is-invalid:focus {
 .generated-image-stack {
   display: grid;
   gap: 18px;
-  margin: 0;
-  max-width: none;
+  margin: 0 auto;
+  max-width: var(--conversation-lane-width);
+  transform: translateX(var(--conversation-lane-shift));
+  transition: transform 180ms ease;
   width: 100%;
 }
 
@@ -1469,10 +1482,17 @@ textarea.is-invalid:focus {
   bottom: 104px;
   display: flex;
   justify-content: center;
-  left: 0;
+  left: max(
+    0px,
+    calc(
+      max(var(--conversation-lane-padding), calc((100% - var(--conversation-lane-width)) / 2)) +
+        var(--conversation-lane-shift) - 48px
+    )
+  );
   pointer-events: none;
   position: absolute;
   top: 0;
+  transition: left 180ms ease;
   width: 42px;
   z-index: 3;
 }
@@ -1532,6 +1552,8 @@ textarea.is-invalid:focus {
   max-width: 420px;
   min-height: 260px;
   text-align: center;
+  transform: translateX(var(--conversation-lane-shift));
+  transition: transform 180ms ease;
 }
 
 .conversation-empty svg {
@@ -1551,22 +1573,29 @@ textarea.is-invalid:focus {
 }
 
 .conversation-composer {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0), #ffffff 22%);
+  background: transparent;
   border-top: 0;
   bottom: 0;
   left: 0;
-  padding: 14px clamp(18px, 4vw, 56px);
+  padding: 14px var(--conversation-lane-padding);
+  pointer-events: none;
   position: absolute;
-  right: 0;
+  right: var(--conversation-scrollbar-gutter);
   z-index: 6;
 }
 
 .conversation-composer textarea {
   border-radius: 16px;
   box-shadow: 0 12px 30px rgba(8, 43, 134, 0.08);
+  display: block;
+  margin: 0 auto;
+  max-width: var(--conversation-lane-width);
   min-height: 74px;
   padding: 14px 54px 14px 16px;
+  pointer-events: auto;
   resize: none;
+  transform: translateX(var(--conversation-lane-shift));
+  transition: transform 180ms ease;
 }
 
 .conversation-composer .icon-only {
@@ -1576,8 +1605,11 @@ textarea.is-invalid:focus {
   min-height: 36px;
   min-width: 36px;
   padding: 0;
+  pointer-events: auto;
   position: absolute;
   right: clamp(28px, 4vw, 66px);
+  transform: translateX(var(--conversation-lane-shift));
+  transition: transform 180ms ease;
   width: 36px;
 }
 
@@ -1616,15 +1648,6 @@ textarea.is-invalid:focus {
 .conversation-shell.is-summary-open .image-summary-toggle {
   right: 28px;
   top: 28px;
-}
-
-.conversation-shell.is-summary-open .conversation-thread,
-.conversation-shell.is-summary-open .conversation-composer {
-  padding-right: calc(348px + clamp(18px, 4vw, 56px));
-}
-
-.conversation-shell.is-summary-open .conversation-composer .icon-only {
-  right: calc(348px + clamp(28px, 4vw, 66px));
 }
 
 .image-summary-toggle:hover {
