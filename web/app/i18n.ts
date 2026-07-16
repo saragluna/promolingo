@@ -318,7 +318,7 @@ export const translations = {
 export type Translation = (typeof translations)[Locale];
 
 export function useI18n() {
-  const [locale, setLocale] = useState<Locale>("en");
+  const [locale, setLocale] = useState<Locale>(() => detectLocale());
 
   useEffect(() => {
     function updateLocale() {
@@ -332,12 +332,17 @@ export function useI18n() {
 
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+    document.documentElement.dataset.promolingoLocale = locale;
   }, [locale]);
 
   return useMemo(() => ({ locale, t: translations[locale] }), [locale]);
 }
 
 function detectLocale(): Locale {
+  if (typeof navigator === "undefined" || typeof Intl === "undefined") {
+    return "en";
+  }
+
   const languageSignals = [
     ...(navigator.languages?.length ? navigator.languages : []),
     navigator.language,
