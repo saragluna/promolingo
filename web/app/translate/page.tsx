@@ -6,11 +6,13 @@ import {
   Image as ImageIcon,
   Languages,
   Loader2,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Send,
+  SquarePen,
   X
 } from "lucide-react";
 import Link from "next/link";
@@ -48,6 +50,17 @@ type PersistedTranslateState = {
   messages: ChatMessage[];
 };
 
+type TranslateSessionSummary = {
+  id: string;
+  name: string;
+  updatedAt: number;
+};
+
+type PersistedTranslateSessionIndex = {
+  version: 1;
+  sessions: TranslateSessionSummary[];
+};
+
 type TargetLanguageOption = {
   code: string;
   id: string;
@@ -73,8 +86,10 @@ const maxTargetLanguages = 10;
 const translateSessionQueryParam = "session";
 const translateSessionStateVersion = 1;
 const translateSessionStoragePrefix = "promolingo:translate-session:";
+const translateSessionIndexStorageKey = "promolingo:translate-session-index";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
+const sessionNameMaxLength = 42;
 const defaultTranslationPromptEn = translations.en.translate.defaultPrompt;
 const defaultTranslationPrompts = Object.values(translations).map((translation) => translation.translate.defaultPrompt);
 const starterGeneratedImages: GeneratedImage[] = [
@@ -105,27 +120,27 @@ export default function TranslatePage() {
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
+  const [sessionSummaries, setSessionSummaries] = useState<TranslateSessionSummary[]>([]);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
     const nextSessionId = ensureTranslateSessionId();
-    setSessionId(nextSessionId);
-
     const persistedState = readTranslateSessionState(nextSessionId);
-    if (persistedState) {
-      setTargetLanguages(persistedState.targetLanguages);
-      setCustomTargetLanguage(persistedState.customTargetLanguage);
-      setPrompt(persistedState.prompt);
-      setUploadedFile(persistedState.uploadedFile);
-      setImageSummaryOpen(persistedState.imageSummaryOpen);
-      setGeneratedImages(persistedState.generatedImages);
-      setPinnedImage(persistedState.pinnedImage);
-      setSidebarCollapsed(persistedState.sidebarCollapsed);
-      setChatInput(persistedState.chatInput);
-      setMessages(persistedState.messages);
-    }
+    const initialState = persistedState ?? getDefaultTranslateSessionState(locale, t);
+    applyTranslateSessionState(initialState);
 
+    const sessionName = buildTranslateSessionName(initialState.uploadedFile, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), t);
+    const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
+      id: nextSessionId,
+      name: sessionName,
+      updatedAt: Date.now()
+    });
+
+    setSessionSummaries(nextSessionSummaries);
+    writeTranslateSessionIndex(nextSessionSummaries);
+    setSessionId(nextSessionId);
     hasRestoredSessionRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -133,7 +148,7 @@ export default function TranslatePage() {
       return;
     }
 
-    writeTranslateSessionState(sessionId, {
+    const nextState = {
       version: translateSessionStateVersion,
       targetLanguages,
       customTargetLanguage,
@@ -145,6 +160,19 @@ export default function TranslatePage() {
       sidebarCollapsed,
       chatInput,
       messages
+    } satisfies PersistedTranslateState;
+    const sessionTargetLanguages = resolveSessionTargetLanguages(targetLanguages, customTargetLanguage, locale);
+    const sessionName = buildTranslateSessionName(uploadedFile, sessionTargetLanguages, t);
+    writeTranslateSessionState(sessionId, nextState);
+    setSessionSummaries((current) => {
+      const nextSessionSummaries = upsertTranslateSessionSummary(current, {
+        id: sessionId,
+        name: sessionName,
+        updatedAt: Date.now()
+      });
+
+      writeTranslateSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
     });
   }, [
     chatInput,
@@ -156,6 +184,8 @@ export default function TranslatePage() {
     prompt,
     sessionId,
     sidebarCollapsed,
+    locale,
+    t,
     targetLanguages,
     uploadedFile
   ]);
@@ -183,6 +213,21 @@ export default function TranslatePage() {
     ? t.translate.targetLimitError(resolvedTargetLanguages.length, resolvedTargetLanguages.length - maxTargetLanguages, maxTargetLanguages)
     : t.translate.customMissingError;
   const canGenerateTranslation = resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
+  const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
+  const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedFile, resolvedTargetLanguages, t);
+
+  function applyTranslateSessionState(state: PersistedTranslateState) {
+    setTargetLanguages(state.targetLanguages);
+    setCustomTargetLanguage(state.customTargetLanguage);
+    setPrompt(state.prompt);
+    setUploadedFile(state.uploadedFile);
+    setImageSummaryOpen(state.imageSummaryOpen);
+    setGeneratedImages(state.generatedImages);
+    setPinnedImage(state.pinnedImage);
+    setSidebarCollapsed(state.sidebarCollapsed);
+    setChatInput(state.chatInput);
+    setMessages(state.messages);
+  }
 
   function toggleTargetLanguage(language: string) {
     setTargetLanguages((current) => {
@@ -241,6 +286,37 @@ export default function TranslatePage() {
     window.setTimeout(() => setCopiedId(""), 1400);
   }
 
+  function createNewSession() {
+    const nextSessionId = createTranslateSessionId();
+    const nextState = getDefaultTranslateSessionState(locale, t);
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildTranslateSessionName(nextState.uploadedFile, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      updatedAt: Date.now()
+    };
+    const nextSessionSummaries = upsertTranslateSessionSummary(sessionSummaries, nextSessionSummary);
+
+    applyTranslateSessionState(nextState);
+    setSessionSummaries(nextSessionSummaries);
+    writeTranslateSessionIndex(nextSessionSummaries);
+    writeTranslateSessionState(nextSessionId, nextState);
+    writeActiveTranslateSessionId(nextSessionId);
+    replaceTranslateSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+  }
+
+  function switchSession(nextSessionId: string) {
+    if (!nextSessionId || nextSessionId === sessionId) {
+      return;
+    }
+
+    const persistedState = readTranslateSessionState(nextSessionId) ?? getDefaultTranslateSessionState(locale, t);
+    applyTranslateSessionState(persistedState);
+    writeActiveTranslateSessionId(nextSessionId);
+    replaceTranslateSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+  }
+
   return (
     <main className={sidebarCollapsed ? "app-frame workspace-page translate-page sidebar-collapsed-page" : "app-frame workspace-page translate-page"}>
       <WorkspaceHeader active="translate" />
@@ -259,6 +335,30 @@ export default function TranslatePage() {
             </button>
           ) : (
             <div className="translation-sidebar-body">
+                <div className="translation-session-bar" aria-label={t.translate.sessionLabel}>
+                  <div className="translation-session-topline">
+                    <Menu size={18} aria-hidden="true" />
+                    <div className="translation-session-current">
+                      <span>{currentSessionName}</span>
+                      {currentSessionSummary ? <small>{formatSessionUpdatedAt(currentSessionSummary.updatedAt)}</small> : null}
+                    </div>
+                    <button className="session-new-button" type="button" onClick={createNewSession} aria-label={t.translate.newSession}>
+                      <SquarePen size={17} aria-hidden="true" />
+                      <span>{t.common.new}</span>
+                    </button>
+                  </div>
+                  <label className="translation-session-select">
+                    <span className="sr-only">{t.translate.switchSession}</span>
+                    <select value={sessionId} onChange={(event) => switchSession(event.target.value)} aria-label={t.translate.switchSession}>
+                      {sessionSummaries.map((session) => (
+                        <option value={session.id} key={session.id}>
+                          {session.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
                 <div className="sidebar-section-heading">
                   <div className="sidebar-title-row">
                     <h2>{t.translate.setupTitle}</h2>
@@ -660,6 +760,28 @@ function createTranslateSessionId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+function replaceTranslateSessionUrl(sessionId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set(translateSessionQueryParam, sessionId);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function getDefaultTranslateSessionState(locale: Locale, t: Translation): PersistedTranslateState {
+  return {
+    version: translateSessionStateVersion,
+    targetLanguages: [getDefaultTargetLanguage(locale)],
+    customTargetLanguage: "",
+    prompt: t.translate.defaultPrompt,
+    uploadedFile: "",
+    imageSummaryOpen: true,
+    generatedImages: [],
+    pinnedImage: null,
+    sidebarCollapsed: false,
+    chatInput: "",
+    messages: []
+  };
+}
+
 function getTranslateSessionStorageKey(sessionId: string) {
   return `${translateSessionStoragePrefix}${sessionId}`;
 }
@@ -712,6 +834,132 @@ function writeTranslateSessionState(sessionId: string, state: PersistedTranslate
   } catch {
     // A full or unavailable localStorage should not break the workspace.
   }
+}
+
+function readTranslateSessionIndex() {
+  try {
+    const rawIndex = window.localStorage.getItem(translateSessionIndexStorageKey);
+
+    if (!rawIndex) {
+      return [];
+    }
+
+    return normalizeTranslateSessionIndex(JSON.parse(rawIndex)).sessions;
+  } catch {
+    return [];
+  }
+}
+
+function writeTranslateSessionIndex(sessions: TranslateSessionSummary[]) {
+  const index: PersistedTranslateSessionIndex = {
+    version: translateSessionStateVersion,
+    sessions
+  };
+
+  try {
+    window.localStorage.setItem(translateSessionIndexStorageKey, JSON.stringify(index));
+  } catch {
+    // Session switching can still work through the active URL when storage is unavailable.
+  }
+}
+
+function normalizeTranslateSessionIndex(value: unknown): PersistedTranslateSessionIndex {
+  if (!isRecord(value) || value.version !== translateSessionStateVersion || !Array.isArray(value.sessions)) {
+    return { version: translateSessionStateVersion, sessions: [] };
+  }
+
+  return {
+    version: translateSessionStateVersion,
+    sessions: value.sessions.flatMap((session): TranslateSessionSummary[] => {
+      if (!isRecord(session) || typeof session.id !== "string" || typeof session.name !== "string" || typeof session.updatedAt !== "number") {
+        return [];
+      }
+
+      return [{
+        id: session.id,
+        name: session.name,
+        updatedAt: session.updatedAt
+      }];
+    })
+  };
+}
+
+function ensureTranslateSessionSummary(sessions: TranslateSessionSummary[], summary: TranslateSessionSummary) {
+  if (sessions.some((session) => session.id === summary.id)) {
+    return sessions;
+  }
+
+  return upsertTranslateSessionSummary(sessions, summary);
+}
+
+function upsertTranslateSessionSummary(sessions: TranslateSessionSummary[], summary: TranslateSessionSummary) {
+  return [
+    summary,
+    ...sessions.filter((session) => session.id !== summary.id)
+  ]
+    .sort((first, second) => second.updatedAt - first.updatedAt)
+    .slice(0, 24);
+}
+
+function buildTranslateSessionName(uploadedFile: string, targetLanguages: string[], t: Translation) {
+  const imagePart = truncateText(getFileNameStem(uploadedFile) || t.translate.untitledSession, 22);
+  const languagePart = truncateText(targetLanguages.length ? targetLanguages.join(", ") : t.translate.targetLanguage, 18);
+
+  return truncateText(`${imagePart} · ${languagePart}`, sessionNameMaxLength);
+}
+
+function resolveSessionTargetLanguages(targetLanguages: string[], customTargetLanguage: string, locale: Locale) {
+  const visibleTargetLanguageIds = getTargetLanguageOptions(locale).map((option) => option.id);
+  const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption && visibleTargetLanguageIds.includes(language));
+  const customTargetLanguages = targetLanguages.includes(customLanguageOption)
+    ? customTargetLanguage
+      .split(/[,，]/)
+      .map((language) => language.trim())
+      .filter(Boolean)
+    : [];
+
+  return standardTargetLanguages.concat(customTargetLanguages);
+}
+
+function getFileNameStem(fileName: string) {
+  const normalizedFileName = fileName.trim();
+
+  if (!normalizedFileName) {
+    return "";
+  }
+
+  const lastDotIndex = normalizedFileName.lastIndexOf(".");
+  return lastDotIndex > 0 ? normalizedFileName.slice(0, lastDotIndex) : normalizedFileName;
+}
+
+function truncateText(value: string, maxLength: number) {
+  const characters = Array.from(value.trim());
+
+  if (characters.length <= maxLength) {
+    return value.trim();
+  }
+
+  return `${characters.slice(0, Math.max(0, maxLength - 1)).join("")}…`;
+}
+
+function formatSessionUpdatedAt(updatedAt: number) {
+  const diffInSeconds = Math.max(0, Math.round((Date.now() - updatedAt) / 1000));
+
+  if (diffInSeconds < 60) {
+    return "Just now";
+  }
+
+  const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const units = [
+    { unit: "year", seconds: 31536000 },
+    { unit: "month", seconds: 2592000 },
+    { unit: "day", seconds: 86400 },
+    { unit: "hour", seconds: 3600 },
+    { unit: "minute", seconds: 60 }
+  ] as const;
+  const match = units.find((item) => diffInSeconds >= item.seconds) ?? units[units.length - 1];
+
+  return relativeTimeFormatter.format(-Math.floor(diffInSeconds / match.seconds), match.unit);
 }
 
 function normalizeTranslateSessionState(value: unknown): PersistedTranslateState | null {
