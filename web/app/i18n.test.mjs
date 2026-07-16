@@ -48,12 +48,12 @@ describe("i18n poster defaults", () => {
 
   test("uses localized Chinese poster defaults", () => {
     assert.equal(translations["zh-CN"].poster.defaults.restaurantName, "莲花小馆");
+    assert.equal(translations["zh-CN"].poster.defaults.headline, "周末暖心聚餐");
     assert.equal(translations["zh-CN"].poster.defaults.outputLanguage, "中文");
   });
 
   test("uses user-facing Chinese poster parameter labels", () => {
     assert.equal(translations["zh-CN"].poster.posterHeadline, "主题");
-    assert.equal(translations["zh-CN"].poster.offer, "副主题");
     assert.equal(translations["zh-CN"].poster.uploadImage, "上传图片");
     assert.equal(translations["zh-CN"].poster.options.formats.None, "无");
     assert.equal(translations["zh-CN"].poster.customOption, "自定义...");

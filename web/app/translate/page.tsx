@@ -289,7 +289,7 @@ export default function TranslatePage() {
   const customTargetLanguageError = targetLanguageLimitExceeded
     ? t.translate.targetLimitError(resolvedTargetLanguages.length, resolvedTargetLanguages.length - maxTargetLanguages, maxTargetLanguages)
     : t.translate.customMissingError;
-  const canGenerateTranslation = resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
+  const canGenerateTranslation = uploadedImages.length > 0 && resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
   const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
   const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedImages, resolvedTargetLanguages, locale, t);
 

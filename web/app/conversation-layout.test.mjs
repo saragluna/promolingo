@@ -69,8 +69,18 @@ describe("conversation layout CSS", () => {
     assert.match(posterPage, /const posterNoneOption = "None";/);
     assert.match(posterPage, /const posterCustomOption = "__custom__";/);
     assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.outputLanguage\}<\/span>/);
+    assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.offer\}<\/span>/);
     assert.match(posterPage, /customPlaceholder=\{t\.poster\.customFormatPlaceholder\}/);
     assert.match(posterPage, /customPlaceholder=\{t\.poster\.customStylePlaceholder\}/);
     assert.match(posterPage, /customPlaceholder=\{t\.poster\.customPalettePlaceholder\}/);
+  });
+
+  test("validates uploads and custom option fields before generating", () => {
+    assert.match(posterPage, /const canGeneratePosters = uploadedImages\.length > 0 && !customPosterOptionMissing;/);
+    assert.match(posterPage, /disabled=\{isGenerating \|\| !canGeneratePosters\}/);
+    assert.match(posterPage, /className=\{customValueMissing \? "is-invalid" : undefined\}/);
+    assert.match(posterPage, /aria-invalid=\{customValueMissing\}/);
+    assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && resolvedTargetLanguages\.length > 0/);
+    assert.match(ruleFor(".field-grid.two"), /align-items:\s*start;/);
   });
 });

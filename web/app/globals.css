@@ -460,6 +460,7 @@ textarea.is-invalid:focus {
 }
 
 .field-grid.two {
+  align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 

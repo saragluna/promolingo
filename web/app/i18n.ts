@@ -115,8 +115,6 @@ const en = {
     restaurantNameHelp: "Use the customer-facing restaurant or brand name.",
     posterHeadline: "Theme",
     headlineHelp: "Keep this short enough to work as the main poster message.",
-    offer: "Subtheme",
-    offerHelp: "Add the supporting idea, offer, date, set menu, or short description.",
     uploadImage: "Upload image",
     removeUploadedImage: "Remove uploaded image",
     uploadHelp: "Upload any restaurant image, such as dishes, menus, interiors, storefronts, or reference photos.",
@@ -141,7 +139,7 @@ const en = {
     creativeDirectionHelp: "Describe layout, mood, typography, and any must-have details.",
     defaults: {
       restaurantName: "Lotus Table",
-      headline: "Charcoal Chicken Rice",
+      headline: "Weekend Comfort Dining",
       offer: "Weekend lunch special",
       outputLanguage: "English",
       creativeDirection: "Create a refined restaurant poster with clear dish photography, concise text hierarchy, and enough empty space for a QR code."
@@ -320,8 +318,6 @@ export const translations = {
       restaurantNameHelp: "填写面向顾客展示的餐厅或品牌名称。",
       posterHeadline: "主题",
       headlineHelp: "保持简短，适合作为海报的核心信息。",
-      offer: "副主题",
-      offerHelp: "填写辅助概念、活动、日期、套餐或简短描述。",
       uploadImage: "上传图片",
       removeUploadedImage: "移除已上传图片",
       uploadHelp: "上传任意餐厅相关图片，例如菜品、菜单、店内装修、门店外观或参考图片。",
@@ -346,7 +342,7 @@ export const translations = {
       creativeDirectionHelp: "描述版式、氛围、字体和必须包含的细节。",
       defaults: {
         restaurantName: "莲花小馆",
-        headline: "炭烤鸡肉饭",
+        headline: "周末暖心聚餐",
         offer: "周末午餐特惠",
         outputLanguage: "中文",
         creativeDirection: "生成一张精致的餐厅海报，突出清晰的菜品摄影、简洁的文字层级，并预留足够空间放置二维码。"
@@ -500,7 +496,6 @@ export const translations = {
       campaignInput: "キャンペーン入力",
       restaurantName: "レストラン名",
       posterHeadline: "ポスター見出し",
-      offer: "オファーまたは補足文",
       uploadImage: "料理またはメニュー画像をアップロード",
       visualControls: "ビジュアル設定",
       format: "形式",
@@ -512,7 +507,7 @@ export const translations = {
       creativeDirection: "クリエイティブ方針",
       defaults: {
         restaurantName: "ロータステーブル",
-        headline: "炭火チキンライス",
+        headline: "週末のくつろぎディナー",
         offer: "週末ランチスペシャル",
         outputLanguage: "日本語",
         creativeDirection: "料理写真がはっきり見え、短い文字階層が読みやすく、QR コード用の余白も確保した上品なレストランポスターを作成してください。"
@@ -636,7 +631,6 @@ export const translations = {
       campaignInput: "캠페인 입력",
       restaurantName: "레스토랑 이름",
       posterHeadline: "포스터 헤드라인",
-      offer: "혜택 또는 보조 문구",
       uploadImage: "요리 또는 메뉴 이미지 업로드",
       visualControls: "시각 설정",
       format: "형식",
@@ -648,7 +642,7 @@ export const translations = {
       creativeDirection: "크리에이티브 방향",
       defaults: {
         restaurantName: "로터스 테이블",
-        headline: "숯불 치킨 라이스",
+        headline: "주말 감성 다이닝",
         offer: "주말 점심 특선",
         outputLanguage: "한국어",
         creativeDirection: "선명한 음식 사진, 간결한 텍스트 구조, QR 코드를 위한 충분한 여백을 갖춘 세련된 레스토랑 포스터를 만들어 주세요."
@@ -744,7 +738,6 @@ export const translations = {
       campaignInput: "Entrada de campaña",
       restaurantName: "Nombre del restaurante",
       posterHeadline: "Título del póster",
-      offer: "Oferta o texto secundario",
       uploadImage: "Subir imagen de plato o menú",
       visualControls: "Controles visuales",
       format: "Formato",
@@ -756,7 +749,7 @@ export const translations = {
       creativeDirection: "Dirección creativa",
       defaults: {
         restaurantName: "Mesa Lotus",
-        headline: "Arroz con pollo a la brasa",
+        headline: "Encuentro cálido de fin de semana",
         offer: "Especial de almuerzo de fin de semana",
         outputLanguage: "Español",
         creativeDirection: "Crea un póster refinado para restaurante con fotografía clara del plato, jerarquía de texto concisa y suficiente espacio libre para un código QR."
@@ -852,7 +845,6 @@ export const translations = {
       campaignInput: "Entrée de campagne",
       restaurantName: "Nom du restaurant",
       posterHeadline: "Titre de l'affiche",
-      offer: "Offre ou texte secondaire",
       uploadImage: "Importer une image de plat ou menu",
       visualControls: "Contrôles visuels",
       format: "Format",
@@ -864,7 +856,7 @@ export const translations = {
       creativeDirection: "Direction créative",
       defaults: {
         restaurantName: "Table Lotus",
-        headline: "Riz au poulet grillé au charbon",
+        headline: "Table chaleureuse du week-end",
         offer: "Menu déjeuner du week-end",
         outputLanguage: "Français",
         creativeDirection: "Créez une affiche de restaurant raffinée avec une photo de plat claire, une hiérarchie de texte concise et assez d'espace libre pour un QR code."
@@ -933,7 +925,6 @@ export const translations = {
       campaignInput: "Kampagneneingabe",
       restaurantName: "Restaurantname",
       posterHeadline: "Posterüberschrift",
-      offer: "Angebot oder Unterzeile",
       uploadImage: "Gericht- oder Menübild hochladen",
       visualControls: "Visuelle Einstellungen",
       format: "Format",
@@ -945,7 +936,7 @@ export const translations = {
       creativeDirection: "Kreative Richtung",
       defaults: {
         restaurantName: "Lotus Tisch",
-        headline: "Holzkohle-Hähnchenreis",
+        headline: "Gemütliches Wochenend-Dining",
         offer: "Wochenend-Lunch-Special",
         outputLanguage: "Deutsch",
         creativeDirection: "Erstellen Sie ein hochwertiges Restaurantposter mit klarer Gerichtsfotografie, prägnanter Texthierarchie und genügend Freiraum für einen QR-Code."
@@ -1009,7 +1000,6 @@ export const translations = {
       campaignInput: "Input campagna",
       restaurantName: "Nome ristorante",
       posterHeadline: "Titolo poster",
-      offer: "Offerta o testo secondario",
       uploadImage: "Carica immagine piatto o menu",
       visualControls: "Controlli visivi",
       format: "Formato",
@@ -1021,7 +1011,7 @@ export const translations = {
       creativeDirection: "Direzione creativa",
       defaults: {
         restaurantName: "Tavola Lotus",
-        headline: "Riso con pollo alla brace",
+        headline: "Cena accogliente del weekend",
         offer: "Speciale pranzo del weekend",
         outputLanguage: "Italiano",
         creativeDirection: "Crea un poster raffinato per ristorante con fotografia del piatto chiara, gerarchia del testo concisa e spazio sufficiente per un codice QR."
@@ -1082,7 +1072,6 @@ export const translations = {
       campaignInput: "Entrada da campanha",
       restaurantName: "Nome do restaurante",
       posterHeadline: "Título do pôster",
-      offer: "Oferta ou texto secundário",
       uploadImage: "Enviar imagem de prato ou menu",
       visualControls: "Controles visuais",
       format: "Formato",
@@ -1094,7 +1083,7 @@ export const translations = {
       creativeDirection: "Direção criativa",
       defaults: {
         restaurantName: "Mesa Lotus",
-        headline: "Arroz com frango na brasa",
+        headline: "Encontro acolhedor de fim de semana",
         offer: "Especial de almoço de fim de semana",
         outputLanguage: "Português",
         creativeDirection: "Crie um pôster refinado para restaurante com fotografia clara do prato, hierarquia de texto concisa e espaço suficiente para um QR code."
@@ -1155,7 +1144,6 @@ export const translations = {
       campaignInput: "مدخلات الحملة",
       restaurantName: "اسم المطعم",
       posterHeadline: "عنوان الملصق",
-      offer: "العرض أو النص الفرعي",
       uploadImage: "رفع صورة طبق أو قائمة",
       visualControls: "إعدادات الشكل",
       format: "التنسيق",
@@ -1167,7 +1155,7 @@ export const translations = {
       creativeDirection: "الاتجاه الإبداعي",
       defaults: {
         restaurantName: "طاولة لوتس",
-        headline: "أرز بالدجاج المشوي على الفحم",
+        headline: "جلسة نهاية أسبوع دافئة",
         offer: "عرض غداء نهاية الأسبوع",
         outputLanguage: "العربية",
         creativeDirection: "أنشئ ملصق مطعم أنيقًا مع صورة واضحة للطبق، وتسلسل نصي موجز، ومساحة كافية لرمز QR."

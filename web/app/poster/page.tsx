@@ -105,11 +105,11 @@ const sessionNameMaxLength = 42;
 const starterPosters: PosterResult[] = [
   {
     id: "poster-1",
-    title: "Signature Dish Poster",
+    title: "Seasonal Campaign Poster",
     format: "Square social post",
     style: "Clean editorial",
-    headline: "Charcoal Chicken Rice",
-    subcopy: "Smoky, tender, and ready for lunch service.",
+    headline: "Weekend Comfort Dining",
+    subcopy: "A warm campaign for repeat dining and lunch traffic.",
     prompt: "Close-up food hero, clean typography, visible sauce gloss, balanced white space.",
     imageUrl: sampleImages[0],
     palette: "Brand blue and cyan",
@@ -335,6 +335,14 @@ export default function PosterPage() {
 
   const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
   const currentSessionName = currentSessionSummary?.name ?? buildPosterSessionName(uploadedImages, format, t);
+  const posterOptionValues: Array<[string, string[]]> = [
+    [format, posterFormats],
+    [style, posterStyles],
+    [audience, audienceOptions],
+    [palette, paletteOptions]
+  ];
+  const customPosterOptionMissing = posterOptionValues.some(([value, options]) => isMissingPosterCustomValue(value, options));
+  const canGeneratePosters = uploadedImages.length > 0 && !customPosterOptionMissing;
 
   function applyPosterSessionState(state: PersistedPosterState) {
     setRestaurantName(state.restaurantName);
@@ -371,16 +379,21 @@ export default function PosterPage() {
   }
 
   async function generatePosters() {
+    if (!canGeneratePosters) {
+      return;
+    }
+
+    const generatedAt = Date.now();
     setIsGenerating(true);
     await new Promise((resolve) => window.setTimeout(resolve, 700));
     setResults(
       starterPosters.map((poster, index) => ({
         ...poster,
-        id: `${poster.id}-${Date.now()}`,
+        id: `${poster.id}-${generatedAt}-${index}`,
         format: index === 0 ? format : poster.format,
         style: index === 0 ? style : poster.style,
         headline: index === 0 ? headline : poster.headline,
-        subcopy: index === 0 ? offer : poster.subcopy,
+        subcopy: poster.subcopy,
         prompt: `${prompt} Target audience: ${audience}. Restaurant: ${restaurantName}.`,
         palette: index === 0 ? palette : poster.palette
       }))
@@ -619,12 +632,6 @@ export default function PosterPage() {
                 <span className="field-helper">{t.poster.headlineHelp}</span>
               </label>
 
-              <label className="parameter-field">
-                <span className="field-title">{t.poster.offer}</span>
-                <input value={offer} onChange={(event) => setOffer(event.target.value)} />
-                <span className="field-helper">{t.poster.offerHelp}</span>
-              </label>
-
               <div className="field-grid two">
                 <PosterOptionField
                   label={t.poster.format}
@@ -677,7 +684,7 @@ export default function PosterPage() {
               </label>
 
               <div className="translation-sidebar-footer">
-                <button className="primary-button sidebar-generate" type="button" onClick={generatePosters} disabled={isGenerating}>
+                <button className="primary-button sidebar-generate" type="button" onClick={generatePosters} disabled={isGenerating || !canGeneratePosters}>
                   {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
                   {isGenerating ? t.poster.generating : t.poster.generate}
                 </button>
@@ -763,6 +770,7 @@ function PosterOptionField({
   onChange: (value: string) => void;
 }) {
   const selectValue = options.includes(value) ? value : posterCustomOption;
+  const customValueMissing = selectValue === posterCustomOption && value.trim().length === 0;
 
   return (
     <label className="parameter-field">
@@ -782,11 +790,21 @@ function PosterOptionField({
         <option value={posterCustomOption}>{customLabel}</option>
       </select>
       {selectValue === posterCustomOption ? (
-        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={customPlaceholder} />
+        <input
+          className={customValueMissing ? "is-invalid" : undefined}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={customPlaceholder}
+          aria-invalid={customValueMissing}
+        />
       ) : null}
       <span className="field-helper">{helper}</span>
     </label>
   );
+}
+
+function isMissingPosterCustomValue(value: string, options: string[]) {
+  return !options.includes(value) && value.trim().length === 0;
 }
 
 function PosterPreview({ poster }: { poster: PosterResult }) {
