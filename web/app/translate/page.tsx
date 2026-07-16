@@ -55,7 +55,9 @@ const translateSessionStateVersion = 1;
 const translateSessionStoragePrefix = "promolingo:translate-session:";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
-const defaultTranslationPrompt = "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.";
+const defaultTranslationPromptEn = "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.";
+const defaultTranslationPromptZh = "让菜名对第一次到店的顾客也清晰易懂。描述保持简洁，不要过度夸张。";
+const defaultTranslationPrompts = [defaultTranslationPromptEn, defaultTranslationPromptZh];
 const starterGeneratedImages: GeneratedImage[] = [
   {
     id: "menu-image-1",
@@ -72,7 +74,7 @@ export default function TranslatePage() {
   const { t } = useI18n();
   const [targetLanguages, setTargetLanguages] = useState<string[]>([languageOptions[0]]);
   const [customTargetLanguage, setCustomTargetLanguage] = useState("");
-  const [prompt, setPrompt] = useState(defaultTranslationPrompt);
+  const [prompt, setPrompt] = useState(defaultTranslationPromptEn);
   const [uploadedFile, setUploadedFile] = useState("");
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
@@ -137,6 +139,10 @@ export default function TranslatePage() {
     targetLanguages,
     uploadedFile
   ]);
+
+  useEffect(() => {
+    setPrompt((current) => (isDefaultTranslationPrompt(current) ? t.translate.defaultPrompt : current));
+  }, [t.translate.defaultPrompt]);
 
   const isCustomLanguageSelected = targetLanguages.includes(customLanguageOption);
   const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption);
@@ -551,6 +557,10 @@ function getTargetLanguageLabel(language: string, t: Translation) {
   return t.translate.languageLabels[language as keyof typeof t.translate.languageLabels] ?? language;
 }
 
+function isDefaultTranslationPrompt(value: string) {
+  return defaultTranslationPrompts.includes(value);
+}
+
 function formatImageDetails(image: GeneratedImage, t: Translation) {
   return `${t.translate.detailRows.fileName}: ${image.name}
 ${t.translate.detailRows.fileSize}: ${formatBytes(image.size)}
@@ -658,7 +668,7 @@ function normalizeTranslateSessionState(value: unknown): PersistedTranslateState
     version: translateSessionStateVersion,
     targetLanguages: readStringArray(value.targetLanguages, [languageOptions[0]]),
     customTargetLanguage: readString(value.customTargetLanguage, ""),
-    prompt: readString(value.prompt, defaultTranslationPrompt),
+    prompt: readString(value.prompt, defaultTranslationPromptEn),
     uploadedFile: readString(value.uploadedFile, ""),
     imageSummaryOpen: readBoolean(value.imageSummaryOpen, true),
     generatedImages: readGeneratedImages(value.generatedImages),
