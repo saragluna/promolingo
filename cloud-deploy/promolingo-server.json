@@ -1,0 +1,242 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+      "containerappName": {
+        "defaultValue": "promolingo-server",
+        "type": "String"
+      },
+      "location": {
+        "defaultValue": "eastasia",
+        "type": "String"
+      },
+      "containerImage": {
+        "type": "String",
+        "defaultValue": "promolingoacr.azurecr.io/promolingo-server:latest"
+      },
+      "managedEnvironmentId": {
+        "type": "String",
+        "defaultValue": "/subscriptions/65ddca61-c7f9-4bf9-be25-a8fc9109af21/resourceGroups/hj-hackthon-rg/providers/Microsoft.App/managedEnvironments/promolingo-env"
+      },
+      "azureOpenAiApiKey": {
+        "type": "String"
+      },
+      "azureSpeechKey": {
+        "type": "String"
+      },
+      "azureStorageConnectionString": {
+        "type": "String"
+      },
+      "revisionSuffix": {
+        "type": "String",
+        "defaultValue": ""
+      }
+    },
+    "variables": {},
+    "resources": [
+      {
+        "apiVersion": "2025-10-02-preview",
+        "type": "Microsoft.App/containerApps",
+        "name": "[parameters('containerappName')]",
+        "location": "[parameters('location')]",
+        "properties": {
+          "environmentId": "[parameters('managedEnvironmentId')]",
+          "configuration": {
+            "secrets": [
+                {
+                    "name": "azure-openai-api-key",
+                    "value": "[parameters('azureOpenAiApiKey')]"
+                },
+                {
+                    "name": "azure-speech-key",
+                    "value": "[parameters('azureSpeechKey')]"
+                },
+                {
+                    "name": "azure-storage-connection-string",
+                    "value": "[parameters('azureStorageConnectionString')]"
+                }
+            ],
+            "activeRevisionsMode": "Single",
+            "ingress": {
+                "external": true,
+                "targetPort": 3001,
+                "traffic": [
+                    {
+                        "weight": 100,
+                        "latestRevision": true
+                    }
+                ],
+                "allowInsecure": false
+            }
+        },
+        "template": {
+            "revisionSuffix": "[parameters('revisionSuffix')]",
+            "containers": [
+                {
+                    "image": "[parameters('containerImage')]",
+                    "name": "main",
+                    "resources": {
+                        "cpu": 0.25,
+                        "memory": "0.5Gi"
+                    },
+                    "env": [
+                        {
+                            "name": "PORT",
+                            "value": "3001"
+                        },
+                        {
+                            "name": "PUBLIC_BASE_URL",
+                            "value": ""
+                        },
+                        {
+                            "name": "AZURE_OPENAI_ENDPOINT",
+                            "value": "https://hackathon-promolingo-resource.services.ai.azure.com"
+                        },
+                        {
+                            "name": "AZURE_OPENAI_API_KEY",
+                            "secretRef": "azure-openai-api-key"
+                        },
+                        {
+                            "name": "AZURE_OPENAI_API_VERSION",
+                            "value": "2025-04-01-preview"
+                        },
+                        {
+                            "name": "AZURE_OPENAI_IMAGE_DEPLOYMENT",
+                            "value": "gpt-image-2"
+                        },
+                        {
+                            "name": "AZURE_OPENAI_REASONING_DEPLOYMENT",
+                            "value": ""
+                        },
+                        {
+                            "name": "AZURE_SPEECH_ENDPOINT",
+                            "value": "https://hackathon-promolingo-resource.cognitiveservices.azure.com/"
+                        },
+                        {
+                            "name": "AZURE_SPEECH_KEY",
+                            "secretRef": "azure-speech-key"
+                        },
+                        {
+                            "name": "AZURE_SPEECH_RESOURCE_ID",
+                            "value": "/subscriptions/edd0c578-a7c3-4a61-9536-63273eb9bc9b/resourceGroups/xiada-rg/providers/Microsoft.CognitiveServices/accounts/hackathon-promolingo-resource"
+                        },
+                        {
+                            "name": "AZURE_SPEECH_REGION",
+                            "value": "swecentral"
+                        },
+                        {
+                            "name": "AZURE_SPEECH_LANGUAGES",
+                            "value": "ja-JP,en-US,zh-CN,ko-KR"
+                        },
+                        {
+                            "name": "POSTER_IMAGE_SIZE",
+                            "value": "1024x1536"
+                        },
+                        {
+                            "name": "POSTER_IMAGE_QUALITY",
+                            "value": "high"
+                        },
+                        {
+                            "name": "POSTER_REASONING_ENABLED",
+                            "value": "false"
+                        },
+                        {
+                            "name": "POSTER_REASONING_EFFORT",
+                            "value": "medium"
+                        },
+                        {
+                            "name": "MAX_UPLOAD_FILES",
+                            "value": "5"
+                        },
+                        {
+                            "name": "MAX_UPLOAD_FILE_SIZE_BYTES",
+                            "value": "10485760"
+                        },
+                        {
+                            "name": "MENU_MAX_TARGET_LANGUAGES",
+                            "value": "5"
+                        },
+                        {
+                            "name": "STORAGE_DRIVER",
+                            "value": "local"
+                        },
+                        {
+                            "name": "LOCAL_STORAGE_DIR",
+                            "value": "generated"
+                        },
+                        {
+                            "name": "AZURE_STORAGE_CONNECTION_STRING",
+                            "secretRef": "azure-storage-connection-string"
+                        },
+                        {
+                            "name": "AZURE_STORAGE_CONTAINER",
+                            "value": "posters"
+                        },
+                        {
+                            "name": "AZURE_STORAGE_SAS_EXPIRY_MINUTES",
+                            "value": "60"
+                        }
+                    ],
+                    "probes": [
+                      {
+                            "type": "Liveness",
+                            "failureThreshold": 3,
+                            "httpGet": {
+                                "path": "/health",
+                                "port": 3001,
+                                "scheme": "HTTP"
+                            },
+                            "initialDelaySeconds": 60,
+                            "periodSeconds": 15,
+                            "timeoutSeconds": 5
+                        },
+                        {
+                            "type": "Readiness",
+                            "failureThreshold": 48,
+                            "httpGet": {
+                                "httpHeaders": [],
+                                "path": "/health",
+                                "port": 3001,
+                                "scheme": "HTTP"
+                            },
+                            "initialDelaySeconds": 0,
+                            "periodSeconds": 5,
+                            "successThreshold": 1,
+                            "timeoutSeconds": 5
+                        },
+                        {
+                            "type": "Startup",
+                            "failureThreshold": 240,
+                            "httpGet": {
+                                "httpHeaders": [],
+                                "path": "/health",
+                                "port": 3001,
+                                "scheme": "HTTP"
+                            },
+                            "initialDelaySeconds": 1,
+                            "periodSeconds": 1,
+                            "successThreshold": 1,
+                            "timeoutSeconds": 3
+                        }
+                    ]
+                }
+            ],
+            "scale": {
+                "minReplicas": 1,
+                "maxReplicas": 1,
+                "rules": [
+                  {
+                    "http": {
+                      "metadata": {
+                        "concurrentRequests": "100"
+                      }
+                    },
+                    "name": "http-scale-rule"
+                  }
+                ]
+            }
+        }
+        }
+      }
+    ]
+  }
