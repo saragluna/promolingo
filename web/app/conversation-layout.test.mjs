@@ -89,4 +89,15 @@ describe("conversation layout CSS", () => {
     assert.match(posterPage, /"炭烤鸡肉饭"/);
     assert.match(posterPage, /legacyPosterDefaultValues\[key\]\?\.includes\(trimmedValue\)/);
   });
+
+  test("adds generated images as assistant messages after chat sends", () => {
+    assert.match(posterPage, /role: "agent", resultIds: nextResults\.map\(\(poster\) => poster\.id\)/);
+    assert.match(posterPage, /setResults\(\(current\) => \[\.\.\.current, nextResult\]\)/);
+    assert.match(posterPage, /role: "agent", resultIds: \[nextResult\.id\]/);
+    assert.match(posterPage, /const threadMessages: ChatMessage\[\]/);
+    assert.match(translatePage, /role: "agent", imageIds: nextImages\.map\(\(image\) => image\.id\)/);
+    assert.match(translatePage, /setGeneratedImages\(\(current\) => \[\.\.\.current, nextImage\]\)/);
+    assert.match(translatePage, /role: "agent", imageIds: \[nextImage\.id\]/);
+    assert.match(translatePage, /const threadMessages: ChatMessage\[\]/);
+  });
 });

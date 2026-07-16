@@ -30,6 +30,11 @@ type ChatMessage = {
   id: string;
   role: "user";
   text: string;
+} | {
+  id: string;
+  role: "agent";
+  text?: string;
+  resultIds?: string[];
 };
 
 type PosterResult = {
@@ -398,44 +403,72 @@ export default function PosterPage() {
     }
 
     const generatedAt = Date.now();
+    const nextResults = buildPosterDraftResults(generatedAt);
     setIsGenerating(true);
     await new Promise((resolve) => window.setTimeout(resolve, 700));
-    setResults(
-      starterPosters.map((poster, index) => ({
-        ...poster,
-        id: `${poster.id}-${generatedAt}-${index}`,
-        format: index === 0 ? format : poster.format,
-        style: index === 0 ? style : poster.style,
-        headline: index === 0 ? headline : poster.headline,
-        subcopy: poster.subcopy,
-        prompt: `${prompt} Target audience: ${audience}. Restaurant: ${restaurantName}.`,
-        palette: index === 0 ? palette : poster.palette
-      }))
-    );
+    setResults((current) => [...current, ...nextResults]);
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "agent", resultIds: nextResults.map((poster) => poster.id) }
+    ]);
     setPinnedPoster(null);
     setImageSummaryOpen(false);
     setIsGenerating(false);
   }
 
-  function refinePosters() {
+  async function refinePosters() {
     const message = chatInput.trim();
-    if (!message || results.length === 0) {
+    if (!message || results.length === 0 || isGenerating) {
       return;
     }
 
+    const generatedAt = Date.now();
+    const nextResult = buildPosterRefinementResult(generatedAt, message, results.length);
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
-    setResults((current) =>
-      current.map((poster, index) => ({
-        ...poster,
-        style: index === 0 && message.toLowerCase().includes("bold") ? "Bold launch" : poster.style,
-        subcopy: message.toLowerCase().includes("short") ? poster.subcopy.split(",")[0] : poster.subcopy,
-        prompt: `${poster.prompt} Refinement: ${message}`
-      }))
-    );
     setChatInput("");
+    setIsGenerating(true);
+    await new Promise((resolve) => window.setTimeout(resolve, 650));
+    setResults((current) => [...current, nextResult]);
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "agent", resultIds: [nextResult.id] }
+    ]);
+    setIsGenerating(false);
+  }
+
+  function buildPosterDraftResults(generatedAt: number) {
+    return starterPosters.map((poster, index) => ({
+      ...poster,
+      id: `${poster.id}-${generatedAt}-${index}`,
+      format: index === 0 ? format : poster.format,
+      style: index === 0 ? style : poster.style,
+      headline: index === 0 ? headline : poster.headline,
+      subcopy: poster.subcopy,
+      prompt: `${prompt} Target audience: ${audience}. Restaurant: ${restaurantName}.`,
+      palette: index === 0 ? palette : poster.palette
+    }));
+  }
+
+  function buildPosterRefinementResult(generatedAt: number, message: string, resultIndex: number): PosterResult {
+    const sourcePoster = results[0] ?? starterPosters[0];
+    const normalizedMessage = message.toLowerCase();
+
+    return {
+      ...sourcePoster,
+      id: `poster-refine-${generatedAt}`,
+      title: `Poster revision ${resultIndex + 1}`,
+      format,
+      style: normalizedMessage.includes("bold") ? "Bold launch" : style,
+      headline,
+      subcopy: normalizedMessage.includes("short") ? sourcePoster.subcopy.split(",")[0] : sourcePoster.subcopy,
+      prompt: `${sourcePoster.prompt} Refinement: ${message}`,
+      imageUrl: sampleImages[resultIndex % sampleImages.length],
+      palette,
+      name: `poster-revision-${resultIndex + 1}.jpg`
+    };
   }
 
   async function copyText(text: string, id: string) {
@@ -728,6 +761,7 @@ export default function PosterPage() {
             onChange={setChatInput}
             onSend={refinePosters}
             disabled={!results.length}
+            isGenerating={isGenerating}
             results={results}
             onPinPoster={togglePinnedPoster}
             copiedId={copiedId}
@@ -840,6 +874,7 @@ function PosterChatWorkspace({
   onChange,
   onSend,
   disabled,
+  isGenerating,
   results,
   onPinPoster,
   copiedId,
@@ -849,8 +884,9 @@ function PosterChatWorkspace({
   messages: ChatMessage[];
   value: string;
   onChange: (value: string) => void;
-  onSend: () => void;
+  onSend: () => void | Promise<void>;
   disabled: boolean;
+  isGenerating: boolean;
   results: PosterResult[];
   onPinPoster: (poster: PosterResult) => void;
   copiedId: string;
@@ -859,9 +895,17 @@ function PosterChatWorkspace({
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const resultLookup = new Map(results.map((poster) => [poster.id, poster]));
+  const hasAgentResultMessages = messages.some((message) => message.role === "agent" && message.resultIds?.some((resultId) => resultLookup.has(resultId)));
+  const threadMessages: ChatMessage[] = hasAgentResultMessages || !results.length
+    ? messages
+    : [
+      { id: "legacy-poster-results", role: "agent", resultIds: results.map((poster) => poster.id) },
+      ...messages
+    ];
 
   useEffect(() => {
-    if (!messages.length) {
+    if (!threadMessages.length) {
       return;
     }
 
@@ -875,7 +919,7 @@ function PosterChatWorkspace({
     });
 
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [messages.length]);
+  }, [threadMessages.length]);
 
   function jumpToOutput(id: string) {
     outputRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -885,42 +929,59 @@ function PosterChatWorkspace({
     <div className="conversation-panel">
       {results.length ? <PosterOutputNavigator outputs={results} onJump={jumpToOutput} t={t} /> : null}
       <div className="conversation-thread" ref={threadRef}>
-        {results.length ? (
-          <div className="generated-image-stack">
-            {results.map((poster) => (
-              <article
-                className="generated-image-message"
-                id={`output-${poster.id}`}
-                key={poster.id}
-                ref={(node) => {
-                  outputRefs.current[poster.id] = node;
-                }}
-              >
-                <div className="generated-image-card poster-generated-card">
-                  <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
-                    <PosterPreview poster={poster} />
-                  </button>
-                  <div className="generated-image-actions">
-                    <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
-                      <Copy size={14} aria-hidden="true" />
-                      <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
-                    </button>
-                    <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
-                      <Download size={14} aria-hidden="true" />
-                    </a>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : null}
+        {threadMessages.map((message) => {
+          if (message.role === "user") {
+            return (
+              <div className="conversation-row user" key={message.id}>
+                <div className="chat-avatar">U</div>
+                <div className="chat-bubble">{message.text}</div>
+              </div>
+            );
+          }
 
-        {messages.map((message) => (
-          <div className="conversation-row user" key={message.id}>
-            <div className="chat-avatar">U</div>
-            <div className="chat-bubble">{message.text}</div>
-          </div>
-        ))}
+          const messageResults = (message.resultIds ?? [])
+            .map((resultId) => resultLookup.get(resultId))
+            .filter((poster): poster is PosterResult => Boolean(poster));
+
+          if (messageResults.length) {
+            return (
+              <div className="generated-image-stack" key={message.id}>
+                {messageResults.map((poster) => (
+                  <article
+                    className="generated-image-message"
+                    id={`output-${poster.id}`}
+                    key={poster.id}
+                    ref={(node) => {
+                      outputRefs.current[poster.id] = node;
+                    }}
+                  >
+                    <div className="generated-image-card poster-generated-card">
+                      <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
+                        <PosterPreview poster={poster} />
+                      </button>
+                      <div className="generated-image-actions">
+                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
+                          <Copy size={14} aria-hidden="true" />
+                          <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
+                        </button>
+                        <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
+                          <Download size={14} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            );
+          }
+
+          return message.text ? (
+            <div className="conversation-row agent" key={message.id}>
+              <div className="chat-avatar">P</div>
+              <div className="chat-bubble">{message.text}</div>
+            </div>
+          ) : null;
+        })}
 
         {!results.length ? (
           <div className="conversation-empty">
@@ -943,10 +1004,10 @@ function PosterChatWorkspace({
           }}
           placeholder={disabled ? t.poster.composerBeforeGenerate : t.poster.composerPlaceholder}
           rows={3}
-          disabled={disabled}
+          disabled={disabled || isGenerating}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || !value.trim()}>
-          <Send size={17} aria-hidden="true" />
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
+          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
@@ -1284,16 +1345,39 @@ function readChatMessages(value: unknown): ChatMessage[] {
   }
 
   return value.flatMap((item): ChatMessage[] => {
-    if (!isRecord(item) || typeof item.id !== "string" || typeof item.text !== "string" || item.role !== "user") {
+    if (!isRecord(item) || typeof item.id !== "string") {
       return [];
     }
 
-    return [{ id: item.id, role: item.role, text: item.text }];
+    if (item.role === "user" && typeof item.text === "string") {
+      return [{ id: item.id, role: item.role, text: item.text }];
+    }
+
+    if (item.role === "agent") {
+      const imageIds = readStringArray(item.resultIds, []);
+      const text = typeof item.text === "string" ? item.text : undefined;
+
+      if (!imageIds.length && !text) {
+        return [];
+      }
+
+      return [{ id: item.id, role: item.role, resultIds: imageIds, text }];
+    }
+
+    return [];
   });
 }
 
 function readString(value: unknown, fallback: string) {
   return typeof value === "string" ? value : fallback;
+}
+
+function readStringArray(value: unknown, fallback: string[]) {
+  if (!Array.isArray(value)) {
+    return fallback;
+  }
+
+  return value.filter((item): item is string => typeof item === "string");
 }
 
 function readBoolean(value: unknown, fallback: boolean) {

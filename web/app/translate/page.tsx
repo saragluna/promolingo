@@ -29,8 +29,13 @@ import {
 
 type ChatMessage = {
   id: string;
-  role: "user" | "agent";
+  role: "user";
   text: string;
+} | {
+  id: string;
+  role: "agent";
+  text?: string;
+  imageIds?: string[];
 };
 
 type GeneratedImage = {
@@ -340,24 +345,59 @@ export default function TranslatePage() {
       return;
     }
 
+    const generatedAt = Date.now();
+    const nextImages = buildTranslationDraftImages(generatedAt, generatedImages.length);
     setIsGenerating(true);
     await new Promise((resolve) => window.setTimeout(resolve, 650));
-    setGeneratedImages(starterGeneratedImages);
+    setGeneratedImages((current) => [...current, ...nextImages]);
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "agent", imageIds: nextImages.map((image) => image.id) }
+    ]);
     setPinnedImage(null);
     setImageSummaryOpen(false);
     setIsGenerating(false);
   }
 
-  function refineTranslation() {
+  async function refineTranslation() {
     const message = chatInput.trim();
-    if (!message || generatedImages.length === 0) {
+    if (!message || generatedImages.length === 0 || isGenerating) {
       return;
     }
+
+    const generatedAt = Date.now();
+    const nextImage = buildTranslationRefinementImage(generatedAt, generatedImages.length);
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
+    setIsGenerating(true);
+    await new Promise((resolve) => window.setTimeout(resolve, 650));
+    setGeneratedImages((current) => [...current, nextImage]);
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "agent", imageIds: [nextImage.id] }
+    ]);
+    setIsGenerating(false);
+  }
+
+  function buildTranslationDraftImages(generatedAt: number, startIndex: number) {
+    return starterGeneratedImages.map((image, index) => ({
+      ...image,
+      id: `${image.id}-${generatedAt}-${index}`,
+      name: `translated-menu-preview-${startIndex + index + 1}.jpg`
+    }));
+  }
+
+  function buildTranslationRefinementImage(generatedAt: number, imageIndex: number): GeneratedImage {
+    const sourceImage = generatedImages[0] ?? starterGeneratedImages[0];
+
+    return {
+      ...sourceImage,
+      id: `translated-menu-revision-${generatedAt}`,
+      name: `translated-menu-revision-${imageIndex + 1}.jpg`
+    };
   }
 
   async function copyText(text: string, id: string) {
@@ -630,6 +670,7 @@ export default function TranslatePage() {
             onChange={setChatInput}
             onSend={refineTranslation}
             disabled={!generatedImages.length}
+            isGenerating={isGenerating}
             generatedImages={generatedImages}
             onPinImage={togglePinnedImage}
             copiedId={copiedId}
@@ -672,6 +713,7 @@ function ChatWorkspace({
   onChange,
   onSend,
   disabled,
+  isGenerating,
   generatedImages,
   onPinImage,
   copiedId,
@@ -681,8 +723,9 @@ function ChatWorkspace({
   messages: ChatMessage[];
   value: string;
   onChange: (value: string) => void;
-  onSend: () => void;
+  onSend: () => void | Promise<void>;
   disabled: boolean;
+  isGenerating: boolean;
   generatedImages: GeneratedImage[];
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
@@ -691,9 +734,17 @@ function ChatWorkspace({
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const imageLookup = new Map(generatedImages.map((image) => [image.id, image]));
+  const hasAgentImageMessages = messages.some((message) => message.role === "agent" && message.imageIds?.some((imageId) => imageLookup.has(imageId)));
+  const threadMessages: ChatMessage[] = hasAgentImageMessages || !generatedImages.length
+    ? messages
+    : [
+      { id: "legacy-generated-images", role: "agent", imageIds: generatedImages.map((image) => image.id) },
+      ...messages
+    ];
 
   useEffect(() => {
-    if (!messages.length) {
+    if (!threadMessages.length) {
       return;
     }
 
@@ -707,7 +758,7 @@ function ChatWorkspace({
     });
 
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [messages.length]);
+  }, [threadMessages.length]);
 
   function jumpToOutput(id: string) {
     outputRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -717,42 +768,59 @@ function ChatWorkspace({
     <div className="conversation-panel">
       {generatedImages.length ? <OutputNavigator outputs={generatedImages} onJump={jumpToOutput} t={t} /> : null}
       <div className="conversation-thread" ref={threadRef}>
-        {generatedImages.length ? (
-          <div className="generated-image-stack">
-            {generatedImages.map((image) => (
-              <article
-                className="generated-image-message"
-                id={`output-${image.id}`}
-                key={image.id}
-                ref={(node) => {
-                  outputRefs.current[image.id] = node;
-                }}
-              >
-                <div className="generated-image-card">
-                  <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
-                    <img src={image.url} alt="" />
-                  </button>
-                  <div className="generated-image-actions">
-                    <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
-                      <Copy size={14} aria-hidden="true" />
-                      <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
-                    </button>
-                    <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
-                      <Download size={14} aria-hidden="true" />
-                    </a>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : null}
+        {threadMessages.map((message) => {
+          if (message.role === "user") {
+            return (
+              <div className="conversation-row user" key={message.id}>
+                <div className="chat-avatar">U</div>
+                <div className="chat-bubble">{message.text}</div>
+              </div>
+            );
+          }
 
-        {messages.map((message) => (
-          <div className={`conversation-row ${message.role}`} key={message.id}>
-            <div className="chat-avatar">{message.role === "user" ? "U" : "P"}</div>
-            <div className="chat-bubble">{message.text}</div>
-          </div>
-        ))}
+          const messageImages = (message.imageIds ?? [])
+            .map((imageId) => imageLookup.get(imageId))
+            .filter((image): image is GeneratedImage => Boolean(image));
+
+          if (messageImages.length) {
+            return (
+              <div className="generated-image-stack" key={message.id}>
+                {messageImages.map((image) => (
+                  <article
+                    className="generated-image-message"
+                    id={`output-${image.id}`}
+                    key={image.id}
+                    ref={(node) => {
+                      outputRefs.current[image.id] = node;
+                    }}
+                  >
+                    <div className="generated-image-card">
+                      <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
+                        <img src={image.url} alt="" />
+                      </button>
+                      <div className="generated-image-actions">
+                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
+                          <Copy size={14} aria-hidden="true" />
+                          <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
+                        </button>
+                        <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
+                          <Download size={14} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            );
+          }
+
+          return message.text ? (
+            <div className="conversation-row agent" key={message.id}>
+              <div className="chat-avatar">P</div>
+              <div className="chat-bubble">{message.text}</div>
+            </div>
+          ) : null;
+        })}
 
         {!generatedImages.length ? (
           <div className="conversation-empty">
@@ -775,10 +843,10 @@ function ChatWorkspace({
           }}
           placeholder={disabled ? t.translate.composerBeforeGenerate : t.translate.composerReady}
           rows={3}
-          disabled={disabled}
+          disabled={disabled || isGenerating}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || !value.trim()}>
-          <Send size={17} aria-hidden="true" />
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
+          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
@@ -1156,15 +1224,26 @@ function readChatMessages(value: unknown): ChatMessage[] {
   }
 
   return value.flatMap((item): ChatMessage[] => {
-    if (!isRecord(item) || typeof item.id !== "string" || typeof item.text !== "string") {
+    if (!isRecord(item) || typeof item.id !== "string") {
       return [];
     }
 
-    if (item.role !== "user" && item.role !== "agent") {
-      return [];
+    if (item.role === "user" && typeof item.text === "string") {
+      return [{ id: item.id, role: item.role, text: item.text }];
     }
 
-    return [{ id: item.id, role: item.role, text: item.text }];
+    if (item.role === "agent") {
+      const imageIds = readStringArray(item.imageIds, []);
+      const text = typeof item.text === "string" ? item.text : undefined;
+
+      if (!imageIds.length && !text) {
+        return [];
+      }
+
+      return [{ id: item.id, role: item.role, imageIds, text }];
+    }
+
+    return [];
   });
 }
 
