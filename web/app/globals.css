@@ -1219,8 +1219,8 @@ textarea.is-invalid:focus {
 }
 
 .conversation-panel {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  display: block;
+  height: 100%;
   min-width: 0;
   overflow: hidden;
   position: relative;
@@ -1238,8 +1238,10 @@ textarea.is-invalid:focus {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  height: 100%;
   overflow: auto;
-  padding: 22px clamp(18px, 4vw, 56px);
+  padding: 22px clamp(18px, 4vw, 56px) 126px;
+  scrollbar-gutter: stable;
 }
 
 .conversation-row {
@@ -1489,8 +1491,14 @@ textarea.is-invalid:focus {
 }
 
 .conversation-composer {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), #ffffff 22%);
   border-top: 0;
+  bottom: 0;
+  left: 0;
   padding: 14px clamp(18px, 4vw, 56px);
+  position: absolute;
+  right: 0;
+  z-index: 6;
 }
 
 .conversation-composer textarea {
@@ -1511,10 +1519,6 @@ textarea.is-invalid:focus {
   position: absolute;
   right: clamp(28px, 4vw, 66px);
   width: 36px;
-}
-
-.conversation-composer {
-  position: relative;
 }
 
 .image-summary-panel {
@@ -1552,6 +1556,15 @@ textarea.is-invalid:focus {
 .conversation-shell.is-summary-open .image-summary-toggle {
   right: 28px;
   top: 28px;
+}
+
+.conversation-shell.is-summary-open .conversation-thread,
+.conversation-shell.is-summary-open .conversation-composer {
+  padding-right: calc(348px + clamp(18px, 4vw, 56px));
+}
+
+.conversation-shell.is-summary-open .conversation-composer .icon-only {
+  right: calc(348px + clamp(28px, 4vw, 66px));
 }
 
 .image-summary-toggle:hover {
@@ -1947,8 +1960,33 @@ textarea.is-invalid:focus {
     height: auto;
   }
 
+  .conversation-panel {
+    display: grid;
+    grid-template-rows: minmax(320px, 1fr) auto;
+    height: auto;
+    min-height: 560px;
+  }
+
+  .conversation-thread {
+    height: auto;
+    padding-bottom: 22px;
+  }
+
+  .conversation-composer {
+    position: relative;
+  }
+
+  .conversation-shell.is-summary-open .conversation-thread,
+  .conversation-shell.is-summary-open .conversation-composer {
+    padding-right: clamp(18px, 4vw, 56px);
+  }
+
   .conversation-shell.is-summary-open .image-summary-toggle {
     right: 28px;
+  }
+
+  .conversation-shell.is-summary-open .conversation-composer .icon-only {
+    right: clamp(28px, 4vw, 66px);
   }
 
   .stage-toolbar {
