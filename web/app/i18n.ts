@@ -318,11 +318,13 @@ export const translations = {
 export type Translation = (typeof translations)[Locale];
 
 export function useI18n() {
-  const [locale, setLocale] = useState<Locale>(() => detectLocale());
+  const [locale, setLocale] = useState<Locale>(() => readBootstrappedLocale() ?? detectLocale());
 
   useEffect(() => {
     function updateLocale() {
-      setLocale(detectLocale());
+      const nextLocale = detectLocale();
+      syncDocumentLocale(nextLocale);
+      setLocale(nextLocale);
     }
 
     updateLocale();
@@ -331,28 +333,63 @@ export function useI18n() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
-    document.documentElement.dataset.promolingoLocale = locale;
+    syncDocumentLocale(locale);
   }, [locale]);
 
   return useMemo(() => ({ locale, t: translations[locale] }), [locale]);
 }
 
 function detectLocale(): Locale {
-  if (typeof navigator === "undefined" || typeof Intl === "undefined") {
-    return "en";
-  }
-
-  const languageSignals = [
-    ...(navigator.languages?.length ? navigator.languages : []),
-    navigator.language,
-    Intl.DateTimeFormat().resolvedOptions().locale,
-    Intl.NumberFormat().resolvedOptions().locale
-  ];
+  const languageSignals = getBrowserLanguageSignals();
 
   return languageSignals.some(isChineseLocale) ? "zh" : "en";
 }
 
+function readBootstrappedLocale(): Locale | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return parseLocale(document.documentElement.dataset.promolingoLocale);
+}
+
+function syncDocumentLocale(locale: Locale) {
+  if (typeof document === "undefined") {
+    return;
+  }
+
+  document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  document.documentElement.dataset.promolingoLocale = locale;
+}
+
+function getBrowserLanguageSignals() {
+  if (typeof navigator === "undefined") {
+    return [];
+  }
+
+  const languageSignals = [
+    ...(navigator.languages?.length ? navigator.languages : []),
+    navigator.language
+  ];
+
+  if (typeof Intl !== "undefined") {
+    languageSignals.push(
+      Intl.DateTimeFormat().resolvedOptions().locale,
+      Intl.NumberFormat().resolvedOptions().locale
+    );
+  }
+
+  return languageSignals;
+}
+
 function isChineseLocale(locale: string | undefined) {
   return Boolean(locale?.toLowerCase().startsWith("zh"));
+}
+
+function parseLocale(locale: string | undefined): Locale | null {
+  if (locale === "zh" || locale === "en") {
+    return locale;
+  }
+
+  return null;
 }
