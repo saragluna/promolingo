@@ -14,6 +14,7 @@ const en = {
     close: "Close",
     send: "Send",
     new: "New",
+    archive: "Archive",
     primaryNavigation: "Primary navigation",
     promolingoHome: "PromoLingo home"
   },
@@ -47,6 +48,7 @@ const en = {
     sessionLabel: "Translation sessions",
     newSession: "New translation session",
     switchSession: "Switch translation session",
+    archiveSession: "Archive translation session",
     untitledSession: "Untitled translation",
     expandParameters: "Expand parameters",
     collapseParameters: "Collapse parameters",
@@ -172,6 +174,7 @@ export const translations = {
       close: "关闭",
       send: "发送",
       new: "新建",
+      archive: "归档",
       primaryNavigation: "主导航",
       promolingoHome: "PromoLingo 首页"
     },
@@ -205,6 +208,7 @@ export const translations = {
       sessionLabel: "翻译会话",
       newSession: "新建翻译会话",
       switchSession: "切换翻译会话",
+      archiveSession: "归档翻译会话",
       untitledSession: "未命名翻译",
       expandParameters: "展开参数",
       collapseParameters: "收起参数",
@@ -317,6 +321,7 @@ export const translations = {
       close: "閉じる",
       send: "送信",
       new: "新規",
+      archive: "アーカイブ",
       primaryNavigation: "メインナビゲーション",
       promolingoHome: "PromoLingo ホーム"
     },
@@ -349,6 +354,7 @@ export const translations = {
       sessionLabel: "翻訳セッション",
       newSession: "新しい翻訳セッション",
       switchSession: "翻訳セッションを切り替え",
+      archiveSession: "翻訳セッションをアーカイブ",
       untitledSession: "無題の翻訳",
       expandParameters: "パラメーターを展開",
       collapseParameters: "パラメーターを閉じる",

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Archive,
   Copy,
   Download,
   Image as ImageIcon,
@@ -121,6 +122,7 @@ export default function TranslatePage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
   const [sessionSummaries, setSessionSummaries] = useState<TranslateSessionSummary[]>([]);
+  const [sessionsExpanded, setSessionsExpanded] = useState(false);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
@@ -317,6 +319,40 @@ export default function TranslatePage() {
     setSessionId(nextSessionId);
   }
 
+  function archiveSession(archivedSessionId: string) {
+    const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
+    writeTranslateSessionIndex(nextSessionSummaries);
+
+    if (archivedSessionId !== sessionId) {
+      setSessionSummaries(nextSessionSummaries);
+      return;
+    }
+
+    const fallbackSession = nextSessionSummaries[0];
+
+    if (fallbackSession) {
+      setSessionSummaries(nextSessionSummaries);
+      switchSession(fallbackSession.id);
+      return;
+    }
+
+    const nextSessionId = createTranslateSessionId();
+    const nextState = getDefaultTranslateSessionState(locale, t);
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildTranslateSessionName(nextState.uploadedFile, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      updatedAt: Date.now()
+    };
+
+    applyTranslateSessionState(nextState);
+    setSessionSummaries([nextSessionSummary]);
+    writeTranslateSessionIndex([nextSessionSummary]);
+    writeTranslateSessionState(nextSessionId, nextState);
+    writeActiveTranslateSessionId(nextSessionId);
+    replaceTranslateSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+  }
+
   return (
     <main className={sidebarCollapsed ? "app-frame workspace-page translate-page sidebar-collapsed-page" : "app-frame workspace-page translate-page"}>
       <WorkspaceHeader active="translate" />
@@ -335,9 +371,17 @@ export default function TranslatePage() {
             </button>
           ) : (
             <div className="translation-sidebar-body">
-                <div className="translation-session-bar" aria-label={t.translate.sessionLabel}>
+                <div className={sessionsExpanded ? "translation-session-bar is-expanded" : "translation-session-bar"} aria-label={t.translate.sessionLabel}>
                   <div className="translation-session-topline">
-                    <Menu size={18} aria-hidden="true" />
+                    <button
+                      className="session-menu-button"
+                      type="button"
+                      aria-label={sessionsExpanded ? t.translate.collapseParameters : t.translate.switchSession}
+                      aria-expanded={sessionsExpanded}
+                      onClick={() => setSessionsExpanded((current) => !current)}
+                    >
+                      <Menu size={19} aria-hidden="true" />
+                    </button>
                     <div className="translation-session-current">
                       <span>{currentSessionName}</span>
                       {currentSessionSummary ? <small>{formatSessionUpdatedAt(currentSessionSummary.updatedAt)}</small> : null}
@@ -347,16 +391,27 @@ export default function TranslatePage() {
                       <span>{t.common.new}</span>
                     </button>
                   </div>
-                  <label className="translation-session-select">
-                    <span className="sr-only">{t.translate.switchSession}</span>
-                    <select value={sessionId} onChange={(event) => switchSession(event.target.value)} aria-label={t.translate.switchSession}>
+                  {sessionsExpanded ? (
+                    <div className="translation-session-list" role="listbox" aria-label={t.translate.switchSession}>
                       {sessionSummaries.map((session) => (
-                        <option value={session.id} key={session.id}>
-                          {session.name}
-                        </option>
+                        <div className={session.id === sessionId ? "translation-session-item is-active" : "translation-session-item"} key={session.id}>
+                          <button className="translation-session-switch" type="button" onClick={() => switchSession(session.id)}>
+                            <span>{session.name}</span>
+                            <small>{formatSessionUpdatedAt(session.updatedAt)}</small>
+                          </button>
+                          <button
+                            className="session-archive-button"
+                            type="button"
+                            aria-label={`${t.translate.archiveSession}: ${session.name}`}
+                            title={t.common.archive}
+                            onClick={() => archiveSession(session.id)}
+                          >
+                            <Archive size={14} aria-hidden="true" />
+                          </button>
+                        </div>
                       ))}
-                    </select>
-                  </label>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="sidebar-section-heading">
