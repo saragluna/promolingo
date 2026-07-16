@@ -134,6 +134,13 @@ const en = {
     creativeBrief: "Creative brief",
     creativeDirection: "Creative direction",
     creativeDirectionHelp: "Describe layout, mood, typography, and any must-have details.",
+    defaults: {
+      restaurantName: "Lotus Table",
+      headline: "Charcoal Chicken Rice",
+      offer: "Weekend lunch special",
+      outputLanguage: "English",
+      creativeDirection: "Create a refined restaurant poster with clear dish photography, concise text hierarchy, and enough empty space for a QR code."
+    },
     emptyTitle: "No posters generated yet",
     emptyText: "Choose the poster format, style, audience, and creative direction, then generate a draft.",
     composerBeforeGenerate: "Generate a poster first, then ask for changes...",
@@ -323,6 +330,13 @@ export const translations = {
       creativeBrief: "创意简报",
       creativeDirection: "创意方向",
       creativeDirectionHelp: "描述版式、氛围、字体和必须包含的细节。",
+      defaults: {
+        restaurantName: "莲花小馆",
+        headline: "炭烤鸡肉饭",
+        offer: "周末午餐特惠",
+        outputLanguage: "中文",
+        creativeDirection: "生成一张精致的餐厅海报，突出清晰的菜品摄影、简洁的文字层级，并预留足够空间放置二维码。"
+      },
       emptyTitle: "还没有生成海报",
       emptyText: "选择海报规格、风格、受众和创意方向，然后生成草稿。",
       composerBeforeGenerate: "先生成海报，然后再要求修改...",
@@ -478,6 +492,13 @@ export const translations = {
       outputLanguage: "出力言語",
       creativeBrief: "クリエイティブ概要",
       creativeDirection: "クリエイティブ方針",
+      defaults: {
+        restaurantName: "ロータステーブル",
+        headline: "炭火チキンライス",
+        offer: "週末ランチスペシャル",
+        outputLanguage: "日本語",
+        creativeDirection: "料理写真がはっきり見え、短い文字階層が読みやすく、QR コード用の余白も確保した上品なレストランポスターを作成してください。"
+      },
       emptyTitle: "ポスターはまだ生成されていません",
       emptyText: "形式、スタイル、対象客、クリエイティブ方針を選んでドラフトを生成します。",
       composerPlaceholder: "より大胆に、すっきり、短く、温かい雰囲気になどを依頼...",
@@ -607,6 +628,13 @@ export const translations = {
       outputLanguage: "출력 언어",
       creativeBrief: "크리에이티브 브리프",
       creativeDirection: "크리에이티브 방향",
+      defaults: {
+        restaurantName: "로터스 테이블",
+        headline: "숯불 치킨 라이스",
+        offer: "주말 점심 특선",
+        outputLanguage: "한국어",
+        creativeDirection: "선명한 음식 사진, 간결한 텍스트 구조, QR 코드를 위한 충분한 여백을 갖춘 세련된 레스토랑 포스터를 만들어 주세요."
+      },
       emptyTitle: "아직 생성된 포스터가 없습니다",
       emptyText: "포스터 형식, 스타일, 대상 고객, 크리에이티브 방향을 선택한 뒤 초안을 생성하세요.",
       composerPlaceholder: "더 대담하게, 깔끔하게, 짧게, 따뜻하게 요청하세요...",
@@ -708,6 +736,13 @@ export const translations = {
       outputLanguage: "Idioma de salida",
       creativeBrief: "Brief creativo",
       creativeDirection: "Dirección creativa",
+      defaults: {
+        restaurantName: "Mesa Lotus",
+        headline: "Arroz con pollo a la brasa",
+        offer: "Especial de almuerzo de fin de semana",
+        outputLanguage: "Español",
+        creativeDirection: "Crea un póster refinado para restaurante con fotografía clara del plato, jerarquía de texto concisa y suficiente espacio libre para un código QR."
+      },
       emptyTitle: "Aún no hay pósters generados",
       emptyText: "Elige formato, estilo, audiencia y dirección creativa; luego genera un borrador.",
       composerPlaceholder: "Pide una versión más audaz, limpia, corta o cálida...",
@@ -809,6 +844,13 @@ export const translations = {
       outputLanguage: "Langue de sortie",
       creativeBrief: "Brief créatif",
       creativeDirection: "Direction créative",
+      defaults: {
+        restaurantName: "Table Lotus",
+        headline: "Riz au poulet grillé au charbon",
+        offer: "Menu déjeuner du week-end",
+        outputLanguage: "Français",
+        creativeDirection: "Créez une affiche de restaurant raffinée avec une photo de plat claire, une hiérarchie de texte concise et assez d'espace libre pour un QR code."
+      },
       emptyTitle: "Aucune affiche générée",
       emptyText: "Choisissez le format, le style, le public et la direction créative, puis générez un brouillon.",
       composerPlaceholder: "Demandez une version plus audacieuse, nette, courte ou chaleureuse...",
@@ -883,6 +925,13 @@ export const translations = {
       outputLanguage: "Ausgabesprache",
       creativeBrief: "Kreativbriefing",
       creativeDirection: "Kreative Richtung",
+      defaults: {
+        restaurantName: "Lotus Tisch",
+        headline: "Holzkohle-Hähnchenreis",
+        offer: "Wochenend-Lunch-Special",
+        outputLanguage: "Deutsch",
+        creativeDirection: "Erstellen Sie ein hochwertiges Restaurantposter mit klarer Gerichtsfotografie, prägnanter Texthierarchie und genügend Freiraum für einen QR-Code."
+      },
       emptyTitle: "Noch keine Poster generiert",
       emptyText: "Wählen Sie Format, Stil, Zielgruppe und kreative Richtung und generieren Sie einen Entwurf.",
       composerPlaceholder: "Bitten Sie um eine mutigere, klarere, kürzere oder wärmere Version..."
@@ -951,7 +1000,14 @@ export const translations = {
       palette: "Palette",
       outputLanguage: "Lingua output",
       creativeBrief: "Brief creativo",
-      creativeDirection: "Direzione creativa"
+      creativeDirection: "Direzione creativa",
+      defaults: {
+        restaurantName: "Tavola Lotus",
+        headline: "Riso con pollo alla brace",
+        offer: "Speciale pranzo del weekend",
+        outputLanguage: "Italiano",
+        creativeDirection: "Crea un poster raffinato per ristorante con fotografia del piatto chiara, gerarchia del testo concisa e spazio sufficiente per un codice QR."
+      }
     }
   }),
   pt: createTranslation({
@@ -1017,7 +1073,14 @@ export const translations = {
       palette: "Paleta",
       outputLanguage: "Idioma de saída",
       creativeBrief: "Brief criativo",
-      creativeDirection: "Direção criativa"
+      creativeDirection: "Direção criativa",
+      defaults: {
+        restaurantName: "Mesa Lotus",
+        headline: "Arroz com frango na brasa",
+        offer: "Especial de almoço de fim de semana",
+        outputLanguage: "Português",
+        creativeDirection: "Crie um pôster refinado para restaurante com fotografia clara do prato, hierarquia de texto concisa e espaço suficiente para um QR code."
+      }
     }
   }),
   ar: createTranslation({
@@ -1083,7 +1146,14 @@ export const translations = {
       palette: "لوحة الألوان",
       outputLanguage: "لغة الإخراج",
       creativeBrief: "موجز إبداعي",
-      creativeDirection: "الاتجاه الإبداعي"
+      creativeDirection: "الاتجاه الإبداعي",
+      defaults: {
+        restaurantName: "طاولة لوتس",
+        headline: "أرز بالدجاج المشوي على الفحم",
+        offer: "عرض غداء نهاية الأسبوع",
+        outputLanguage: "العربية",
+        creativeDirection: "أنشئ ملصق مطعم أنيقًا مع صورة واضحة للطبق، وتسلسل نصي موجز، ومساحة كافية لرمز QR."
+      }
     }
   })
 } satisfies Record<Locale, Translation>;

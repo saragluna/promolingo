@@ -12,7 +12,7 @@ type UploadedFileLike = {
   type?: unknown;
 };
 
-export function createUploadedImages(files: Iterable<UploadedFileLike>): UploadedImage[] {
+export function createUploadedImages(files: Iterable<UploadedFileLike> | ArrayLike<UploadedFileLike>): UploadedImage[] {
   return Array.from(files).flatMap((file): UploadedImage[] => {
     const image = normalizeUploadedImage(file);
     return image ? [image] : [];

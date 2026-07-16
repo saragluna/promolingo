@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { Translation, useI18n } from "../i18n";
+import { Translation, translations, useI18n } from "../i18n";
 import {
   createUploadedImages,
   getUploadedImageSessionTitle,
@@ -99,7 +99,6 @@ const posterSessionIndexStorageKey = "promolingo:poster-session-index";
 const posterActiveSessionStorageKey = "promolingo:poster-active-session";
 const posterTabSessionStorageKey = "promolingo:poster-tab-session";
 const sessionNameMaxLength = 42;
-const defaultPosterPrompt = "Create a refined restaurant poster with clear dish photography, concise text hierarchy, and enough empty space for a QR code.";
 
 const starterPosters: PosterResult[] = [
   {
@@ -154,15 +153,15 @@ const starterPosters: PosterResult[] = [
 
 export default function PosterPage() {
   const { t } = useI18n();
-  const [restaurantName, setRestaurantName] = useState("Lotus Table");
+  const [restaurantName, setRestaurantName] = useState(() => t.poster.defaults.restaurantName);
   const [format, setFormat] = useState(posterFormats[0]);
   const [style, setStyle] = useState(posterStyles[0]);
   const [audience, setAudience] = useState(audienceOptions[0]);
   const [palette, setPalette] = useState(paletteOptions[0]);
-  const [language, setLanguage] = useState("English");
-  const [headline, setHeadline] = useState("Charcoal Chicken Rice");
-  const [offer, setOffer] = useState("Weekend lunch special");
-  const [prompt, setPrompt] = useState(defaultPosterPrompt);
+  const [language, setLanguage] = useState(() => t.poster.defaults.outputLanguage);
+  const [headline, setHeadline] = useState(() => t.poster.defaults.headline);
+  const [offer, setOffer] = useState(() => t.poster.defaults.offer);
+  const [prompt, setPrompt] = useState(() => t.poster.defaults.creativeDirection);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [results, setResults] = useState<PosterResult[]>([]);
@@ -177,12 +176,13 @@ export default function PosterPage() {
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
     const nextSessionId = ensurePosterSessionId();
-    const persistedState = readPosterSessionState(nextSessionId);
-    const initialState = persistedState ?? getDefaultPosterSessionState();
+    const persistedState = readPosterSessionState(nextSessionId, t);
+    const initialState = persistedState ?? getDefaultPosterSessionState(t);
     applyPosterSessionState(initialState);
 
     const sessionName = buildPosterSessionName(initialState.uploadedImages, initialState.format, t);
@@ -270,6 +270,44 @@ export default function PosterPage() {
       window.clearInterval(timerId);
     };
   }, []);
+
+  useEffect(() => {
+    setRestaurantName((current) => (isPosterDefaultValue(current, "restaurantName") ? t.poster.defaults.restaurantName : current));
+    setHeadline((current) => (isPosterDefaultValue(current, "headline") ? t.poster.defaults.headline : current));
+    setOffer((current) => (isPosterDefaultValue(current, "offer") ? t.poster.defaults.offer : current));
+    setLanguage((current) => (isPosterDefaultValue(current, "outputLanguage") ? t.poster.defaults.outputLanguage : current));
+    setPrompt((current) => (isPosterDefaultValue(current, "creativeDirection") ? t.poster.defaults.creativeDirection : current));
+  }, [
+    t.poster.defaults.creativeDirection,
+    t.poster.defaults.headline,
+    t.poster.defaults.offer,
+    t.poster.defaults.outputLanguage,
+    t.poster.defaults.restaurantName
+  ]);
+
+  useEffect(() => {
+    if (!hasRestoredSessionRef.current) {
+      return;
+    }
+
+    setSessionSummaries((current) => {
+      const nextSessionSummaries = current.map((session) => {
+        const state = readPosterSessionState(session.id, t);
+
+        if (!state) {
+          return session;
+        }
+
+        return {
+          ...session,
+          name: buildPosterSessionName(state.uploadedImages, state.format, t)
+        };
+      });
+
+      writePosterSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
+    });
+  }, [t]);
 
   useEffect(() => {
     if (!sessionsExpanded) {
@@ -388,7 +426,7 @@ export default function PosterPage() {
 
   function createNewSession() {
     const nextSessionId = createPosterSessionId();
-    const nextState = getDefaultPosterSessionState();
+    const nextState = getDefaultPosterSessionState(t);
     const now = Date.now();
     const nextSessionSummary = {
       id: nextSessionId,
@@ -413,7 +451,7 @@ export default function PosterPage() {
       return;
     }
 
-    const persistedState = readPosterSessionState(nextSessionId) ?? getDefaultPosterSessionState();
+    const persistedState = readPosterSessionState(nextSessionId, t) ?? getDefaultPosterSessionState(t);
     applyPosterSessionState(persistedState);
     writeActivePosterSessionId(nextSessionId);
     replacePosterSessionUrl(nextSessionId);
@@ -439,7 +477,7 @@ export default function PosterPage() {
     }
 
     const nextSessionId = createPosterSessionId();
-    const nextState = getDefaultPosterSessionState();
+    const nextState = getDefaultPosterSessionState(t);
     const now = Date.now();
     const nextSessionSummary = {
       id: nextSessionId,
@@ -541,10 +579,10 @@ export default function PosterPage() {
               <div className="parameter-field">
                 <span className="field-title">{t.poster.uploadImage}</span>
                 <div className={uploadedImages.length ? "upload-control has-uploaded-file" : "upload-control"}>
-                  <label className="upload-inline upload-button upload-add-button">
+                  <button className="upload-inline upload-button upload-add-button" type="button" onClick={() => uploadInputRef.current?.click()}>
                     <span>{t.poster.uploadImage}</span>
-                    <input type="file" accept="image/*" multiple onChange={handleUpload} />
-                  </label>
+                  </button>
+                  <input className="file-upload-input" ref={uploadInputRef} type="file" accept="image/*" multiple onChange={handleUpload} />
                   {uploadedImages.length ? (
                     <div className="uploaded-image-list">
                       {uploadedImages.map((image, index) => (
@@ -871,18 +909,18 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function getDefaultPosterSessionState(): PersistedPosterState {
+function getDefaultPosterSessionState(t: Translation): PersistedPosterState {
   return {
     version: posterSessionStateVersion,
-    restaurantName: "Lotus Table",
+    restaurantName: t.poster.defaults.restaurantName,
     format: posterFormats[0],
     style: posterStyles[0],
     audience: audienceOptions[0],
     palette: paletteOptions[0],
-    language: "English",
-    headline: "Charcoal Chicken Rice",
-    offer: "Weekend lunch special",
-    prompt: defaultPosterPrompt,
+    language: t.poster.defaults.outputLanguage,
+    headline: t.poster.defaults.headline,
+    offer: t.poster.defaults.offer,
+    prompt: t.poster.defaults.creativeDirection,
     uploadedImages: [],
     imageSummaryOpen: true,
     results: [],
@@ -954,7 +992,7 @@ function getPosterSessionStorageKey(nextSessionId: string) {
   return `${posterSessionStoragePrefix}${nextSessionId}`;
 }
 
-function readPosterSessionState(nextSessionId: string) {
+function readPosterSessionState(nextSessionId: string, t: Translation) {
   try {
     const rawState = window.localStorage.getItem(getPosterSessionStorageKey(nextSessionId));
 
@@ -962,7 +1000,7 @@ function readPosterSessionState(nextSessionId: string) {
       return null;
     }
 
-    return normalizePosterSessionState(JSON.parse(rawState));
+    return normalizePosterSessionState(JSON.parse(rawState), t);
   } catch {
     return null;
   }
@@ -1045,17 +1083,17 @@ function upsertPosterSessionSummary(sessions: PosterSessionSummary[], summary: P
 
 function buildPosterSessionName(uploadedImages: UploadedImage[], format: string, t: Translation) {
   const imagePart = truncateText(getUploadedImageSessionTitle(uploadedImages, t.poster.untitledSession), 22);
-  const formatPart = truncateText(format, 18);
+  const formatPart = truncateText(getPosterFormatLabel(format, t), 18);
 
   return truncateText(`${imagePart} · ${formatPart}`, sessionNameMaxLength);
 }
 
-function normalizePosterSessionState(value: unknown): PersistedPosterState | null {
+function normalizePosterSessionState(value: unknown, t: Translation): PersistedPosterState | null {
   if (!isRecord(value) || value.version !== posterSessionStateVersion) {
     return null;
   }
 
-  const fallback = getDefaultPosterSessionState();
+  const fallback = getDefaultPosterSessionState(t);
 
   return {
     version: posterSessionStateVersion,
@@ -1076,6 +1114,14 @@ function normalizePosterSessionState(value: unknown): PersistedPosterState | nul
     chatInput: readString(value.chatInput, ""),
     messages: readChatMessages(value.messages)
   };
+}
+
+function getPosterFormatLabel(format: string, t: Translation) {
+  return t.poster.options.formats[format as keyof typeof t.poster.options.formats] ?? format;
+}
+
+function isPosterDefaultValue(value: string, key: keyof Translation["poster"]["defaults"]) {
+  return Object.values(translations).some((translation) => translation.poster.defaults[key] === value);
 }
 
 function readPosterResults(value: unknown): PosterResult[] {

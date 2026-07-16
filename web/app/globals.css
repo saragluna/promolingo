@@ -483,6 +483,14 @@ textarea.is-invalid:focus {
   display: none;
 }
 
+.file-upload-input {
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 1px;
+}
+
 .translate-tool-layout {
   grid-template-columns: 360px minmax(0, 1fr);
   transition: grid-template-columns 180ms ease;

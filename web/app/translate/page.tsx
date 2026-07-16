@@ -133,6 +133,7 @@ export default function TranslatePage() {
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
@@ -141,7 +142,7 @@ export default function TranslatePage() {
     const initialState = persistedState ?? getDefaultTranslateSessionState(locale, t);
     applyTranslateSessionState(initialState);
 
-    const sessionName = buildTranslateSessionName(initialState.uploadedImages, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), t);
+    const sessionName = buildTranslateSessionName(initialState.uploadedImages, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), locale, t);
     const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
       id: nextSessionId,
       name: sessionName,
@@ -175,7 +176,7 @@ export default function TranslatePage() {
       messages
     } satisfies PersistedTranslateState;
     const sessionTargetLanguages = resolveSessionTargetLanguages(targetLanguages, customTargetLanguage, locale);
-    const sessionName = buildTranslateSessionName(uploadedImages, sessionTargetLanguages, t);
+    const sessionName = buildTranslateSessionName(uploadedImages, sessionTargetLanguages, locale, t);
     writeTranslateSessionState(sessionId, nextState);
     setSessionSummaries((current) => {
       const currentSession = current.find((session) => session.id === sessionId);
@@ -212,6 +213,35 @@ export default function TranslatePage() {
   useEffect(() => {
     setTargetLanguages((current) => reconcileTargetLanguages(current, locale));
   }, [locale]);
+
+  useEffect(() => {
+    if (!hasRestoredSessionRef.current) {
+      return;
+    }
+
+    setSessionSummaries((current) => {
+      const nextSessionSummaries = current.map((session) => {
+        const state = readTranslateSessionState(session.id);
+
+        if (!state) {
+          return session;
+        }
+
+        return {
+          ...session,
+          name: buildTranslateSessionName(
+            state.uploadedImages,
+            resolveSessionTargetLanguages(state.targetLanguages, state.customTargetLanguage, locale),
+            locale,
+            t
+          )
+        };
+      });
+
+      writeTranslateSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
+    });
+  }, [locale, t]);
 
   useEffect(() => {
     const timerId = window.setInterval(() => {
@@ -261,7 +291,7 @@ export default function TranslatePage() {
     : t.translate.customMissingError;
   const canGenerateTranslation = resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
   const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
-  const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedImages, resolvedTargetLanguages, t);
+  const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedImages, resolvedTargetLanguages, locale, t);
 
   function applyTranslateSessionState(state: PersistedTranslateState) {
     setTargetLanguages(state.targetLanguages);
@@ -350,7 +380,7 @@ export default function TranslatePage() {
     const nextState = getDefaultTranslateSessionState(locale, t);
     const nextSessionSummary = {
       id: nextSessionId,
-      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), locale, t),
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -400,7 +430,7 @@ export default function TranslatePage() {
     const nextState = getDefaultTranslateSessionState(locale, t);
     const nextSessionSummary = {
       id: nextSessionId,
-      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), locale, t),
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -498,10 +528,10 @@ export default function TranslatePage() {
                 <div className="parameter-field">
                   <span className="field-title">{t.translate.menuImage}</span>
                   <div className={uploadedImages.length ? "upload-control has-uploaded-file" : "upload-control"}>
-                    <label className="upload-inline upload-button upload-add-button">
+                    <button className="upload-inline upload-button upload-add-button" type="button" onClick={() => uploadInputRef.current?.click()}>
                       <span>{t.translate.uploadImage}</span>
-                      <input type="file" accept="image/*" multiple onChange={handleUpload} />
-                    </label>
+                    </button>
+                    <input className="file-upload-input" ref={uploadInputRef} type="file" accept="image/*" multiple onChange={handleUpload} />
                     {uploadedImages.length ? (
                       <div className="uploaded-image-list">
                         {uploadedImages.map((image, index) => (
@@ -1010,9 +1040,14 @@ function upsertTranslateSessionSummary(sessions: TranslateSessionSummary[], summ
     .slice(0, 24);
 }
 
-function buildTranslateSessionName(uploadedImages: UploadedImage[], targetLanguages: string[], t: Translation) {
+function buildTranslateSessionName(uploadedImages: UploadedImage[], targetLanguages: string[], locale: Locale, t: Translation) {
   const imagePart = truncateText(getUploadedImageSessionTitle(uploadedImages, t.translate.untitledSession), 22);
-  const languagePart = truncateText(targetLanguages.length ? targetLanguages.join(", ") : t.translate.targetLanguage, 18);
+  const languagePart = truncateText(
+    targetLanguages.length
+      ? targetLanguages.map((language) => getTargetLanguageLabel(language, locale, t)).join(", ")
+      : t.translate.targetLanguage,
+    18
+  );
 
   return truncateText(`${imagePart} · ${languagePart}`, sessionNameMaxLength);
 }

@@ -47,6 +47,20 @@ describe("uploaded image helpers", () => {
     );
   });
 
+  test("creates metadata from array-like file lists", () => {
+    assert.deepEqual(
+      createUploadedImages({
+        0: { name: "front.png", size: 100, type: "image/png", lastModified: 1 },
+        1: { name: "back.png", size: 200, type: "image/png", lastModified: 2 },
+        length: 2
+      }),
+      [
+        { name: "front.png", size: 100, type: "image/png", lastModified: 1 },
+        { name: "back.png", size: 200, type: "image/png", lastModified: 2 }
+      ]
+    );
+  });
+
   test("restores legacy single-file sessions as one uploaded image", () => {
     assert.deepEqual(readUploadedImages(undefined, "old-menu.png"), [
       { name: "old-menu.png", size: 0, type: "", lastModified: 0 }
