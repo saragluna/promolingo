@@ -20,6 +20,29 @@ const debugStaticOptions = {
 export function createApp() {
   const app = express();
 
+  // Allow the local Next.js frontend (and any configured origins) to call the
+  // API from the browser. CORS_ALLOWED_ORIGINS is a comma-separated allowlist;
+  // when unset, any origin is echoed back for permissive local development.
+  const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && (allowedOrigins.length === 0 || allowedOrigins.includes(origin))) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+
   app.use(express.json());
   app.use((req, res, next) => {
     const startedAt = process.hrtime.bigint();

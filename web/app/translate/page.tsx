@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Translation, useI18n } from "../i18n";
+import { fetchMenuLanguages, translateMenu, MenuLanguage } from "../api-client";
 
 type ChatMessage = {
   id: string;
@@ -36,7 +37,6 @@ type GeneratedImage = {
 type PersistedTranslateState = {
   version: 1;
   targetLanguages: string[];
-  customTargetLanguage: string;
   prompt: string;
   uploadedFile: string;
   imageSummaryOpen: boolean;
@@ -47,43 +47,50 @@ type PersistedTranslateState = {
   messages: ChatMessage[];
 };
 
-const languageOptions = ["English", "Japanese", "Korean", "Spanish", "French", "Arabic", "German", "Italian", "Portuguese", "Thai", "Vietnamese", "Indonesian"];
-const customLanguageOption = "Custom language";
-const maxTargetLanguages = 10;
+const maxTargetLanguages = 5;
 const translateSessionQueryParam = "session";
 const translateSessionStateVersion = 1;
 const translateSessionStoragePrefix = "promolingo:translate-session:";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
 const defaultTranslationPrompt = "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.";
-const starterGeneratedImages: GeneratedImage[] = [
-  {
-    id: "menu-image-1",
-    name: "translated-menu-preview.jpg",
-    size: 1640000,
-    type: "image/jpeg",
-    url: "https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=900&q=85",
-    width: 900,
-    height: 1125
-  }
-];
 
 export default function TranslatePage() {
   const { t } = useI18n();
-  const [targetLanguages, setTargetLanguages] = useState<string[]>([languageOptions[0]]);
-  const [customTargetLanguage, setCustomTargetLanguage] = useState("");
+  const [languageOptions, setLanguageOptions] = useState<MenuLanguage[]>([]);
+  const [targetLanguages, setTargetLanguages] = useState<string[]>([]);
   const [prompt, setPrompt] = useState(defaultTranslationPrompt);
   const [uploadedFile, setUploadedFile] = useState("");
+  const [uploadedImage, setUploadedImage] = useState<File | null>(null);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
   const [pinnedImage, setPinnedImage] = useState<GeneratedImage | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
   const hasRestoredSessionRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchMenuLanguages()
+      .then((languages) => {
+        if (!active || languages.length === 0) {
+          return;
+        }
+        setLanguageOptions(languages);
+        setTargetLanguages((current) => (current.length ? current : [languages[0].code]));
+      })
+      .catch(() => {
+        // Leave the picker empty if the backend is unreachable.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const nextSessionId = ensureTranslateSessionId();
@@ -92,7 +99,6 @@ export default function TranslatePage() {
     const persistedState = readTranslateSessionState(nextSessionId);
     if (persistedState) {
       setTargetLanguages(persistedState.targetLanguages);
-      setCustomTargetLanguage(persistedState.customTargetLanguage);
       setPrompt(persistedState.prompt);
       setUploadedFile(persistedState.uploadedFile);
       setImageSummaryOpen(persistedState.imageSummaryOpen);
@@ -114,7 +120,6 @@ export default function TranslatePage() {
     writeTranslateSessionState(sessionId, {
       version: translateSessionStateVersion,
       targetLanguages,
-      customTargetLanguage,
       prompt,
       uploadedFile,
       imageSummaryOpen,
@@ -126,7 +131,6 @@ export default function TranslatePage() {
     });
   }, [
     chatInput,
-    customTargetLanguage,
     generatedImages,
     imageSummaryOpen,
     messages,
@@ -138,20 +142,9 @@ export default function TranslatePage() {
     uploadedFile
   ]);
 
-  const isCustomLanguageSelected = targetLanguages.includes(customLanguageOption);
-  const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption);
-  const customTargetLanguageList = customTargetLanguage
-    .split(/[,，]/)
-    .map((language) => language.trim())
-    .filter(Boolean);
-  const resolvedTargetLanguages = standardTargetLanguages.concat(isCustomLanguageSelected ? customTargetLanguageList : []);
-  const customTargetLanguageMissing = isCustomLanguageSelected && customTargetLanguageList.length === 0;
-  const targetLanguageLimitExceeded = resolvedTargetLanguages.length > maxTargetLanguages;
-  const customTargetLanguageInvalid = customTargetLanguageMissing || targetLanguageLimitExceeded;
-  const customTargetLanguageError = targetLanguageLimitExceeded
-    ? t.translate.targetLimitError(resolvedTargetLanguages.length, resolvedTargetLanguages.length - maxTargetLanguages, maxTargetLanguages)
-    : t.translate.customMissingError;
-  const canGenerateTranslation = resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
+  const targetLanguageLimitExceeded = targetLanguages.length > maxTargetLanguages;
+  const canGenerateTranslation =
+    targetLanguages.length > 0 && !targetLanguageLimitExceeded && Boolean(uploadedImage);
 
   function toggleTargetLanguage(language: string) {
     setTargetLanguages((current) => {
@@ -171,25 +164,48 @@ export default function TranslatePage() {
     const file = event.target.files?.[0];
     if (file) {
       setUploadedFile(file.name);
+      setUploadedImage(file);
     }
     event.target.value = "";
   }
 
   function removeUploadedImage() {
     setUploadedFile("");
+    setUploadedImage(null);
   }
 
   async function generateTranslation() {
-    if (!canGenerateTranslation) {
+    if (!canGenerateTranslation || !uploadedImage) {
       return;
     }
 
     setIsGenerating(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
-    setGeneratedImages(starterGeneratedImages);
-    setPinnedImage(null);
-    setImageSummaryOpen(false);
-    setIsGenerating(false);
+    setError("");
+
+    try {
+      const response = await translateMenu({
+        image: uploadedImage,
+        targetLanguages
+      });
+
+      const images: GeneratedImage[] = response.results.map((result) => ({
+        id: result.storageKey || crypto.randomUUID(),
+        name: `menu-${result.targetLanguage}.png`,
+        size: 0,
+        type: "image/png",
+        url: result.imageUrl,
+        width: 900,
+        height: 1125
+      }));
+
+      setGeneratedImages(images);
+      setPinnedImage(null);
+      setImageSummaryOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   function refineTranslation() {
@@ -263,47 +279,35 @@ export default function TranslatePage() {
                 <div className="parameter-field">
                   <span className="field-title">{t.translate.targetLanguage}</span>
                   <div className="language-picker" aria-label={t.translate.targetLanguagesAria}>
-                    {[...languageOptions, customLanguageOption].map((language) => (
+                    {languageOptions.map((language) => (
                       <button
-                        className={targetLanguages.includes(language) ? "language-option is-selected" : "language-option"}
+                        className={targetLanguages.includes(language.code) ? "language-option is-selected" : "language-option"}
                         type="button"
-                        key={language}
-                        aria-pressed={targetLanguages.includes(language)}
-                        disabled={!targetLanguages.includes(language) && resolvedTargetLanguages.length >= maxTargetLanguages}
-                        onClick={() => toggleTargetLanguage(language)}
+                        key={language.code}
+                        aria-pressed={targetLanguages.includes(language.code)}
+                        disabled={!targetLanguages.includes(language.code) && targetLanguages.length >= maxTargetLanguages}
+                        onClick={() => toggleTargetLanguage(language.code)}
                       >
-                        {getTargetLanguageLabel(language, t)}
+                        {language.name}
                       </button>
                     ))}
                   </div>
                   <span className={targetLanguageLimitExceeded ? "field-helper field-error" : "field-helper"}>
-                    {t.translate.targetLimit(maxTargetLanguages, resolvedTargetLanguages.length)}
+                    {t.translate.targetLimit(maxTargetLanguages, targetLanguages.length)}
                   </span>
                 </div>
-
-                {isCustomLanguageSelected ? (
-                  <label className="parameter-field">
-                    <span className="field-title">{t.translate.customTargetLanguage}</span>
-                    <input
-                      className={customTargetLanguageInvalid ? "is-invalid" : undefined}
-                      value={customTargetLanguage}
-                      onChange={(event) => setCustomTargetLanguage(event.target.value)}
-                      placeholder={t.translate.customPlaceholder}
-                      aria-invalid={customTargetLanguageInvalid}
-                    />
-                    <span className={customTargetLanguageInvalid ? "field-helper field-error" : "field-helper"}>
-                      {customTargetLanguageInvalid
-                        ? customTargetLanguageError
-                        : t.translate.customHelp}
-                    </span>
-                  </label>
-                ) : null}
 
                 <label className="parameter-field">
                   <span className="field-title">{t.translate.preferences}</span>
                   <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={7} />
                   <span className="field-helper">{t.translate.preferencesHelp}</span>
                 </label>
+
+                {error ? (
+                  <p className="field-helper field-error" role="alert">
+                    {t.common.generationFailed}: {error}
+                  </p>
+                ) : null}
 
                 <div className="translation-sidebar-footer">
                   <button className="primary-button sidebar-generate" type="button" onClick={generateTranslation} disabled={isGenerating || !canGenerateTranslation}>
@@ -543,14 +547,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function getTargetLanguageLabel(language: string, t: Translation) {
-  if (language === customLanguageOption) {
-    return t.translate.customLanguage;
-  }
-
-  return t.translate.languageLabels[language as keyof typeof t.translate.languageLabels] ?? language;
-}
-
 function formatImageDetails(image: GeneratedImage, t: Translation) {
   return `${t.translate.detailRows.fileName}: ${image.name}
 ${t.translate.detailRows.fileSize}: ${formatBytes(image.size)}
@@ -656,8 +652,7 @@ function normalizeTranslateSessionState(value: unknown): PersistedTranslateState
 
   return {
     version: translateSessionStateVersion,
-    targetLanguages: readStringArray(value.targetLanguages, [languageOptions[0]]),
-    customTargetLanguage: readString(value.customTargetLanguage, ""),
+    targetLanguages: readStringArray(value.targetLanguages, []),
     prompt: readString(value.prompt, defaultTranslationPrompt),
     uploadedFile: readString(value.uploadedFile, ""),
     imageSummaryOpen: readBoolean(value.imageSummaryOpen, true),
