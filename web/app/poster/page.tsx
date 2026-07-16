@@ -1,21 +1,29 @@
 "use client";
 
 import {
-  ArrowLeft,
+  Archive,
   Copy,
   Download,
-  ImagePlus,
   Loader2,
-  Maximize2,
-  MessageSquare,
-  Palette,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Send,
   Sparkles,
-  Upload
+  SquarePen,
+  X
 } from "lucide-react";
 import Link from "next/link";
-import { ChangeEvent, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Translation, useI18n } from "../i18n";
+
+type ChatMessage = {
+  id: string;
+  role: "user";
+  text: string;
+};
 
 type PosterResult = {
   id: string;
@@ -27,12 +35,43 @@ type PosterResult = {
   prompt: string;
   imageUrl: string;
   palette: string;
+  name: string;
+  size: number;
+  type: string;
+  width: number;
+  height: number;
 };
 
-type ChatMessage = {
+type PersistedPosterState = {
+  version: 1;
+  restaurantName: string;
+  format: string;
+  style: string;
+  audience: string;
+  palette: string;
+  language: string;
+  headline: string;
+  offer: string;
+  prompt: string;
+  uploadedFile: string;
+  imageSummaryOpen: boolean;
+  results: PosterResult[];
+  pinnedPoster: PosterResult | null;
+  sidebarCollapsed: boolean;
+  chatInput: string;
+  messages: ChatMessage[];
+};
+
+type PosterSessionSummary = {
   id: string;
-  role: "user";
-  text: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type PersistedPosterSessionIndex = {
+  version: 1;
+  sessions: PosterSessionSummary[];
 };
 
 const sampleImages = [
@@ -45,10 +84,18 @@ const posterFormats = ["Square social post", "Story poster", "A4 menu insert", "
 const posterStyles = ["Clean editorial", "Bold launch", "Warm neighborhood", "Premium dining", "Festival menu"];
 const audienceOptions = ["Local diners", "Tourists", "Office lunch crowd", "Family dinner", "Delivery customers"];
 const paletteOptions = ["Brand blue and cyan", "Charcoal and gold", "Fresh green and white", "Tomato red and cream"];
+const posterSessionQueryParam = "session";
+const posterSessionStateVersion = 1;
+const posterSessionStoragePrefix = "promolingo:poster-session:";
+const posterSessionIndexStorageKey = "promolingo:poster-session-index";
+const posterActiveSessionStorageKey = "promolingo:poster-active-session";
+const posterTabSessionStorageKey = "promolingo:poster-tab-session";
+const sessionNameMaxLength = 42;
+const defaultPosterPrompt = "Create a refined restaurant poster with clear dish photography, concise text hierarchy, and enough empty space for a QR code.";
 
 const starterPosters: PosterResult[] = [
   {
-    id: "p1",
+    id: "poster-1",
     title: "Signature Dish Poster",
     format: "Square social post",
     style: "Clean editorial",
@@ -56,10 +103,15 @@ const starterPosters: PosterResult[] = [
     subcopy: "Smoky, tender, and ready for lunch service.",
     prompt: "Close-up food hero, clean typography, visible sauce gloss, balanced white space.",
     imageUrl: sampleImages[0],
-    palette: "Brand blue and cyan"
+    palette: "Brand blue and cyan",
+    name: "signature-dish-poster.jpg",
+    size: 1840000,
+    type: "image/jpeg",
+    width: 900,
+    height: 1125
   },
   {
-    id: "p2",
+    id: "poster-2",
     title: "Weekend Set Menu",
     format: "Story poster",
     style: "Warm neighborhood",
@@ -67,10 +119,15 @@ const starterPosters: PosterResult[] = [
     subcopy: "A polished poster for dine-in dinner traffic.",
     prompt: "Warm lighting, inviting table scene, clear offer block, social story composition.",
     imageUrl: sampleImages[1],
-    palette: "Charcoal and gold"
+    palette: "Charcoal and gold",
+    name: "weekend-set-menu.jpg",
+    size: 2160000,
+    type: "image/jpeg",
+    width: 900,
+    height: 1125
   },
   {
-    id: "p3",
+    id: "poster-3",
     title: "Delivery Banner",
     format: "Delivery banner",
     style: "Bold launch",
@@ -78,7 +135,12 @@ const starterPosters: PosterResult[] = [
     subcopy: "Fast to scan, appetizing, and platform-ready.",
     prompt: "Top-down dish layout, clean background, strong product visibility, compact text.",
     imageUrl: sampleImages[2],
-    palette: "Brand blue and cyan"
+    palette: "Brand blue and cyan",
+    name: "delivery-banner.jpg",
+    size: 1620000,
+    type: "image/jpeg",
+    width: 900,
+    height: 1125
   }
 ];
 
@@ -92,14 +154,158 @@ export default function PosterPage() {
   const [language, setLanguage] = useState("English");
   const [headline, setHeadline] = useState("Charcoal Chicken Rice");
   const [offer, setOffer] = useState("Weekend lunch special");
-  const [prompt, setPrompt] = useState("Create a refined restaurant poster with clear dish photography, concise text hierarchy, and enough empty space for a QR code.");
+  const [prompt, setPrompt] = useState(defaultPosterPrompt);
   const [uploadedFile, setUploadedFile] = useState("");
+  const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [results, setResults] = useState<PosterResult[]>([]);
-  const [selectedResult, setSelectedResult] = useState<PosterResult | null>(null);
+  const [pinnedPoster, setPinnedPoster] = useState<PosterResult | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [copiedId, setCopiedId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sessionId, setSessionId] = useState("");
+  const [sessionSummaries, setSessionSummaries] = useState<PosterSessionSummary[]>([]);
+  const [sessionsExpanded, setSessionsExpanded] = useState(false);
+  const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
+  const sessionBarRef = useRef<HTMLDivElement | null>(null);
+  const hasRestoredSessionRef = useRef(false);
+
+  useEffect(() => {
+    const nextSessionId = ensurePosterSessionId();
+    const persistedState = readPosterSessionState(nextSessionId);
+    const initialState = persistedState ?? getDefaultPosterSessionState();
+    applyPosterSessionState(initialState);
+
+    const sessionName = buildPosterSessionName(initialState.uploadedFile, initialState.format, t);
+    const now = Date.now();
+    const nextSessionSummaries = ensurePosterSessionSummary(readPosterSessionIndex(), {
+      id: nextSessionId,
+      name: sessionName,
+      createdAt: now,
+      updatedAt: now
+    });
+
+    setSessionSummaries(nextSessionSummaries);
+    writePosterSessionIndex(nextSessionSummaries);
+    setSessionId(nextSessionId);
+    hasRestoredSessionRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!sessionId || !hasRestoredSessionRef.current) {
+      return;
+    }
+
+    const nextState = {
+      version: posterSessionStateVersion,
+      restaurantName,
+      format,
+      style,
+      audience,
+      palette,
+      language,
+      headline,
+      offer,
+      prompt,
+      uploadedFile,
+      imageSummaryOpen,
+      results,
+      pinnedPoster,
+      sidebarCollapsed,
+      chatInput,
+      messages
+    } satisfies PersistedPosterState;
+
+    const sessionName = buildPosterSessionName(uploadedFile, format, t);
+    writePosterSessionState(sessionId, nextState);
+    setSessionSummaries((current) => {
+      const currentSession = current.find((session) => session.id === sessionId);
+      const nextSessionSummaries = upsertPosterSessionSummary(current, {
+        id: sessionId,
+        name: sessionName,
+        createdAt: currentSession?.createdAt ?? Date.now(),
+        updatedAt: Date.now()
+      });
+
+      writePosterSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
+    });
+  }, [
+    audience,
+    chatInput,
+    format,
+    headline,
+    imageSummaryOpen,
+    language,
+    messages,
+    offer,
+    palette,
+    pinnedPoster,
+    prompt,
+    restaurantName,
+    results,
+    sessionId,
+    sidebarCollapsed,
+    style,
+    t,
+    uploadedFile
+  ]);
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => {
+      setRelativeTimeNow(Date.now());
+    }, 30000);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionsExpanded) {
+      return;
+    }
+
+    function closeSessionsOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+
+      if (!(target instanceof Node) || sessionBarRef.current?.contains(target)) {
+        return;
+      }
+
+      setSessionsExpanded(false);
+    }
+
+    document.addEventListener("pointerdown", closeSessionsOnOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeSessionsOnOutsideClick);
+    };
+  }, [sessionsExpanded]);
+
+  const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
+  const currentSessionName = currentSessionSummary?.name ?? buildPosterSessionName(uploadedFile, format, t);
+
+  function applyPosterSessionState(state: PersistedPosterState) {
+    setRestaurantName(state.restaurantName);
+    setFormat(state.format);
+    setStyle(state.style);
+    setAudience(state.audience);
+    setPalette(state.palette);
+    setLanguage(state.language);
+    setHeadline(state.headline);
+    setOffer(state.offer);
+    setPrompt(state.prompt);
+    setUploadedFile(state.uploadedFile);
+    setImageSummaryOpen(state.imageSummaryOpen);
+    setResults(state.results);
+    setPinnedPoster(state.pinnedPoster);
+    setSidebarCollapsed(state.sidebarCollapsed);
+    setChatInput(state.chatInput);
+    setMessages(state.messages);
+  }
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -109,20 +315,27 @@ export default function PosterPage() {
     event.target.value = "";
   }
 
+  function removeUploadedImage() {
+    setUploadedFile("");
+  }
+
   async function generatePosters() {
     setIsGenerating(true);
     await new Promise((resolve) => window.setTimeout(resolve, 700));
     setResults(
       starterPosters.map((poster, index) => ({
         ...poster,
+        id: `${poster.id}-${Date.now()}`,
         format: index === 0 ? format : poster.format,
         style: index === 0 ? style : poster.style,
         headline: index === 0 ? headline : poster.headline,
         subcopy: index === 0 ? offer : poster.subcopy,
-        prompt: `${prompt} Target audience: ${audience}. Output language: ${language}.`,
+        prompt: `${prompt} Target audience: ${audience}. Output language: ${language}. Restaurant: ${restaurantName}.`,
         palette: index === 0 ? palette : poster.palette
       }))
     );
+    setPinnedPoster(null);
+    setImageSummaryOpen(false);
     setIsGenerating(false);
   }
 
@@ -131,6 +344,7 @@ export default function PosterPage() {
     if (!message || results.length === 0) {
       return;
     }
+
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: "user", text: message }
@@ -152,145 +366,295 @@ export default function PosterPage() {
     window.setTimeout(() => setCopiedId(""), 1400);
   }
 
+  function togglePinnedPoster(poster: PosterResult) {
+    if (pinnedPoster?.id === poster.id && imageSummaryOpen) {
+      setImageSummaryOpen(false);
+      return;
+    }
+
+    setPinnedPoster(poster);
+    setImageSummaryOpen(true);
+  }
+
+  function createNewSession() {
+    const nextSessionId = createPosterSessionId();
+    const nextState = getDefaultPosterSessionState();
+    const now = Date.now();
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildPosterSessionName(nextState.uploadedFile, nextState.format, t),
+      createdAt: now,
+      updatedAt: now
+    };
+    const nextSessionSummaries = upsertPosterSessionSummary(sessionSummaries, nextSessionSummary);
+
+    applyPosterSessionState(nextState);
+    setSessionSummaries(nextSessionSummaries);
+    writePosterSessionIndex(nextSessionSummaries);
+    writePosterSessionState(nextSessionId, nextState);
+    writeActivePosterSessionId(nextSessionId);
+    replacePosterSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+    setSessionsExpanded(false);
+  }
+
+  function switchSession(nextSessionId: string) {
+    if (!nextSessionId || nextSessionId === sessionId) {
+      return;
+    }
+
+    const persistedState = readPosterSessionState(nextSessionId) ?? getDefaultPosterSessionState();
+    applyPosterSessionState(persistedState);
+    writeActivePosterSessionId(nextSessionId);
+    replacePosterSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+    setSessionsExpanded(false);
+  }
+
+  function archiveSession(archivedSessionId: string) {
+    const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
+    writePosterSessionIndex(nextSessionSummaries);
+
+    if (archivedSessionId !== sessionId) {
+      setSessionSummaries(nextSessionSummaries);
+      return;
+    }
+
+    const fallbackSession = nextSessionSummaries[0];
+
+    if (fallbackSession) {
+      setSessionSummaries(nextSessionSummaries);
+      switchSession(fallbackSession.id);
+      return;
+    }
+
+    const nextSessionId = createPosterSessionId();
+    const nextState = getDefaultPosterSessionState();
+    const now = Date.now();
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildPosterSessionName(nextState.uploadedFile, nextState.format, t),
+      createdAt: now,
+      updatedAt: now
+    };
+
+    applyPosterSessionState(nextState);
+    setSessionSummaries([nextSessionSummary]);
+    writePosterSessionIndex([nextSessionSummary]);
+    writePosterSessionState(nextSessionId, nextState);
+    writeActivePosterSessionId(nextSessionId);
+    replacePosterSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+  }
+
   return (
-    <main className="app-frame workspace-page">
+    <main className={sidebarCollapsed ? "app-frame workspace-page translate-page poster-page sidebar-collapsed-page" : "app-frame workspace-page translate-page poster-page"}>
       <WorkspaceHeader active="poster" />
 
-      <section className="workspace-heading">
-        <Link className="back-link" href="/">
-          <ArrowLeft size={16} aria-hidden="true" />
-          {t.poster.backHome}
-        </Link>
-        <div>
-          <p className="eyebrow">{t.poster.eyebrow}</p>
-          <h1>{t.poster.title}</h1>
-        </div>
-        <button className="primary-button" type="button" onClick={generatePosters} disabled={isGenerating}>
-          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
-          {isGenerating ? t.poster.generating : t.poster.generate}
-        </button>
-      </section>
+      <section className={sidebarCollapsed ? "tool-layout translate-tool-layout sidebar-collapsed" : "tool-layout translate-tool-layout"}>
+        <aside className={sidebarCollapsed ? "translation-sidebar is-collapsed" : "translation-sidebar"} aria-label={t.poster.ariaParameters}>
+          {sidebarCollapsed ? (
+            <button
+              className="sidebar-toggle"
+              type="button"
+              aria-label={t.poster.expandParameters}
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => setSidebarCollapsed((current) => !current)}
+            >
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="translation-sidebar-body">
+              <div
+                className={sessionsExpanded ? "translation-session-bar is-expanded" : "translation-session-bar"}
+                aria-label={t.poster.sessionLabel}
+                ref={sessionBarRef}
+              >
+                <div className="translation-session-topline">
+                  <button
+                    className="session-menu-button"
+                    type="button"
+                    aria-label={sessionsExpanded ? t.poster.collapseParameters : t.poster.switchSession}
+                    aria-expanded={sessionsExpanded}
+                    onClick={() => setSessionsExpanded((current) => !current)}
+                  >
+                    <Menu size={19} aria-hidden="true" />
+                  </button>
+                  <div className="translation-session-current">
+                    <span>{currentSessionName}</span>
+                    {currentSessionSummary ? <small>{formatSessionTime(currentSessionSummary.createdAt, relativeTimeNow)}</small> : null}
+                  </div>
+                  <button className="session-new-button" type="button" onClick={createNewSession} aria-label={t.poster.newSession}>
+                    <SquarePen size={17} aria-hidden="true" />
+                    <span>{t.common.new}</span>
+                  </button>
+                </div>
+                {sessionsExpanded ? (
+                  <div className="translation-session-list" role="listbox" aria-label={t.poster.switchSession}>
+                    {sessionSummaries.map((session) => (
+                      <div className={session.id === sessionId ? "translation-session-item is-active" : "translation-session-item"} key={session.id}>
+                        <button className="translation-session-switch" type="button" onClick={() => switchSession(session.id)}>
+                          <span>{session.name}</span>
+                          <small>{formatSessionTime(session.createdAt, relativeTimeNow)}</small>
+                        </button>
+                        <button
+                          className="session-archive-button"
+                          type="button"
+                          aria-label={`${t.poster.archiveSession}: ${session.name}`}
+                          title={t.common.archive}
+                          onClick={() => archiveSession(session.id)}
+                        >
+                          <Archive size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
 
-      <section className="tool-layout poster-tool-layout">
-        <aside className="parameter-stack" aria-label={t.poster.ariaParameters}>
-          <details className="parameter-panel" open>
-            <summary>
-              <span>
-                <ImagePlus size={16} aria-hidden="true" />
-                {t.poster.campaignInput}
-              </span>
-            </summary>
-            <label>
-              {t.poster.restaurantName}
-              <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} />
-            </label>
-            <label>
-              {t.poster.posterHeadline}
-              <input value={headline} onChange={(event) => setHeadline(event.target.value)} />
-            </label>
-            <label>
-              {t.poster.offer}
-              <input value={offer} onChange={(event) => setOffer(event.target.value)} />
-            </label>
-            <label className="upload-inline">
-              <Upload size={16} aria-hidden="true" />
-              <span>{uploadedFile || t.poster.uploadImage}</span>
-              <input type="file" accept="image/*" onChange={handleUpload} />
-            </label>
-          </details>
+              <div className="sidebar-section-heading">
+                <div className="sidebar-title-row">
+                  <h2>{t.poster.setupTitle}</h2>
+                  <button
+                    className="sidebar-toggle"
+                    type="button"
+                    aria-label={t.poster.collapseParameters}
+                    aria-expanded={!sidebarCollapsed}
+                    onClick={() => setSidebarCollapsed((current) => !current)}
+                  >
+                    <PanelLeftClose size={18} aria-hidden="true" />
+                  </button>
+                </div>
+                <p>{t.poster.setupDescription}</p>
+              </div>
 
-          <details className="parameter-panel" open>
-            <summary>
-              <span>
-                <Palette size={16} aria-hidden="true" />
-                {t.poster.visualControls}
-              </span>
-            </summary>
-            <div className="field-grid two">
-              <label>
-                {t.poster.format}
-                <select value={format} onChange={(event) => setFormat(event.target.value)}>
-                  {posterFormats.map((option) => (
-                    <option value={option} key={option}>{t.poster.options.formats[option as keyof typeof t.poster.options.formats]}</option>
+              <div className="parameter-field">
+                <span className="field-title">{t.poster.uploadImage}</span>
+                <div className={uploadedFile ? "upload-control has-uploaded-file" : "upload-control"}>
+                  <label className="upload-inline upload-button">
+                    <span>{uploadedFile || t.poster.uploadImage}</span>
+                    <input type="file" accept="image/*" onChange={handleUpload} />
+                  </label>
+                  {uploadedFile ? (
+                    <button className="upload-clear-button" type="button" aria-label={t.poster.removeUploadedImage} onClick={removeUploadedImage}>
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+                <p className="field-helper">{t.poster.uploadHelp}</p>
+              </div>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.restaurantName}</span>
+                <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} />
+                <span className="field-helper">{t.poster.restaurantNameHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.posterHeadline}</span>
+                <input value={headline} onChange={(event) => setHeadline(event.target.value)} />
+                <span className="field-helper">{t.poster.headlineHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.offer}</span>
+                <input value={offer} onChange={(event) => setOffer(event.target.value)} />
+                <span className="field-helper">{t.poster.offerHelp}</span>
+              </label>
+
+              <div className="field-grid two">
+                <label className="parameter-field">
+                  <span className="field-title">{t.poster.format}</span>
+                  <select value={format} onChange={(event) => setFormat(event.target.value)}>
+                    {posterFormats.map((option) => (
+                      <option value={option} key={option}>{t.poster.options.formats[option as keyof typeof t.poster.options.formats]}</option>
+                    ))}
+                  </select>
+                  <span className="field-helper">{t.poster.formatHelp}</span>
+                </label>
+                <label className="parameter-field">
+                  <span className="field-title">{t.poster.style}</span>
+                  <select value={style} onChange={(event) => setStyle(event.target.value)}>
+                    {posterStyles.map((option) => (
+                      <option value={option} key={option}>{t.poster.options.styles[option as keyof typeof t.poster.options.styles]}</option>
+                    ))}
+                  </select>
+                  <span className="field-helper">{t.poster.styleHelp}</span>
+                </label>
+              </div>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.audience}</span>
+                <select value={audience} onChange={(event) => setAudience(event.target.value)}>
+                  {audienceOptions.map((option) => (
+                    <option value={option} key={option}>{t.poster.options.audiences[option as keyof typeof t.poster.options.audiences]}</option>
                   ))}
                 </select>
+                <span className="field-helper">{t.poster.audienceHelp}</span>
               </label>
-              <label>
-                {t.poster.style}
-                <select value={style} onChange={(event) => setStyle(event.target.value)}>
-                  {posterStyles.map((option) => (
-                    <option value={option} key={option}>{t.poster.options.styles[option as keyof typeof t.poster.options.styles]}</option>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.palette}</span>
+                <select value={palette} onChange={(event) => setPalette(event.target.value)}>
+                  {paletteOptions.map((option) => (
+                    <option value={option} key={option}>{t.poster.options.palettes[option as keyof typeof t.poster.options.palettes]}</option>
                   ))}
                 </select>
+                <span className="field-helper">{t.poster.paletteHelp}</span>
               </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.outputLanguage}</span>
+                <input value={language} onChange={(event) => setLanguage(event.target.value)} />
+                <span className="field-helper">{t.poster.outputLanguageHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.poster.creativeDirection}</span>
+                <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={5} />
+                <span className="field-helper">{t.poster.creativeDirectionHelp}</span>
+              </label>
+
+              <div className="translation-sidebar-footer">
+                <button className="primary-button sidebar-generate" type="button" onClick={generatePosters} disabled={isGenerating}>
+                  {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+                  {isGenerating ? t.poster.generating : t.poster.generate}
+                </button>
+              </div>
             </div>
-            <label>
-              {t.poster.audience}
-              <select value={audience} onChange={(event) => setAudience(event.target.value)}>
-                {audienceOptions.map((option) => (
-                  <option value={option} key={option}>{t.poster.options.audiences[option as keyof typeof t.poster.options.audiences]}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t.poster.palette}
-              <select value={palette} onChange={(event) => setPalette(event.target.value)}>
-                {paletteOptions.map((option) => (
-                  <option value={option} key={option}>{t.poster.options.palettes[option as keyof typeof t.poster.options.palettes]}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t.poster.outputLanguage}
-              <input value={language} onChange={(event) => setLanguage(event.target.value)} />
-            </label>
-          </details>
-
-          <details className="parameter-panel" open>
-            <summary>
-              <span>
-                <MessageSquare size={16} aria-hidden="true" />
-                {t.poster.creativeBrief}
-              </span>
-            </summary>
-            <label>
-              {t.poster.creativeDirection}
-              <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={6} />
-            </label>
-          </details>
+          )}
         </aside>
 
-        <PosterChatPanel
-          messages={messages}
-          value={chatInput}
-          onChange={setChatInput}
-          onSend={refinePosters}
-          disabled={!results.length}
-          results={results}
-          copiedId={copiedId}
-          onCopy={copyText}
-          onOpen={setSelectedResult}
-          t={t}
-        />
+        <section
+          className={pinnedPoster && imageSummaryOpen ? "conversation-shell has-image-summary is-summary-open" : "conversation-shell"}
+          aria-label={t.poster.ariaConversation}
+        >
+          {pinnedPoster ? (
+            <button
+              className="image-summary-toggle"
+              type="button"
+              aria-label={imageSummaryOpen ? t.poster.hideDetails : t.poster.showDetails}
+              aria-expanded={imageSummaryOpen}
+              onClick={() => setImageSummaryOpen((current) => !current)}
+            >
+              {imageSummaryOpen ? <PanelRightClose size={17} aria-hidden="true" /> : <PanelRightOpen size={17} aria-hidden="true" />}
+            </button>
+          ) : null}
+          <PosterChatWorkspace
+            messages={messages}
+            value={chatInput}
+            onChange={setChatInput}
+            onSend={refinePosters}
+            disabled={!results.length}
+            results={results}
+            onPinPoster={togglePinnedPoster}
+            copiedId={copiedId}
+            onCopy={copyText}
+            t={t}
+          />
+          {pinnedPoster && imageSummaryOpen ? <PosterSummaryPanel poster={pinnedPoster} t={t} /> : null}
+        </section>
       </section>
-
-      {selectedResult ? (
-        <ResultModal title={selectedResult.title} onClose={() => setSelectedResult(null)}>
-          <PosterPreview poster={selectedResult} large />
-          <div className="modal-copy">
-            <div className="button-row">
-              <button className="primary-button" type="button" onClick={() => copyText(selectedResult.imageUrl, selectedResult.id)}>
-                <Copy size={15} aria-hidden="true" />
-                {copiedId === selectedResult.id ? t.common.copied : t.common.copy}
-              </button>
-              <a className="ghost-button" href={selectedResult.imageUrl} download={`${selectedResult.id}.jpg`}>
-                <Download size={15} aria-hidden="true" />
-                {t.common.download}
-              </a>
-            </div>
-          </div>
-        </ResultModal>
-      ) : null}
     </main>
   );
 }
@@ -318,10 +682,10 @@ function WorkspaceHeader({ active }: { active: "translate" | "poster" }) {
   );
 }
 
-function PosterPreview({ poster, large = false }: { poster: PosterResult; large?: boolean }) {
+function PosterPreview({ poster }: { poster: PosterResult }) {
   return (
-    <div className={large ? "poster-preview large" : "poster-preview"}>
-      <img src={poster.imageUrl} alt={poster.title} />
+    <div className="poster-preview">
+      <img src={poster.imageUrl} alt="" />
       <div className="poster-overlay">
         <span>{poster.style}</span>
         <h4>{poster.headline}</h4>
@@ -331,16 +695,16 @@ function PosterPreview({ poster, large = false }: { poster: PosterResult; large?
   );
 }
 
-function PosterChatPanel({
+function PosterChatWorkspace({
   messages,
   value,
   onChange,
   onSend,
   disabled,
   results,
+  onPinPoster,
   copiedId,
   onCopy,
-  onOpen,
   t
 }: {
   messages: ChatMessage[];
@@ -349,39 +713,42 @@ function PosterChatPanel({
   onSend: () => void;
   disabled: boolean;
   results: PosterResult[];
+  onPinPoster: (poster: PosterResult) => void;
   copiedId: string;
   onCopy: (text: string, id: string) => Promise<void>;
-  onOpen: (poster: PosterResult) => void;
   t: Translation;
 }) {
-  return (
-    <section className="poster-chat-panel" aria-label={t.poster.ariaConversation}>
-      <div className="poster-chat-thread">
-        {messages.map((message) => (
-          <div className="conversation-row user" key={message.id}>
-            <div className="chat-avatar">U</div>
-            <div className="chat-bubble">{message.text}</div>
-          </div>
-        ))}
+  const outputRefs = useRef<Record<string, HTMLElement | null>>({});
 
+  function jumpToOutput(id: string) {
+    outputRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  return (
+    <div className="conversation-panel">
+      {results.length ? <PosterOutputNavigator outputs={results} onJump={jumpToOutput} t={t} /> : null}
+      <div className="conversation-thread">
         {results.length ? (
-          <div className="poster-output-stack">
+          <div className="generated-image-stack">
             {results.map((poster) => (
-              <article className="poster-output-message" key={poster.id}>
-                <div className="poster-output-marker" aria-hidden="true" />
-                <div className="poster-output-card">
-                  <button className="poster-output-open" type="button" onClick={() => onOpen(poster)} aria-label={t.poster.openPoster(poster.title)}>
+              <article
+                className="generated-image-message"
+                id={`output-${poster.id}`}
+                key={poster.id}
+                ref={(node) => {
+                  outputRefs.current[poster.id] = node;
+                }}
+              >
+                <div className="generated-image-card poster-generated-card">
+                  <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
                     <PosterPreview poster={poster} />
                   </button>
-                  <div className="poster-output-actions">
-                    <button className="ghost-button compact icon-button" type="button" onClick={() => onOpen(poster)} aria-label={t.poster.openPoster(poster.title)}>
-                      <Maximize2 size={14} aria-hidden="true" />
-                    </button>
+                  <div className="generated-image-actions">
                     <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
                       <Copy size={14} aria-hidden="true" />
                       <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
                     </button>
-                    <a className="ghost-button compact icon-button" href={poster.imageUrl} download={`${poster.id}.jpg`} aria-label={t.poster.downloadPoster(poster.title)}>
+                    <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
                       <Download size={14} aria-hidden="true" />
                     </a>
                   </div>
@@ -389,11 +756,25 @@ function PosterChatPanel({
               </article>
             ))}
           </div>
-        ) : (
-          <EmptyResult icon={<Sparkles size={24} aria-hidden="true" />} title={t.poster.emptyTitle} text={t.poster.emptyText} />
-        )}
+        ) : null}
+
+        {messages.map((message) => (
+          <div className="conversation-row user" key={message.id}>
+            <div className="chat-avatar">U</div>
+            <div className="chat-bubble">{message.text}</div>
+          </div>
+        ))}
+
+        {!results.length ? (
+          <div className="conversation-empty">
+            <Sparkles size={24} aria-hidden="true" />
+            <h3>{t.poster.emptyTitle}</h3>
+            <p>{t.poster.emptyText}</p>
+          </div>
+        ) : null}
       </div>
-      <div className="poster-chat-compose">
+
+      <div className="conversation-composer">
         <textarea
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -403,7 +784,7 @@ function PosterChatPanel({
               onSend();
             }
           }}
-          placeholder={t.poster.composerPlaceholder}
+          placeholder={disabled ? t.poster.composerBeforeGenerate : t.poster.composerPlaceholder}
           rows={3}
           disabled={disabled}
         />
@@ -412,34 +793,396 @@ function PosterChatPanel({
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
-    </section>
-  );
-}
-
-function EmptyResult({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
-  return (
-    <div className="empty-result">
-      <div className="empty-icon">{icon}</div>
-      <h3>{title}</h3>
-      <p>{text}</p>
     </div>
   );
 }
 
-function ResultModal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
-  const { t } = useI18n();
-
+function PosterOutputNavigator({ outputs, onJump, t }: { outputs: PosterResult[]; onJump: (id: string) => void; t: Translation }) {
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="modal-panel poster-modal">
-        <div className="modal-header">
-          <h2>{title}</h2>
-          <button className="ghost-button compact" type="button" onClick={onClose}>
-            {t.common.close}
+    <nav className="output-navigator" aria-label={t.poster.outputNavigation}>
+      <div className="output-navigator-track">
+        {outputs.map((output, index) => (
+          <button
+            className="output-navigator-item"
+            type="button"
+            key={output.id}
+            style={{ aspectRatio: `${output.width} / ${output.height}` }}
+            onClick={() => onJump(output.id)}
+            aria-label={t.poster.goToOutput(index + 1)}
+          >
+            <img src={output.imageUrl} alt="" />
           </button>
-        </div>
-        {children}
+        ))}
       </div>
+    </nav>
+  );
+}
+
+function PosterSummaryPanel({ poster, t }: { poster: PosterResult; t: Translation }) {
+  return (
+    <aside className="image-summary-panel" aria-label={t.poster.detailsLabel}>
+      <div className="image-summary-header">
+        <div>
+          <p className="eyebrow">{t.poster.pinnedPoster}</p>
+          <h2>{t.poster.posterDetails}</h2>
+        </div>
+      </div>
+
+      <div className="image-detail-list">
+        <DetailRow label={t.translate.detailRows.fileName} value={poster.name} />
+        <DetailRow label={t.translate.detailRows.fileSize} value={formatBytes(poster.size)} />
+        <DetailRow label={t.translate.detailRows.type} value={poster.type} />
+        <DetailRow label={t.translate.detailRows.resolution} value={`${poster.width} x ${poster.height}px`} />
+        <DetailRow label={t.poster.format} value={poster.format} />
+        <DetailRow label={t.poster.style} value={poster.style} />
+      </div>
+    </aside>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="image-detail-row">
+      <span>{label}</span>
+      <strong>{value}</strong>
     </div>
   );
+}
+
+function getDefaultPosterSessionState(): PersistedPosterState {
+  return {
+    version: posterSessionStateVersion,
+    restaurantName: "Lotus Table",
+    format: posterFormats[0],
+    style: posterStyles[0],
+    audience: audienceOptions[0],
+    palette: paletteOptions[0],
+    language: "English",
+    headline: "Charcoal Chicken Rice",
+    offer: "Weekend lunch special",
+    prompt: defaultPosterPrompt,
+    uploadedFile: "",
+    imageSummaryOpen: true,
+    results: [],
+    pinnedPoster: null,
+    sidebarCollapsed: false,
+    chatInput: "",
+    messages: []
+  };
+}
+
+function ensurePosterSessionId() {
+  const url = new URL(window.location.href);
+  const existingSessionId = url.searchParams.get(posterSessionQueryParam);
+
+  if (existingSessionId) {
+    writeActivePosterSessionId(existingSessionId);
+    return existingSessionId;
+  }
+
+  const nextSessionId = readActivePosterSessionId() ?? createPosterSessionId();
+  url.searchParams.set(posterSessionQueryParam, nextSessionId);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  writeActivePosterSessionId(nextSessionId);
+  return nextSessionId;
+}
+
+function createPosterSessionId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function replacePosterSessionUrl(sessionId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set(posterSessionQueryParam, sessionId);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function readActivePosterSessionId() {
+  return readStoredPosterSessionId(window.sessionStorage, posterTabSessionStorageKey) ?? readStoredPosterSessionId(window.localStorage, posterActiveSessionStorageKey);
+}
+
+function readStoredPosterSessionId(storage: Storage, key: string) {
+  try {
+    const storedSessionId = storage.getItem(key);
+    return storedSessionId || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActivePosterSessionId(nextSessionId: string) {
+  try {
+    window.sessionStorage.setItem(posterTabSessionStorageKey, nextSessionId);
+  } catch {
+    // The URL remains the source of truth when storage is unavailable.
+  }
+
+  try {
+    window.localStorage.setItem(posterActiveSessionStorageKey, nextSessionId);
+  } catch {
+    // A full localStorage should not break the workspace.
+  }
+}
+
+function getPosterSessionStorageKey(nextSessionId: string) {
+  return `${posterSessionStoragePrefix}${nextSessionId}`;
+}
+
+function readPosterSessionState(nextSessionId: string) {
+  try {
+    const rawState = window.localStorage.getItem(getPosterSessionStorageKey(nextSessionId));
+
+    if (!rawState) {
+      return null;
+    }
+
+    return normalizePosterSessionState(JSON.parse(rawState));
+  } catch {
+    return null;
+  }
+}
+
+function writePosterSessionState(nextSessionId: string, state: PersistedPosterState) {
+  try {
+    writeActivePosterSessionId(nextSessionId);
+    window.localStorage.setItem(getPosterSessionStorageKey(nextSessionId), JSON.stringify(state));
+  } catch {
+    // A full localStorage should not break the workspace.
+  }
+}
+
+function readPosterSessionIndex() {
+  try {
+    const rawIndex = window.localStorage.getItem(posterSessionIndexStorageKey);
+
+    if (!rawIndex) {
+      return [];
+    }
+
+    return normalizePosterSessionIndex(JSON.parse(rawIndex)).sessions;
+  } catch {
+    return [];
+  }
+}
+
+function writePosterSessionIndex(sessions: PosterSessionSummary[]) {
+  const index: PersistedPosterSessionIndex = {
+    version: posterSessionStateVersion,
+    sessions
+  };
+
+  try {
+    window.localStorage.setItem(posterSessionIndexStorageKey, JSON.stringify(index));
+  } catch {
+    // Session switching can still work through the active URL.
+  }
+}
+
+function normalizePosterSessionIndex(value: unknown): PersistedPosterSessionIndex {
+  if (!isRecord(value) || value.version !== posterSessionStateVersion || !Array.isArray(value.sessions)) {
+    return { version: posterSessionStateVersion, sessions: [] };
+  }
+
+  return {
+    version: posterSessionStateVersion,
+    sessions: value.sessions.flatMap((session): PosterSessionSummary[] => {
+      if (!isRecord(session) || typeof session.id !== "string" || typeof session.name !== "string" || typeof session.updatedAt !== "number") {
+        return [];
+      }
+
+      return [{
+        id: session.id,
+        name: session.name,
+        createdAt: typeof session.createdAt === "number" ? session.createdAt : session.updatedAt,
+        updatedAt: session.updatedAt
+      }];
+    })
+  };
+}
+
+function ensurePosterSessionSummary(sessions: PosterSessionSummary[], summary: PosterSessionSummary) {
+  if (sessions.some((session) => session.id === summary.id)) {
+    return sessions;
+  }
+
+  return upsertPosterSessionSummary(sessions, summary);
+}
+
+function upsertPosterSessionSummary(sessions: PosterSessionSummary[], summary: PosterSessionSummary) {
+  return [
+    summary,
+    ...sessions.filter((session) => session.id !== summary.id)
+  ]
+    .sort((first, second) => second.updatedAt - first.updatedAt)
+    .slice(0, 24);
+}
+
+function buildPosterSessionName(uploadedFile: string, format: string, t: Translation) {
+  const imagePart = truncateText(getFileNameStem(uploadedFile) || t.poster.untitledSession, 22);
+  const formatPart = truncateText(format, 18);
+
+  return truncateText(`${imagePart} · ${formatPart}`, sessionNameMaxLength);
+}
+
+function normalizePosterSessionState(value: unknown): PersistedPosterState | null {
+  if (!isRecord(value) || value.version !== posterSessionStateVersion) {
+    return null;
+  }
+
+  const fallback = getDefaultPosterSessionState();
+
+  return {
+    version: posterSessionStateVersion,
+    restaurantName: readString(value.restaurantName, fallback.restaurantName),
+    format: readString(value.format, fallback.format),
+    style: readString(value.style, fallback.style),
+    audience: readString(value.audience, fallback.audience),
+    palette: readString(value.palette, fallback.palette),
+    language: readString(value.language, fallback.language),
+    headline: readString(value.headline, fallback.headline),
+    offer: readString(value.offer, fallback.offer),
+    prompt: readString(value.prompt, fallback.prompt),
+    uploadedFile: readString(value.uploadedFile, ""),
+    imageSummaryOpen: readBoolean(value.imageSummaryOpen, true),
+    results: readPosterResults(value.results),
+    pinnedPoster: readPosterResult(value.pinnedPoster),
+    sidebarCollapsed: readBoolean(value.sidebarCollapsed, false),
+    chatInput: readString(value.chatInput, ""),
+    messages: readChatMessages(value.messages)
+  };
+}
+
+function readPosterResults(value: unknown): PosterResult[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.flatMap((item): PosterResult[] => {
+    const poster = readPosterResult(item);
+    return poster ? [poster] : [];
+  });
+}
+
+function readPosterResult(value: unknown): PosterResult | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  if (
+    typeof value.id !== "string" ||
+    typeof value.title !== "string" ||
+    typeof value.format !== "string" ||
+    typeof value.style !== "string" ||
+    typeof value.headline !== "string" ||
+    typeof value.subcopy !== "string" ||
+    typeof value.prompt !== "string" ||
+    typeof value.imageUrl !== "string" ||
+    typeof value.palette !== "string" ||
+    typeof value.name !== "string" ||
+    typeof value.size !== "number" ||
+    typeof value.type !== "string" ||
+    typeof value.width !== "number" ||
+    typeof value.height !== "number"
+  ) {
+    return null;
+  }
+
+  return {
+    id: value.id,
+    title: value.title,
+    format: value.format,
+    style: value.style,
+    headline: value.headline,
+    subcopy: value.subcopy,
+    prompt: value.prompt,
+    imageUrl: value.imageUrl,
+    palette: value.palette,
+    name: value.name,
+    size: value.size,
+    type: value.type,
+    width: value.width,
+    height: value.height
+  };
+}
+
+function readChatMessages(value: unknown): ChatMessage[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.flatMap((item): ChatMessage[] => {
+    if (!isRecord(item) || typeof item.id !== "string" || typeof item.text !== "string" || item.role !== "user") {
+      return [];
+    }
+
+    return [{ id: item.id, role: item.role, text: item.text }];
+  });
+}
+
+function readString(value: unknown, fallback: string) {
+  return typeof value === "string" ? value : fallback;
+}
+
+function readBoolean(value: unknown, fallback: boolean) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function getFileNameStem(fileName: string) {
+  const normalizedFileName = fileName.trim();
+
+  if (!normalizedFileName) {
+    return "";
+  }
+
+  const lastDotIndex = normalizedFileName.lastIndexOf(".");
+  return lastDotIndex > 0 ? normalizedFileName.slice(0, lastDotIndex) : normalizedFileName;
+}
+
+function truncateText(value: string, maxLength: number) {
+  const characters = Array.from(value.trim());
+
+  if (characters.length <= maxLength) {
+    return value.trim();
+  }
+
+  return `${characters.slice(0, Math.max(0, maxLength - 1)).join("")}...`;
+}
+
+function formatSessionTime(timestamp: number, now: number) {
+  const diffInSeconds = Math.max(0, Math.round((now - timestamp) / 1000));
+
+  if (diffInSeconds < 60) {
+    return "Just now";
+  }
+
+  const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const units = [
+    { unit: "year", seconds: 31536000 },
+    { unit: "month", seconds: 2592000 },
+    { unit: "day", seconds: 86400 },
+    { unit: "hour", seconds: 3600 },
+    { unit: "minute", seconds: 60 }
+  ] as const;
+  const match = units.find((item) => diffInSeconds >= item.seconds) ?? units[units.length - 1];
+
+  return relativeTimeFormatter.format(-Math.floor(diffInSeconds / match.seconds), match.unit);
+}
+
+function formatBytes(bytes: number) {
+  if (bytes === 0) {
+    return "0 B";
+  }
+
+  const units = ["B", "KB", "MB", "GB"];
+  const unitIndex = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const value = bytes / 1024 ** unitIndex;
+  return `${value.toFixed(value >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }

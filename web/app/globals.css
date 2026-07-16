@@ -1374,6 +1374,19 @@ textarea.is-invalid:focus {
   width: 100%;
 }
 
+.generated-image-open .poster-preview {
+  border-radius: var(--radius-md);
+  width: 100%;
+}
+
+.poster-generated-card .poster-preview {
+  min-height: 0;
+}
+
+.poster-generated-card .poster-overlay {
+  pointer-events: none;
+}
+
 .generated-image-actions {
   display: flex;
   gap: 7px;
