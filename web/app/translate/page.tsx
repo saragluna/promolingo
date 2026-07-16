@@ -4,7 +4,6 @@ import {
   Archive,
   Copy,
   Download,
-  Image as ImageIcon,
   Languages,
   Loader2,
   Menu,
@@ -123,6 +122,7 @@ export default function TranslatePage() {
   const [sessionId, setSessionId] = useState("");
   const [sessionSummaries, setSessionSummaries] = useState<TranslateSessionSummary[]>([]);
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
+  const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
@@ -199,6 +199,28 @@ export default function TranslatePage() {
   useEffect(() => {
     setTargetLanguages((current) => reconcileTargetLanguages(current, locale));
   }, [locale]);
+
+  useEffect(() => {
+    if (!sessionsExpanded) {
+      return;
+    }
+
+    function closeSessionsOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+
+      if (!(target instanceof Node) || sessionBarRef.current?.contains(target)) {
+        return;
+      }
+
+      setSessionsExpanded(false);
+    }
+
+    document.addEventListener("pointerdown", closeSessionsOnOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeSessionsOnOutsideClick);
+    };
+  }, [sessionsExpanded]);
 
   const isCustomLanguageSelected = targetLanguages.includes(customLanguageOption);
   const visibleTargetLanguageIds = targetLanguageOptions.map((option) => option.id);
@@ -288,6 +310,16 @@ export default function TranslatePage() {
     window.setTimeout(() => setCopiedId(""), 1400);
   }
 
+  function togglePinnedImage(image: GeneratedImage) {
+    if (pinnedImage?.id === image.id && imageSummaryOpen) {
+      setImageSummaryOpen(false);
+      return;
+    }
+
+    setPinnedImage(image);
+    setImageSummaryOpen(true);
+  }
+
   function createNewSession() {
     const nextSessionId = createTranslateSessionId();
     const nextState = getDefaultTranslateSessionState(locale, t);
@@ -373,7 +405,11 @@ export default function TranslatePage() {
             </button>
           ) : (
             <div className="translation-sidebar-body">
-                <div className={sessionsExpanded ? "translation-session-bar is-expanded" : "translation-session-bar"} aria-label={t.translate.sessionLabel}>
+                <div
+                  className={sessionsExpanded ? "translation-session-bar is-expanded" : "translation-session-bar"}
+                  aria-label={t.translate.sessionLabel}
+                  ref={sessionBarRef}
+                >
                   <div className="translation-session-topline">
                     <button
                       className="session-menu-button"
@@ -525,10 +561,7 @@ export default function TranslatePage() {
             onSend={refineTranslation}
             disabled={!generatedImages.length}
             generatedImages={generatedImages}
-            onPinImage={(image) => {
-              setPinnedImage(image);
-              setImageSummaryOpen(true);
-            }}
+            onPinImage={togglePinnedImage}
             copiedId={copiedId}
             onCopy={copyText}
             t={t}
@@ -694,7 +727,6 @@ function ImageSummaryPanel({ image, t }: { image: GeneratedImage; t: Translation
           <p className="eyebrow">{t.translate.pinnedImage}</p>
           <h2>{t.translate.imageDetails}</h2>
         </div>
-        <ImageIcon size={18} aria-hidden="true" />
       </div>
 
       <div className="image-detail-list">
