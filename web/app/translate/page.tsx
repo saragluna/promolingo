@@ -19,6 +19,13 @@ import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Translation, translations, useI18n } from "../i18n";
 import { getLocaleLanguageCode, Locale } from "../i18n-config";
+import {
+  createUploadedImages,
+  getUploadedImageSessionTitle,
+  readUploadedImages,
+  removeUploadedImageAtIndex,
+  UploadedImage
+} from "../uploaded-images";
 
 type ChatMessage = {
   id: string;
@@ -41,7 +48,8 @@ type PersistedTranslateState = {
   targetLanguages: string[];
   customTargetLanguage: string;
   prompt: string;
-  uploadedFile: string;
+  uploadedFile?: string;
+  uploadedImages: UploadedImage[];
   imageSummaryOpen: boolean;
   generatedImages: GeneratedImage[];
   pinnedImage: GeneratedImage | null;
@@ -111,7 +119,7 @@ export default function TranslatePage() {
   const [targetLanguages, setTargetLanguages] = useState<string[]>(() => [getDefaultTargetLanguage(locale)]);
   const [customTargetLanguage, setCustomTargetLanguage] = useState("");
   const [prompt, setPrompt] = useState(defaultTranslationPromptEn);
-  const [uploadedFile, setUploadedFile] = useState("");
+  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
   const [pinnedImage, setPinnedImage] = useState<GeneratedImage | null>(null);
@@ -133,7 +141,7 @@ export default function TranslatePage() {
     const initialState = persistedState ?? getDefaultTranslateSessionState(locale, t);
     applyTranslateSessionState(initialState);
 
-    const sessionName = buildTranslateSessionName(initialState.uploadedFile, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), t);
+    const sessionName = buildTranslateSessionName(initialState.uploadedImages, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), t);
     const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
       id: nextSessionId,
       name: sessionName,
@@ -158,7 +166,7 @@ export default function TranslatePage() {
       targetLanguages,
       customTargetLanguage,
       prompt,
-      uploadedFile,
+      uploadedImages,
       imageSummaryOpen,
       generatedImages,
       pinnedImage,
@@ -167,7 +175,7 @@ export default function TranslatePage() {
       messages
     } satisfies PersistedTranslateState;
     const sessionTargetLanguages = resolveSessionTargetLanguages(targetLanguages, customTargetLanguage, locale);
-    const sessionName = buildTranslateSessionName(uploadedFile, sessionTargetLanguages, t);
+    const sessionName = buildTranslateSessionName(uploadedImages, sessionTargetLanguages, t);
     writeTranslateSessionState(sessionId, nextState);
     setSessionSummaries((current) => {
       const currentSession = current.find((session) => session.id === sessionId);
@@ -194,7 +202,7 @@ export default function TranslatePage() {
     locale,
     t,
     targetLanguages,
-    uploadedFile
+    uploadedImages
   ]);
 
   useEffect(() => {
@@ -253,13 +261,13 @@ export default function TranslatePage() {
     : t.translate.customMissingError;
   const canGenerateTranslation = resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
   const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
-  const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedFile, resolvedTargetLanguages, t);
+  const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedImages, resolvedTargetLanguages, t);
 
   function applyTranslateSessionState(state: PersistedTranslateState) {
     setTargetLanguages(state.targetLanguages);
     setCustomTargetLanguage(state.customTargetLanguage);
     setPrompt(state.prompt);
-    setUploadedFile(state.uploadedFile);
+    setUploadedImages(state.uploadedImages);
     setImageSummaryOpen(state.imageSummaryOpen);
     setGeneratedImages(state.generatedImages);
     setPinnedImage(state.pinnedImage);
@@ -283,15 +291,17 @@ export default function TranslatePage() {
   }
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file.name);
+    const files = event.target.files;
+
+    if (files?.length) {
+      setUploadedImages((current) => [...current, ...createUploadedImages(files)]);
     }
+
     event.target.value = "";
   }
 
-  function removeUploadedImage() {
-    setUploadedFile("");
+  function removeUploadedImage(index: number) {
+    setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
   }
 
   async function generateTranslation() {
@@ -340,7 +350,7 @@ export default function TranslatePage() {
     const nextState = getDefaultTranslateSessionState(locale, t);
     const nextSessionSummary = {
       id: nextSessionId,
-      name: buildTranslateSessionName(nextState.uploadedFile, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -390,7 +400,7 @@ export default function TranslatePage() {
     const nextState = getDefaultTranslateSessionState(locale, t);
     const nextSessionSummary = {
       id: nextSessionId,
-      name: buildTranslateSessionName(nextState.uploadedFile, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
+      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), t),
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -487,15 +497,27 @@ export default function TranslatePage() {
 
                 <div className="parameter-field">
                   <span className="field-title">{t.translate.menuImage}</span>
-                  <div className={uploadedFile ? "upload-control has-uploaded-file" : "upload-control"}>
-                    <label className="upload-inline upload-button">
-                      <span>{uploadedFile || t.translate.uploadImage}</span>
-                      <input type="file" accept="image/*" onChange={handleUpload} />
+                  <div className={uploadedImages.length ? "upload-control has-uploaded-file" : "upload-control"}>
+                    <label className="upload-inline upload-button upload-add-button">
+                      <span>{t.translate.uploadImage}</span>
+                      <input type="file" accept="image/*" multiple onChange={handleUpload} />
                     </label>
-                    {uploadedFile ? (
-                      <button className="upload-clear-button" type="button" aria-label={t.translate.removeUploadedImage} onClick={removeUploadedImage}>
-                        <X size={14} aria-hidden="true" />
-                      </button>
+                    {uploadedImages.length ? (
+                      <div className="uploaded-image-list">
+                        {uploadedImages.map((image, index) => (
+                          <div className="uploaded-image-chip" key={`${image.name}-${image.size}-${image.lastModified}-${index}`}>
+                            <span title={image.name}>{image.name}</span>
+                            <button
+                              className="uploaded-image-remove"
+                              type="button"
+                              aria-label={`${t.translate.removeUploadedImage}: ${image.name}`}
+                              onClick={() => removeUploadedImage(index)}
+                            >
+                              <X size={12} aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
                   <p className="field-helper">{t.translate.uploadHelp}</p>
@@ -856,7 +878,7 @@ function getDefaultTranslateSessionState(locale: Locale, t: Translation): Persis
     targetLanguages: [getDefaultTargetLanguage(locale)],
     customTargetLanguage: "",
     prompt: t.translate.defaultPrompt,
-    uploadedFile: "",
+    uploadedImages: [],
     imageSummaryOpen: true,
     generatedImages: [],
     pinnedImage: null,
@@ -988,8 +1010,8 @@ function upsertTranslateSessionSummary(sessions: TranslateSessionSummary[], summ
     .slice(0, 24);
 }
 
-function buildTranslateSessionName(uploadedFile: string, targetLanguages: string[], t: Translation) {
-  const imagePart = truncateText(getFileNameStem(uploadedFile) || t.translate.untitledSession, 22);
+function buildTranslateSessionName(uploadedImages: UploadedImage[], targetLanguages: string[], t: Translation) {
+  const imagePart = truncateText(getUploadedImageSessionTitle(uploadedImages, t.translate.untitledSession), 22);
   const languagePart = truncateText(targetLanguages.length ? targetLanguages.join(", ") : t.translate.targetLanguage, 18);
 
   return truncateText(`${imagePart} · ${languagePart}`, sessionNameMaxLength);
@@ -1006,17 +1028,6 @@ function resolveSessionTargetLanguages(targetLanguages: string[], customTargetLa
     : [];
 
   return standardTargetLanguages.concat(customTargetLanguages);
-}
-
-function getFileNameStem(fileName: string) {
-  const normalizedFileName = fileName.trim();
-
-  if (!normalizedFileName) {
-    return "";
-  }
-
-  const lastDotIndex = normalizedFileName.lastIndexOf(".");
-  return lastDotIndex > 0 ? normalizedFileName.slice(0, lastDotIndex) : normalizedFileName;
 }
 
 function truncateText(value: string, maxLength: number) {
@@ -1059,7 +1070,7 @@ function normalizeTranslateSessionState(value: unknown): PersistedTranslateState
     targetLanguages: readStringArray(value.targetLanguages, [getDefaultTargetLanguage("en")]),
     customTargetLanguage: readString(value.customTargetLanguage, ""),
     prompt: readString(value.prompt, defaultTranslationPromptEn),
-    uploadedFile: readString(value.uploadedFile, ""),
+    uploadedImages: readUploadedImages(value.uploadedImages, value.uploadedFile),
     imageSummaryOpen: readBoolean(value.imageSummaryOpen, true),
     generatedImages: readGeneratedImages(value.generatedImages),
     pinnedImage: readGeneratedImage(value.pinnedImage),

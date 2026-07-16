@@ -18,6 +18,13 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Translation, useI18n } from "../i18n";
+import {
+  createUploadedImages,
+  getUploadedImageSessionTitle,
+  readUploadedImages,
+  removeUploadedImageAtIndex,
+  UploadedImage
+} from "../uploaded-images";
 
 type ChatMessage = {
   id: string;
@@ -53,7 +60,8 @@ type PersistedPosterState = {
   headline: string;
   offer: string;
   prompt: string;
-  uploadedFile: string;
+  uploadedFile?: string;
+  uploadedImages: UploadedImage[];
   imageSummaryOpen: boolean;
   results: PosterResult[];
   pinnedPoster: PosterResult | null;
@@ -155,7 +163,7 @@ export default function PosterPage() {
   const [headline, setHeadline] = useState("Charcoal Chicken Rice");
   const [offer, setOffer] = useState("Weekend lunch special");
   const [prompt, setPrompt] = useState(defaultPosterPrompt);
-  const [uploadedFile, setUploadedFile] = useState("");
+  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [results, setResults] = useState<PosterResult[]>([]);
   const [pinnedPoster, setPinnedPoster] = useState<PosterResult | null>(null);
@@ -177,7 +185,7 @@ export default function PosterPage() {
     const initialState = persistedState ?? getDefaultPosterSessionState();
     applyPosterSessionState(initialState);
 
-    const sessionName = buildPosterSessionName(initialState.uploadedFile, initialState.format, t);
+    const sessionName = buildPosterSessionName(initialState.uploadedImages, initialState.format, t);
     const now = Date.now();
     const nextSessionSummaries = ensurePosterSessionSummary(readPosterSessionIndex(), {
       id: nextSessionId,
@@ -209,7 +217,7 @@ export default function PosterPage() {
       headline,
       offer,
       prompt,
-      uploadedFile,
+      uploadedImages,
       imageSummaryOpen,
       results,
       pinnedPoster,
@@ -218,7 +226,7 @@ export default function PosterPage() {
       messages
     } satisfies PersistedPosterState;
 
-    const sessionName = buildPosterSessionName(uploadedFile, format, t);
+    const sessionName = buildPosterSessionName(uploadedImages, format, t);
     writePosterSessionState(sessionId, nextState);
     setSessionSummaries((current) => {
       const currentSession = current.find((session) => session.id === sessionId);
@@ -250,7 +258,7 @@ export default function PosterPage() {
     sidebarCollapsed,
     style,
     t,
-    uploadedFile
+    uploadedImages
   ]);
 
   useEffect(() => {
@@ -286,7 +294,7 @@ export default function PosterPage() {
   }, [sessionsExpanded]);
 
   const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
-  const currentSessionName = currentSessionSummary?.name ?? buildPosterSessionName(uploadedFile, format, t);
+  const currentSessionName = currentSessionSummary?.name ?? buildPosterSessionName(uploadedImages, format, t);
 
   function applyPosterSessionState(state: PersistedPosterState) {
     setRestaurantName(state.restaurantName);
@@ -298,7 +306,7 @@ export default function PosterPage() {
     setHeadline(state.headline);
     setOffer(state.offer);
     setPrompt(state.prompt);
-    setUploadedFile(state.uploadedFile);
+    setUploadedImages(state.uploadedImages);
     setImageSummaryOpen(state.imageSummaryOpen);
     setResults(state.results);
     setPinnedPoster(state.pinnedPoster);
@@ -308,15 +316,17 @@ export default function PosterPage() {
   }
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file.name);
+    const files = event.target.files;
+
+    if (files?.length) {
+      setUploadedImages((current) => [...current, ...createUploadedImages(files)]);
     }
+
     event.target.value = "";
   }
 
-  function removeUploadedImage() {
-    setUploadedFile("");
+  function removeUploadedImage(index: number) {
+    setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
   }
 
   async function generatePosters() {
@@ -382,7 +392,7 @@ export default function PosterPage() {
     const now = Date.now();
     const nextSessionSummary = {
       id: nextSessionId,
-      name: buildPosterSessionName(nextState.uploadedFile, nextState.format, t),
+      name: buildPosterSessionName(nextState.uploadedImages, nextState.format, t),
       createdAt: now,
       updatedAt: now
     };
@@ -433,7 +443,7 @@ export default function PosterPage() {
     const now = Date.now();
     const nextSessionSummary = {
       id: nextSessionId,
-      name: buildPosterSessionName(nextState.uploadedFile, nextState.format, t),
+      name: buildPosterSessionName(nextState.uploadedImages, nextState.format, t),
       createdAt: now,
       updatedAt: now
     };
@@ -530,15 +540,27 @@ export default function PosterPage() {
 
               <div className="parameter-field">
                 <span className="field-title">{t.poster.uploadImage}</span>
-                <div className={uploadedFile ? "upload-control has-uploaded-file" : "upload-control"}>
-                  <label className="upload-inline upload-button">
-                    <span>{uploadedFile || t.poster.uploadImage}</span>
-                    <input type="file" accept="image/*" onChange={handleUpload} />
+                <div className={uploadedImages.length ? "upload-control has-uploaded-file" : "upload-control"}>
+                  <label className="upload-inline upload-button upload-add-button">
+                    <span>{t.poster.uploadImage}</span>
+                    <input type="file" accept="image/*" multiple onChange={handleUpload} />
                   </label>
-                  {uploadedFile ? (
-                    <button className="upload-clear-button" type="button" aria-label={t.poster.removeUploadedImage} onClick={removeUploadedImage}>
-                      <X size={14} aria-hidden="true" />
-                    </button>
+                  {uploadedImages.length ? (
+                    <div className="uploaded-image-list">
+                      {uploadedImages.map((image, index) => (
+                        <div className="uploaded-image-chip" key={`${image.name}-${image.size}-${image.lastModified}-${index}`}>
+                          <span title={image.name}>{image.name}</span>
+                          <button
+                            className="uploaded-image-remove"
+                            type="button"
+                            aria-label={`${t.poster.removeUploadedImage}: ${image.name}`}
+                            onClick={() => removeUploadedImage(index)}
+                          >
+                            <X size={12} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   ) : null}
                 </div>
                 <p className="field-helper">{t.poster.uploadHelp}</p>
@@ -861,7 +883,7 @@ function getDefaultPosterSessionState(): PersistedPosterState {
     headline: "Charcoal Chicken Rice",
     offer: "Weekend lunch special",
     prompt: defaultPosterPrompt,
-    uploadedFile: "",
+    uploadedImages: [],
     imageSummaryOpen: true,
     results: [],
     pinnedPoster: null,
@@ -1021,8 +1043,8 @@ function upsertPosterSessionSummary(sessions: PosterSessionSummary[], summary: P
     .slice(0, 24);
 }
 
-function buildPosterSessionName(uploadedFile: string, format: string, t: Translation) {
-  const imagePart = truncateText(getFileNameStem(uploadedFile) || t.poster.untitledSession, 22);
+function buildPosterSessionName(uploadedImages: UploadedImage[], format: string, t: Translation) {
+  const imagePart = truncateText(getUploadedImageSessionTitle(uploadedImages, t.poster.untitledSession), 22);
   const formatPart = truncateText(format, 18);
 
   return truncateText(`${imagePart} · ${formatPart}`, sessionNameMaxLength);
@@ -1046,7 +1068,7 @@ function normalizePosterSessionState(value: unknown): PersistedPosterState | nul
     headline: readString(value.headline, fallback.headline),
     offer: readString(value.offer, fallback.offer),
     prompt: readString(value.prompt, fallback.prompt),
-    uploadedFile: readString(value.uploadedFile, ""),
+    uploadedImages: readUploadedImages(value.uploadedImages, value.uploadedFile),
     imageSummaryOpen: readBoolean(value.imageSummaryOpen, true),
     results: readPosterResults(value.results),
     pinnedPoster: readPosterResult(value.pinnedPoster),
@@ -1129,17 +1151,6 @@ function readString(value: unknown, fallback: string) {
 
 function readBoolean(value: unknown, fallback: boolean) {
   return typeof value === "boolean" ? value : fallback;
-}
-
-function getFileNameStem(fileName: string) {
-  const normalizedFileName = fileName.trim();
-
-  if (!normalizedFileName) {
-    return "";
-  }
-
-  const lastDotIndex = normalizedFileName.lastIndexOf(".");
-  return lastDotIndex > 0 ? normalizedFileName.slice(0, lastDotIndex) : normalizedFileName;
 }
 
 function truncateText(value: string, maxLength: number) {
