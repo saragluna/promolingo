@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Root-level lockfile (no root package.json; lockfiles live in each package)
+/package-lock.json
+
+# OS files
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*

@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+
+const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
+const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
+
+function ruleFor(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(`${escaped}\\s*\\{(?<body>[\\s\\S]*?)\\n\\}`));
+
+  assert.ok(match?.groups?.body, `Missing CSS rule for ${selector}`);
+  return match.groups.body;
+}
+
+describe("conversation layout CSS", () => {
+  test("keeps the chat lane width stable when the image summary is open", () => {
+    assert.match(ruleFor(".conversation-shell"), /--conversation-lane-max-width:\s*720px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-lane-width:\s*min\(/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-edge-offset:\s*14px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-width:\s*280px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-scrollbar-gutter:\s*15px;/);
+    assert.match(ruleFor(".conversation-shell"), /--conversation-summary-space:\s*calc\(/);
+    assert.match(ruleFor(".conversation-shell.is-summary-open"), /--conversation-lane-shift:\s*calc\(var\(--conversation-summary-space\) \/ -2\);/);
+    assert.doesNotMatch(css, /padding-right:\s*calc\(348px \+ clamp/);
+    assert.doesNotMatch(css, /right:\s*calc\(348px \+ clamp/);
+  });
+
+  test("aligns generated outputs, messages, and the composer to the same moving lane", () => {
+    assert.match(ruleFor(".conversation-row"), /max-width:\s*var\(--conversation-lane-width\);/);
+    assert.match(ruleFor(".conversation-row"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*var\(--conversation-lane-width\);/);
+    assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".conversation-composer"), /grid-template-columns:\s*minmax\(0, var\(--conversation-lane-width\)\);/);
+    assert.match(ruleFor(".conversation-composer textarea"), /grid-area:\s*1 \/ 1;/);
+    assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /grid-area:\s*1 \/ 1;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /justify-self:\s*end;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /align-self:\s*end;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /margin:\s*0 14px 10px 0;/);
+  });
+
+  test("keeps the output navigator attached to the workspace edge", () => {
+    assert.match(ruleFor(".output-navigator"), /left:\s*0;/);
+    assert.doesNotMatch(ruleFor(".output-navigator"), /var\(--conversation-lane-shift\)/);
+  });
+
+  test("does not cover the thread scrollbar with the composer layer", () => {
+    assert.match(ruleFor(".conversation-composer"), /background:\s*#ffffff;/);
+    assert.match(ruleFor(".conversation-composer"), /pointer-events:\s*none;/);
+    assert.match(ruleFor(".conversation-composer"), /right:\s*var\(--conversation-scrollbar-gutter\);/);
+    assert.match(ruleFor(".conversation-composer textarea"), /pointer-events:\s*auto;/);
+    assert.match(ruleFor(".conversation-composer .icon-only"), /pointer-events:\s*auto;/);
+    assert.doesNotMatch(css, /\.conversation-shell\.is-summary-open \.conversation-composer \.icon-only/);
+  });
+
+  test("scrolls the conversation to the newest sent message", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /const threadRef = useRef<HTMLDivElement \| null>\(null\);/);
+      assert.match(page, /thread\.scrollTo\(\{ top: thread\.scrollHeight, behavior: "smooth" \}\);/);
+      assert.match(page, /<div className="conversation-thread" ref=\{threadRef\}>/);
+    });
+  });
+
+  test("keeps poster parameters user-facing and customizable", () => {
+    assert.match(posterPage, /function PosterOptionField/);
+    assert.match(posterPage, /const posterNoneOption = "None";/);
+    assert.match(posterPage, /const posterCustomOption = "__custom__";/);
+    assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.outputLanguage\}<\/span>/);
+    assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.offer\}<\/span>/);
+    assert.match(posterPage, /customPlaceholder=\{t\.poster\.customFormatPlaceholder\}/);
+    assert.match(posterPage, /customPlaceholder=\{t\.poster\.customStylePlaceholder\}/);
+    assert.match(posterPage, /customPlaceholder=\{t\.poster\.customPalettePlaceholder\}/);
+  });
+
+  test("validates uploads and custom option fields before generating", () => {
+    assert.match(posterPage, /const canGeneratePosters = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && !customPosterOptionMissing;/);
+    assert.match(posterPage, /disabled=\{isGenerating \|\| !canGeneratePosters\}/);
+    assert.match(posterPage, /className=\{customValueMissing \? "is-invalid" : undefined\}/);
+    assert.match(posterPage, /aria-invalid=\{customValueMissing\}/);
+    assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && resolvedTargetLanguages\.length > 0/);
+    assert.match(ruleFor(".field-grid.two"), /align-items:\s*start;/);
+  });
+
+  test("migrates legacy poster dish-name defaults to the current locale theme", () => {
+    assert.match(posterPage, /const legacyPosterDefaultValues/);
+    assert.match(posterPage, /"炭烤鸡肉饭"/);
+    assert.match(posterPage, /legacyPosterDefaultValues\[key\]\?\.includes\(trimmedValue\)/);
+  });
+
+  test("adds generated images as assistant messages after chat sends", () => {
+    assert.match(posterPage, /generatePoster\(\{/);
+    assert.match(posterPage, /setResults\(\(current\) => \[\.\.\.current, nextPoster\]\)/);
+    assert.match(posterPage, /role: "agent", resultIds: \[nextPoster\.id\]/);
+    assert.match(posterPage, /const threadMessages: ChatMessage\[\]/);
+    assert.match(translatePage, /translateMenu\(\{/);
+    assert.match(translatePage, /role: "agent", imageIds: nextImages\.map\(\(image\) => image\.id\)/);
+    assert.match(translatePage, /setGeneratedImages\(\(current\) => \[\.\.\.current, \.\.\.nextImages\]\)/);
+    assert.match(translatePage, /const threadMessages: ChatMessage\[\]/);
+  });
+});

@@ -1,0 +1,37 @@
+name: Deploy - promolingo web
+
+on:
+  workflow_dispatch:
+    inputs:
+      releaseDescription:
+        description: 'Release description'
+        required: false
+        default: 'Regular Release'
+jobs:
+  deploy-to-aca:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Print Basic Info
+        run: echo "Start to deploy promolingo web with comment ${{ github.event.inputs.releaseDescription }}"
+
+      - name: Check out main
+        uses: actions/checkout@main
+
+      # log in using service principal
+      - name: Log into azure
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS_ENV }}
+
+      # Deploy ARM template
+      - name: Run ARM deploy
+        uses: azure/arm-deploy@v1
+        with:
+          subscriptionId: "65ddca61-c7f9-4bf9-be25-a8fc9109af21"
+          resourceGroupName: "hj-hackthon-rg"
+          template: ./cloud-deploy/promolingo-web.json
+          parameters: >
+            revisionSuffix=${{ github.run_id }}
+
+      - run: echo "Finish deploy promolingo web, please check the deployment"
