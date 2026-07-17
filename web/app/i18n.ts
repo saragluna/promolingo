@@ -23,24 +23,21 @@ const en = {
     share: "Share"
   },
   home: {
-    eyebrow: "Restaurant AI production desk",
-    title: "Build menu assets as separate, editable workflows.",
-    copy: "PromoLingo keeps translation and poster generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.",
-    statusLabel: "Project status",
-    statusTitle: "Hackathon MVP",
-    statusText: "3 independent creation workspaces",
+    eyebrow: "AI content desk for hospitality & entertainment venues",
+    title: "Build promo assets as separate, editable workflows.",
+    copy: "PromoLingo keeps translation, poster, and social generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.",
     workspacesLabel: "Workspaces",
     openWorkspace: "Open workspace",
     features: {
       translate: {
         meta: "Translation workspace",
-        title: "Localize menu pages dish by dish",
-        description: "Turn uploaded menus or pasted items into market-ready translations with pricing, allergens, tone, and localization controls."
+        title: "Localize your content",
+        description: "Turn uploaded materials or pasted text into market-ready translations with tone and localization controls."
       },
       poster: {
         meta: "Poster generation workspace",
         title: "Generate campaign posters",
-        description: "Create social-ready posters from restaurant images, brand direction, layout format, audience, and visual prompts."
+        description: "Create social-ready posters from your venue images, brand direction, layout format, audience, and visual prompts."
       },
       share: {
         meta: "Social caption workspace",
@@ -297,24 +294,21 @@ export const translations = {
       share: "分享"
     },
     home: {
-      eyebrow: "餐厅 AI 内容工作台",
-      title: "用独立、可编辑的流程生成菜单资产。",
-      copy: "PromoLingo 将菜单翻译和海报生成放在独立工作区中，每个输出都可以继续调整、审核、放大、复制和下载。",
-      statusLabel: "项目状态",
-      statusTitle: "Hackathon MVP",
-      statusText: "3 个独立创作工作区",
+      eyebrow: "娱乐餐饮场所 AI 内容工作台",
+      title: "用独立、可编辑的流程生成推广物料。",
+      copy: "PromoLingo 将翻译、海报和社媒文案生成放在独立工作区中，每个输出都可以继续调整、审核、放大、复制和下载。",
       workspacesLabel: "工作区",
       openWorkspace: "打开工作区",
       features: {
         translate: {
-          meta: "菜单翻译工作区",
-          title: "逐道菜本地化菜单页面",
-          description: "将上传的菜单或粘贴的菜品内容转成适合目标市场的翻译，并支持价格、过敏原、语气和本地化控制。"
+          meta: "翻译工作区",
+          title: "本地化你的内容",
+          description: "将上传的素材或粘贴的文本转成适合目标市场的翻译，并支持语气和本地化控制。"
         },
         poster: {
           meta: "海报生成工作区",
           title: "生成活动推广海报",
-          description: "根据菜品照片、品牌方向、版式规格、受众和视觉提示词，生成适合社交媒体发布的菜单海报。"
+          description: "根据场所照片、品牌方向、版式规格、受众和视觉提示词，生成适合社交媒体发布的推广海报。"
         },
         share: {
           meta: "社媒文案工作区",
@@ -554,23 +548,21 @@ export const translations = {
       promolingoHome: "PromoLingo ホーム"
     },
     home: {
-      eyebrow: "レストラン向け AI 制作デスク",
-      title: "メニュー素材を独立した編集可能なワークフローで作成。",
-      copy: "PromoLingo はメニュー翻訳とポスター生成を別々のワークスペースに分け、各出力を調整、確認、拡大、コピー、ダウンロードできます。",
-      statusLabel: "プロジェクト状況",
-      statusText: "2 つの独立した制作ワークスペース",
+      eyebrow: "飲食・エンタメ施設向け AI 制作デスク",
+      title: "販促素材を独立した編集可能なワークフローで作成。",
+      copy: "PromoLingo は翻訳、ポスター、SNS 文案の生成を別々のワークスペースに分け、各出力を調整、確認、拡大、コピー、ダウンロードできます。",
       workspacesLabel: "ワークスペース",
       openWorkspace: "ワークスペースを開く",
       features: {
         translate: {
           meta: "翻訳ワークスペース",
-          title: "料理ごとにメニューページをローカライズ",
-          description: "アップロードしたメニューや料理項目を、市場に合う翻訳へ変換し、価格、アレルゲン、トーン、ローカライズ方針を調整できます。"
+          title: "コンテンツをローカライズ",
+          description: "アップロードした素材や貼り付けたテキストを、市場に合う翻訳へ変換し、トーンやローカライズ方針を調整できます。"
         },
         poster: {
           meta: "ポスター生成ワークスペース",
           title: "キャンペーンポスターを生成",
-          description: "料理写真、ブランド方針、レイアウト形式、対象客、ビジュアルプロンプトから、SNS 向けメニューポスターを作成します。"
+          description: "施設の写真、ブランド方針、レイアウト形式、対象客、ビジュアルプロンプトから、SNS 向け販促ポスターを作成します。"
         }
       }
     },
@@ -704,23 +696,21 @@ export const translations = {
       promolingoHome: "PromoLingo 홈"
     },
     home: {
-      eyebrow: "레스토랑 AI 제작 데스크",
-      title: "메뉴 자산을 독립적이고 편집 가능한 워크플로로 제작하세요.",
-      copy: "PromoLingo는 메뉴 번역과 포스터 생성을 각각의 워크스페이스로 분리해, 결과물을 조정, 검토, 확대, 복사, 다운로드할 수 있게 합니다.",
-      statusLabel: "프로젝트 상태",
-      statusText: "2개의 독립 제작 워크스페이스",
+      eyebrow: "요식·엔터테인먼트 업장 AI 제작 데스크",
+      title: "홍보 자산을 독립적이고 편집 가능한 워크플로로 제작하세요.",
+      copy: "PromoLingo는 번역, 포스터, 소셜 문구 생성을 각각의 워크스페이스로 분리해, 결과물을 조정, 검토, 확대, 복사, 다운로드할 수 있게 합니다.",
       workspacesLabel: "워크스페이스",
       openWorkspace: "워크스페이스 열기",
       features: {
         translate: {
           meta: "번역 워크스페이스",
-          title: "메뉴 페이지를 요리별로 현지화",
-          description: "업로드한 메뉴나 입력한 항목을 시장에 맞는 번역으로 바꾸고 가격, 알레르기, 톤, 현지화 설정을 조정합니다."
+          title: "콘텐츠를 현지화",
+          description: "업로드한 자료나 붙여넣은 텍스트를 시장에 맞는 번역으로 바꾸고 톤과 현지화 설정을 조정합니다."
         },
         poster: {
           meta: "포스터 생성 워크스페이스",
           title: "캠페인 포스터 생성",
-          description: "음식 사진, 브랜드 방향, 레이아웃 형식, 대상 고객, 시각 프롬프트를 바탕으로 소셜용 메뉴 포스터를 만듭니다."
+          description: "업장 사진, 브랜드 방향, 레이아웃 형식, 대상 고객, 시각 프롬프트를 바탕으로 소셜용 홍보 포스터를 만듭니다."
         }
       }
     },
@@ -811,23 +801,21 @@ export const translations = {
       promolingoHome: "Inicio de PromoLingo"
     },
     home: {
-      eyebrow: "Mesa de producción con IA para restaurantes",
-      title: "Crea activos de menú como flujos separados y editables.",
-      copy: "PromoLingo separa la traducción de menús y la generación de pósters para que cada resultado pueda ajustarse, revisarse, ampliarse, copiarse y descargarse.",
-      statusLabel: "Estado del proyecto",
-      statusText: "2 espacios de creación independientes",
+      eyebrow: "Mesa de producción con IA para locales de hostelería y ocio",
+      title: "Crea activos promocionales como flujos separados y editables.",
+      copy: "PromoLingo separa la traducción, la generación de pósters y los textos para redes para que cada resultado pueda ajustarse, revisarse, ampliarse, copiarse y descargarse.",
       workspacesLabel: "Espacios de trabajo",
       openWorkspace: "Abrir espacio",
       features: {
         translate: {
           meta: "Espacio de traducción",
-          title: "Localiza páginas de menú plato por plato",
-          description: "Convierte menús subidos o platos pegados en traducciones listas para el mercado con controles de precio, alérgenos, tono y localización."
+          title: "Localiza tu contenido",
+          description: "Convierte materiales subidos o texto pegado en traducciones listas para el mercado con controles de tono y localización."
         },
         poster: {
           meta: "Espacio de pósters",
           title: "Genera pósters de campaña",
-          description: "Crea pósters de menú listos para redes a partir de fotos de platos, dirección de marca, formato, audiencia y prompts visuales."
+          description: "Crea pósters listos para redes a partir de fotos de tu local, dirección de marca, formato, audiencia y prompts visuales."
         }
       }
     },
@@ -918,23 +906,21 @@ export const translations = {
       promolingoHome: "Accueil PromoLingo"
     },
     home: {
-      eyebrow: "Poste de production IA pour restaurants",
-      title: "Créez des ressources de menu dans des flux séparés et modifiables.",
-      copy: "PromoLingo sépare la traduction de menus et la génération d'affiches afin que chaque résultat puisse être ajusté, vérifié, agrandi, copié et téléchargé.",
-      statusLabel: "État du projet",
-      statusText: "2 espaces de création indépendants",
+      eyebrow: "Poste de production IA pour établissements de restauration et de loisirs",
+      title: "Créez des ressources promotionnelles dans des flux séparés et modifiables.",
+      copy: "PromoLingo sépare la traduction, la génération d'affiches et les textes pour réseaux sociaux afin que chaque résultat puisse être ajusté, vérifié, agrandi, copié et téléchargé.",
       workspacesLabel: "Espaces de travail",
       openWorkspace: "Ouvrir l'espace",
       features: {
         translate: {
           meta: "Espace de traduction",
-          title: "Localisez les pages de menu plat par plat",
-          description: "Transformez les menus importés ou les plats collés en traductions prêtes pour le marché avec contrôles de prix, allergènes, ton et localisation."
+          title: "Localisez votre contenu",
+          description: "Transformez les documents importés ou le texte collé en traductions prêtes pour le marché avec contrôles de ton et de localisation."
         },
         poster: {
           meta: "Espace de génération d'affiches",
           title: "Générez des affiches de campagne",
-          description: "Créez des affiches de menu prêtes pour les réseaux sociaux à partir de photos de plats, de la direction de marque, du format, du public et de prompts visuels."
+          description: "Créez des affiches prêtes pour les réseaux sociaux à partir de photos de votre établissement, de la direction de marque, du format, du public et de prompts visuels."
         }
       }
     },
@@ -1025,11 +1011,9 @@ export const translations = {
       promolingoHome: "PromoLingo Start"
     },
     home: {
-      eyebrow: "KI-Produktionsdesk für Restaurants",
-      title: "Erstellen Sie Menü-Assets als getrennte, bearbeitbare Workflows.",
-      copy: "PromoLingo trennt Menüübersetzung und Postergenerierung in eigene Arbeitsbereiche, damit jedes Ergebnis angepasst, geprüft, vergrößert, kopiert und heruntergeladen werden kann.",
-      statusLabel: "Projektstatus",
-      statusText: "2 unabhängige Kreativbereiche",
+      eyebrow: "KI-Produktionsdesk für Gastronomie- und Freizeitbetriebe",
+      title: "Erstellen Sie Werbe-Assets als getrennte, bearbeitbare Workflows.",
+      copy: "PromoLingo trennt Übersetzung, Postergenerierung und Social-Texte in eigene Arbeitsbereiche, damit jedes Ergebnis angepasst, geprüft, vergrößert, kopiert und heruntergeladen werden kann.",
       workspacesLabel: "Arbeitsbereiche",
       openWorkspace: "Arbeitsbereich öffnen"
     },
@@ -1102,11 +1086,9 @@ export const translations = {
       promolingoHome: "Home PromoLingo"
     },
     home: {
-      eyebrow: "Desk di produzione AI per ristoranti",
-      title: "Crea asset di menu come workflow separati e modificabili.",
-      copy: "PromoLingo separa traduzione del menu e generazione poster in workspace dedicati, così ogni output può essere regolato, revisionato, ingrandito, copiato e scaricato.",
-      statusLabel: "Stato progetto",
-      statusText: "2 workspace creativi indipendenti",
+      eyebrow: "Desk di produzione AI per locali di ristorazione e intrattenimento",
+      title: "Crea asset promozionali come workflow separati e modificabili.",
+      copy: "PromoLingo separa traduzione, generazione poster e testi social in workspace dedicati, così ogni output può essere regolato, revisionato, ingrandito, copiato e scaricato.",
       workspacesLabel: "Workspace",
       openWorkspace: "Apri workspace"
     },
@@ -1174,11 +1156,9 @@ export const translations = {
       promolingoHome: "Início do PromoLingo"
     },
     home: {
-      eyebrow: "Mesa de produção com IA para restaurantes",
-      title: "Crie ativos de menu como fluxos separados e editáveis.",
-      copy: "O PromoLingo separa tradução de menus e geração de pôsteres em workspaces próprios, para que cada saída possa ser ajustada, revisada, ampliada, copiada e baixada.",
-      statusLabel: "Status do projeto",
-      statusText: "2 workspaces independentes de criação",
+      eyebrow: "Mesa de produção com IA para estabelecimentos de gastronomia e lazer",
+      title: "Crie ativos promocionais como fluxos separados e editáveis.",
+      copy: "O PromoLingo separa tradução, geração de pôsteres e textos para redes em workspaces próprios, para que cada saída possa ser ajustada, revisada, ampliada, copiada e baixada.",
       workspacesLabel: "Workspaces",
       openWorkspace: "Abrir workspace"
     },
@@ -1246,11 +1226,9 @@ export const translations = {
       promolingoHome: "صفحة PromoLingo الرئيسية"
     },
     home: {
-      eyebrow: "منصة إنتاج بالذكاء الاصطناعي للمطاعم",
-      title: "أنشئ أصول القوائم عبر مسارات عمل مستقلة وقابلة للتحرير.",
-      copy: "يفصل PromoLingo بين ترجمة القوائم وإنشاء الملصقات في مساحات عمل مستقلة، بحيث يمكن ضبط كل نتيجة ومراجعتها وتكبيرها ونسخها وتنزيلها.",
-      statusLabel: "حالة المشروع",
-      statusText: "مساحتا إنشاء مستقلتان",
+      eyebrow: "منصة إنتاج بالذكاء الاصطناعي لمنشآت الضيافة والترفيه",
+      title: "أنشئ أصولك الترويجية عبر مسارات عمل مستقلة وقابلة للتحرير.",
+      copy: "يفصل PromoLingo بين الترجمة وإنشاء الملصقات وكتابة منشورات التواصل الاجتماعي في مساحات عمل مستقلة، بحيث يمكن ضبط كل نتيجة ومراجعتها وتكبيرها ونسخها وتنزيلها.",
       workspacesLabel: "مساحات العمل",
       openWorkspace: "فتح مساحة العمل"
     },
