@@ -1,27 +1,42 @@
 "use client";
 
 import {
+  Archive,
   Copy,
   Download,
-  Image as ImageIcon,
   Languages,
   Loader2,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Send,
+  SquarePen,
   X
 } from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { Translation, useI18n } from "../i18n";
-import { fetchMenuLanguages, translateMenu, MenuLanguage } from "../api-client";
+import { fetchMenuLanguages, MenuLanguage, translateMenu, MenuTranslationResponse } from "../api-client";
+import { Translation, translations, useI18n } from "../i18n";
+import { getLocaleLanguageCode, Locale } from "../i18n-config";
+import {
+  createUploadedImages,
+  getUploadedImageSessionTitle,
+  readUploadedImages,
+  removeUploadedImageAtIndex,
+  UploadedImage
+} from "../uploaded-images";
 
 type ChatMessage = {
   id: string;
-  role: "user" | "agent";
+  role: "user";
   text: string;
+} | {
+  id: string;
+  role: "agent";
+  text?: string;
+  imageIds?: string[];
 };
 
 type GeneratedImage = {
@@ -37,8 +52,10 @@ type GeneratedImage = {
 type PersistedTranslateState = {
   version: 1;
   targetLanguages: string[];
+  customTargetLanguage: string;
   prompt: string;
-  uploadedFile: string;
+  uploadedFile?: string;
+  uploadedImages: UploadedImage[];
   imageSummaryOpen: boolean;
   generatedImages: GeneratedImage[];
   pinnedImage: GeneratedImage | null;
@@ -47,24 +64,61 @@ type PersistedTranslateState = {
   messages: ChatMessage[];
 };
 
-const maxTargetLanguages = 5;
+type TranslateSessionSummary = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type PersistedTranslateSessionIndex = {
+  version: 1;
+  sessions: TranslateSessionSummary[];
+};
+
+type TargetLanguageOption = {
+  code: string;
+  id: string;
+};
+
+const languageOptions: TargetLanguageOption[] = [
+  { id: "Chinese", code: "zh" },
+  { id: "English", code: "en" },
+  { id: "Japanese", code: "ja" },
+  { id: "Korean", code: "ko" },
+  { id: "Spanish", code: "es" },
+  { id: "French", code: "fr" },
+  { id: "German", code: "de" },
+  { id: "Italian", code: "it" },
+  { id: "Portuguese", code: "pt" },
+  { id: "Arabic", code: "ar" },
+  { id: "Thai", code: "th" },
+  { id: "Vietnamese", code: "vi" },
+  { id: "Indonesian", code: "id" }
+];
+const customLanguageOption = "Custom language";
+const maxTargetLanguages = 10;
 const translateSessionQueryParam = "session";
 const translateSessionStateVersion = 1;
 const translateSessionStoragePrefix = "promolingo:translate-session:";
+const translateSessionIndexStorageKey = "promolingo:translate-session-index";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
-const defaultTranslationPrompt = "Make the dish names clear for first-time diners. Keep descriptions concise and avoid overclaiming.";
-
+const sessionNameMaxLength = 42;
+const defaultTranslationPromptEn = translations.en.translate.defaultPrompt;
+const defaultTranslationPrompts = Object.values(translations).map((translation) => translation.translate.defaultPrompt);
 export default function TranslatePage() {
-  const { t } = useI18n();
-  const [languageOptions, setLanguageOptions] = useState<MenuLanguage[]>([]);
-  const [targetLanguages, setTargetLanguages] = useState<string[]>([]);
-  const [prompt, setPrompt] = useState(defaultTranslationPrompt);
-  const [uploadedFile, setUploadedFile] = useState("");
-  const [uploadedImage, setUploadedImage] = useState<File | null>(null);
+  const { locale, t } = useI18n();
+  const targetLanguageOptions = getTargetLanguageOptions(locale);
+  const [targetLanguages, setTargetLanguages] = useState<string[]>(() => [getDefaultTargetLanguage(locale)]);
+  const [customTargetLanguage, setCustomTargetLanguage] = useState("");
+  const [prompt, setPrompt] = useState(defaultTranslationPromptEn);
+  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
   const [pinnedImage, setPinnedImage] = useState<GeneratedImage | null>(null);
+  const [serverLanguageOptions, setServerLanguageOptions] = useState<MenuLanguage[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -72,21 +126,26 @@ export default function TranslatePage() {
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
+  const [sessionSummaries, setSessionSummaries] = useState<TranslateSessionSummary[]>([]);
+  const [sessionsExpanded, setSessionsExpanded] = useState(false);
+  const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
+  const sessionBarRef = useRef<HTMLDivElement | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
     let active = true;
+
     fetchMenuLanguages()
       .then((languages) => {
-        if (!active || languages.length === 0) {
-          return;
+        if (active) {
+          setServerLanguageOptions(languages);
         }
-        setLanguageOptions(languages);
-        setTargetLanguages((current) => (current.length ? current : [languages[0].code]));
       })
       .catch(() => {
-        // Leave the picker empty if the backend is unreachable.
+        // The static language picker remains usable when the backend is unavailable.
       });
+
     return () => {
       active = false;
     };
@@ -94,22 +153,23 @@ export default function TranslatePage() {
 
   useEffect(() => {
     const nextSessionId = ensureTranslateSessionId();
-    setSessionId(nextSessionId);
-
     const persistedState = readTranslateSessionState(nextSessionId);
-    if (persistedState) {
-      setTargetLanguages(persistedState.targetLanguages);
-      setPrompt(persistedState.prompt);
-      setUploadedFile(persistedState.uploadedFile);
-      setImageSummaryOpen(persistedState.imageSummaryOpen);
-      setGeneratedImages(persistedState.generatedImages);
-      setPinnedImage(persistedState.pinnedImage);
-      setSidebarCollapsed(persistedState.sidebarCollapsed);
-      setChatInput(persistedState.chatInput);
-      setMessages(persistedState.messages);
-    }
+    const initialState = persistedState ?? getDefaultTranslateSessionState(locale, t);
+    applyTranslateSessionState(initialState);
 
+    const sessionName = buildTranslateSessionName(initialState.uploadedImages, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), locale, t);
+    const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
+      id: nextSessionId,
+      name: sessionName,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+
+    setSessionSummaries(nextSessionSummaries);
+    writeTranslateSessionIndex(nextSessionSummaries);
+    setSessionId(nextSessionId);
     hasRestoredSessionRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -117,20 +177,37 @@ export default function TranslatePage() {
       return;
     }
 
-    writeTranslateSessionState(sessionId, {
+    const nextState = {
       version: translateSessionStateVersion,
       targetLanguages,
+      customTargetLanguage,
       prompt,
-      uploadedFile,
+      uploadedImages,
       imageSummaryOpen,
       generatedImages,
       pinnedImage,
       sidebarCollapsed,
       chatInput,
       messages
+    } satisfies PersistedTranslateState;
+    const sessionTargetLanguages = resolveSessionTargetLanguages(targetLanguages, customTargetLanguage, locale);
+    const sessionName = buildTranslateSessionName(uploadedImages, sessionTargetLanguages, locale, t);
+    writeTranslateSessionState(sessionId, nextState);
+    setSessionSummaries((current) => {
+      const currentSession = current.find((session) => session.id === sessionId);
+      const nextSessionSummaries = upsertTranslateSessionSummary(current, {
+        id: sessionId,
+        name: sessionName,
+        createdAt: currentSession?.createdAt ?? Date.now(),
+        updatedAt: Date.now()
+      });
+
+      writeTranslateSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
     });
   }, [
     chatInput,
+    customTargetLanguage,
     generatedImages,
     imageSummaryOpen,
     messages,
@@ -138,13 +215,113 @@ export default function TranslatePage() {
     prompt,
     sessionId,
     sidebarCollapsed,
+    locale,
+    t,
     targetLanguages,
-    uploadedFile
+    uploadedImages
   ]);
 
-  const targetLanguageLimitExceeded = targetLanguages.length > maxTargetLanguages;
-  const canGenerateTranslation =
-    targetLanguages.length > 0 && !targetLanguageLimitExceeded && Boolean(uploadedImage);
+  useEffect(() => {
+    setPrompt((current) => (isDefaultTranslationPrompt(current) ? t.translate.defaultPrompt : current));
+  }, [t.translate.defaultPrompt]);
+
+  useEffect(() => {
+    setTargetLanguages((current) => reconcileTargetLanguages(current, locale));
+  }, [locale]);
+
+  useEffect(() => {
+    if (!hasRestoredSessionRef.current) {
+      return;
+    }
+
+    setSessionSummaries((current) => {
+      const nextSessionSummaries = current.map((session) => {
+        const state = readTranslateSessionState(session.id);
+
+        if (!state) {
+          return session;
+        }
+
+        return {
+          ...session,
+          name: buildTranslateSessionName(
+            state.uploadedImages,
+            resolveSessionTargetLanguages(state.targetLanguages, state.customTargetLanguage, locale),
+            locale,
+            t
+          )
+        };
+      });
+
+      writeTranslateSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
+    });
+  }, [locale, t]);
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => {
+      setRelativeTimeNow(Date.now());
+    }, 30000);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessionsExpanded) {
+      return;
+    }
+
+    function closeSessionsOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+
+      if (!(target instanceof Node) || sessionBarRef.current?.contains(target)) {
+        return;
+      }
+
+      setSessionsExpanded(false);
+    }
+
+    document.addEventListener("pointerdown", closeSessionsOnOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeSessionsOnOutsideClick);
+    };
+  }, [sessionsExpanded]);
+
+  const isCustomLanguageSelected = targetLanguages.includes(customLanguageOption);
+  const visibleTargetLanguageIds = targetLanguageOptions.map((option) => option.id);
+  const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption && visibleTargetLanguageIds.includes(language));
+  const customTargetLanguageList = customTargetLanguage
+    .split(/[,，]/)
+    .map((language) => language.trim())
+    .filter(Boolean);
+  const resolvedTargetLanguages = standardTargetLanguages.concat(isCustomLanguageSelected ? customTargetLanguageList : []);
+  const customTargetLanguageMissing = isCustomLanguageSelected && customTargetLanguageList.length === 0;
+  const targetLanguageLimitExceeded = resolvedTargetLanguages.length > maxTargetLanguages;
+  const customTargetLanguageInvalid = customTargetLanguageMissing || targetLanguageLimitExceeded;
+  const customTargetLanguageError = targetLanguageLimitExceeded
+    ? t.translate.targetLimitError(resolvedTargetLanguages.length, resolvedTargetLanguages.length - maxTargetLanguages, maxTargetLanguages)
+    : t.translate.customMissingError;
+  const canGenerateTranslation = uploadedImages.length > 0 && uploadedFiles.length > 0 && resolvedTargetLanguages.length > 0 && !customTargetLanguageMissing && !targetLanguageLimitExceeded;
+  const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
+  const currentSessionName = currentSessionSummary?.name ?? buildTranslateSessionName(uploadedImages, resolvedTargetLanguages, locale, t);
+
+  function applyTranslateSessionState(state: PersistedTranslateState) {
+    setTargetLanguages(state.targetLanguages);
+    setCustomTargetLanguage(state.customTargetLanguage);
+    setPrompt(state.prompt);
+    setUploadedImages(state.uploadedImages);
+    setUploadedFiles([]);
+    setImageSummaryOpen(state.imageSummaryOpen);
+    setGeneratedImages(state.generatedImages);
+    setPinnedImage(state.pinnedImage);
+    setSidebarCollapsed(state.sidebarCollapsed);
+    setChatInput(state.chatInput);
+    setMessages(state.messages);
+    setError("");
+  }
 
   function toggleTargetLanguage(language: string) {
     setTargetLanguages((current) => {
@@ -161,21 +338,29 @@ export default function TranslatePage() {
   }
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      setUploadedFile(file.name);
-      setUploadedImage(file);
+    const files = event.target.files;
+    const selectedFiles = files ? Array.from(files) : [];
+    const selectedImages = createUploadedImages(selectedFiles);
+
+    if (selectedImages.length) {
+      setUploadedImages((current) => [...current, ...selectedImages]);
+      setUploadedFiles((current) => [...current, ...selectedFiles]);
+      setError("");
     }
+
     event.target.value = "";
   }
 
-  function removeUploadedImage() {
-    setUploadedFile("");
-    setUploadedImage(null);
+  function removeUploadedImage(index: number) {
+    setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
+    setUploadedFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
   }
 
   async function generateTranslation() {
-    if (!canGenerateTranslation || !uploadedImage) {
+    if (!canGenerateTranslation) {
+      if (!uploadedFiles.length) {
+        setError(t.common.uploadRequired);
+      }
       return;
     }
 
@@ -183,22 +368,13 @@ export default function TranslatePage() {
     setError("");
 
     try {
-      const response = await translateMenu({
-        image: uploadedImage,
-        targetLanguages
-      });
+      const nextImages = await requestTranslationImages(generatedImages.length);
 
-      const images: GeneratedImage[] = response.results.map((result) => ({
-        id: result.storageKey || crypto.randomUUID(),
-        name: `menu-${result.targetLanguage}.png`,
-        size: 0,
-        type: "image/png",
-        url: result.imageUrl,
-        width: 900,
-        height: 1125
-      }));
-
-      setGeneratedImages(images);
+      setGeneratedImages((current) => [...current, ...nextImages]);
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", imageIds: nextImages.map((image) => image.id) }
+      ]);
       setPinnedImage(null);
       setImageSummaryOpen(false);
     } catch (err) {
@@ -208,22 +384,139 @@ export default function TranslatePage() {
     }
   }
 
-  function refineTranslation() {
+  async function refineTranslation() {
     const message = chatInput.trim();
-    if (!message || generatedImages.length === 0) {
+    if (!message || generatedImages.length === 0 || isGenerating) {
       return;
     }
+
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
+    setIsGenerating(true);
+    setError("");
+
+    try {
+      const nextImages = await requestTranslationImages(generatedImages.length);
+
+      setGeneratedImages((current) => [...current, ...nextImages]);
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", imageIds: nextImages.map((image) => image.id) }
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  async function requestTranslationImages(startIndex: number) {
+    const response = await translateMenu({
+      image: uploadedFiles[0],
+      targetLanguages: getBackendTargetLanguages(resolvedTargetLanguages, serverLanguageOptions)
+    });
+
+    return buildGeneratedImagesFromResponse(response, startIndex);
+  }
+
+  function buildGeneratedImagesFromResponse(response: MenuTranslationResponse, startIndex: number): GeneratedImage[] {
+    return response.results.map((result, index) => ({
+      id: result.storageKey || crypto.randomUUID(),
+      name: getGeneratedTranslationName(result.storageKey, result.targetLanguage, startIndex + index),
+      size: 0,
+      type: "image/png",
+      url: result.imageUrl,
+      width: 900,
+      height: 1125
+    }));
   }
 
   async function copyText(text: string, id: string) {
     await navigator.clipboard.writeText(text);
     setCopiedId(id);
     window.setTimeout(() => setCopiedId(""), 1400);
+  }
+
+  function togglePinnedImage(image: GeneratedImage) {
+    if (pinnedImage?.id === image.id && imageSummaryOpen) {
+      setImageSummaryOpen(false);
+      return;
+    }
+
+    setPinnedImage(image);
+    setImageSummaryOpen(true);
+  }
+
+  function createNewSession() {
+    const nextSessionId = createTranslateSessionId();
+    const nextState = getDefaultTranslateSessionState(locale, t);
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), locale, t),
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    const nextSessionSummaries = upsertTranslateSessionSummary(sessionSummaries, nextSessionSummary);
+
+    applyTranslateSessionState(nextState);
+    setSessionSummaries(nextSessionSummaries);
+    writeTranslateSessionIndex(nextSessionSummaries);
+    writeTranslateSessionState(nextSessionId, nextState);
+    writeActiveTranslateSessionId(nextSessionId);
+    replaceTranslateSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+    setSessionsExpanded(false);
+  }
+
+  function switchSession(nextSessionId: string) {
+    if (!nextSessionId || nextSessionId === sessionId) {
+      return;
+    }
+
+    const persistedState = readTranslateSessionState(nextSessionId) ?? getDefaultTranslateSessionState(locale, t);
+    applyTranslateSessionState(persistedState);
+    writeActiveTranslateSessionId(nextSessionId);
+    replaceTranslateSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+    setSessionsExpanded(false);
+  }
+
+  function archiveSession(archivedSessionId: string) {
+    const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
+    writeTranslateSessionIndex(nextSessionSummaries);
+
+    if (archivedSessionId !== sessionId) {
+      setSessionSummaries(nextSessionSummaries);
+      return;
+    }
+
+    const fallbackSession = nextSessionSummaries[0];
+
+    if (fallbackSession) {
+      setSessionSummaries(nextSessionSummaries);
+      switchSession(fallbackSession.id);
+      return;
+    }
+
+    const nextSessionId = createTranslateSessionId();
+    const nextState = getDefaultTranslateSessionState(locale, t);
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildTranslateSessionName(nextState.uploadedImages, resolveSessionTargetLanguages(nextState.targetLanguages, nextState.customTargetLanguage, locale), locale, t),
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+
+    applyTranslateSessionState(nextState);
+    setSessionSummaries([nextSessionSummary]);
+    writeTranslateSessionIndex([nextSessionSummary]);
+    writeTranslateSessionState(nextSessionId, nextState);
+    writeActiveTranslateSessionId(nextSessionId);
+    replaceTranslateSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
   }
 
   return (
@@ -244,6 +537,53 @@ export default function TranslatePage() {
             </button>
           ) : (
             <div className="translation-sidebar-body">
+                <div
+                  className={sessionsExpanded ? "translation-session-bar is-expanded" : "translation-session-bar"}
+                  aria-label={t.translate.sessionLabel}
+                  ref={sessionBarRef}
+                >
+                  <div className="translation-session-topline">
+                    <button
+                      className="session-menu-button"
+                      type="button"
+                      aria-label={sessionsExpanded ? t.translate.collapseParameters : t.translate.switchSession}
+                      aria-expanded={sessionsExpanded}
+                      onClick={() => setSessionsExpanded((current) => !current)}
+                    >
+                      <Menu size={19} aria-hidden="true" />
+                    </button>
+                    <div className="translation-session-current">
+                      <span>{currentSessionName}</span>
+                      {currentSessionSummary ? <small>{formatSessionTime(currentSessionSummary.createdAt, relativeTimeNow)}</small> : null}
+                    </div>
+                    <button className="session-new-button" type="button" onClick={createNewSession} aria-label={t.translate.newSession}>
+                      <SquarePen size={17} aria-hidden="true" />
+                      <span>{t.common.new}</span>
+                    </button>
+                  </div>
+                  {sessionsExpanded ? (
+                    <div className="translation-session-list" role="listbox" aria-label={t.translate.switchSession}>
+                      {sessionSummaries.map((session) => (
+                        <div className={session.id === sessionId ? "translation-session-item is-active" : "translation-session-item"} key={session.id}>
+                          <button className="translation-session-switch" type="button" onClick={() => switchSession(session.id)}>
+                            <span>{session.name}</span>
+                            <small>{formatSessionTime(session.createdAt, relativeTimeNow)}</small>
+                          </button>
+                          <button
+                            className="session-archive-button"
+                            type="button"
+                            aria-label={`${t.translate.archiveSession}: ${session.name}`}
+                            title={t.common.archive}
+                            onClick={() => archiveSession(session.id)}
+                          >
+                            <Archive size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
                 <div className="sidebar-section-heading">
                   <div className="sidebar-title-row">
                     <h2>{t.translate.setupTitle}</h2>
@@ -262,15 +602,27 @@ export default function TranslatePage() {
 
                 <div className="parameter-field">
                   <span className="field-title">{t.translate.menuImage}</span>
-                  <div className={uploadedFile ? "upload-control has-uploaded-file" : "upload-control"}>
-                    <label className="upload-inline upload-button">
-                      <span>{uploadedFile || t.translate.uploadImage}</span>
-                      <input type="file" accept="image/*" onChange={handleUpload} />
-                    </label>
-                    {uploadedFile ? (
-                      <button className="upload-clear-button" type="button" aria-label={t.translate.removeUploadedImage} onClick={removeUploadedImage}>
-                        <X size={14} aria-hidden="true" />
-                      </button>
+                  <div className={uploadedImages.length ? "upload-control has-uploaded-file" : "upload-control"}>
+                    <button className="upload-inline upload-button upload-add-button" type="button" onClick={() => uploadInputRef.current?.click()}>
+                      <span>{t.translate.uploadImage}</span>
+                    </button>
+                    <input className="file-upload-input" ref={uploadInputRef} type="file" accept="image/*" multiple onChange={handleUpload} />
+                    {uploadedImages.length ? (
+                      <div className="uploaded-image-list">
+                        {uploadedImages.map((image, index) => (
+                          <div className="uploaded-image-chip" key={`${image.name}-${image.size}-${image.lastModified}-${index}`}>
+                            <span title={image.name}>{image.name}</span>
+                            <button
+                              className="uploaded-image-remove"
+                              type="button"
+                              aria-label={`${t.translate.removeUploadedImage}: ${image.name}`}
+                              onClick={() => removeUploadedImage(index)}
+                            >
+                              <X size={12} aria-hidden="true" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
                   <p className="field-helper">{t.translate.uploadHelp}</p>
@@ -279,23 +631,41 @@ export default function TranslatePage() {
                 <div className="parameter-field">
                   <span className="field-title">{t.translate.targetLanguage}</span>
                   <div className="language-picker" aria-label={t.translate.targetLanguagesAria}>
-                    {languageOptions.map((language) => (
+                    {[...targetLanguageOptions.map((option) => option.id), customLanguageOption].map((language) => (
                       <button
-                        className={targetLanguages.includes(language.code) ? "language-option is-selected" : "language-option"}
+                        className={targetLanguages.includes(language) ? "language-option is-selected" : "language-option"}
                         type="button"
-                        key={language.code}
-                        aria-pressed={targetLanguages.includes(language.code)}
-                        disabled={!targetLanguages.includes(language.code) && targetLanguages.length >= maxTargetLanguages}
-                        onClick={() => toggleTargetLanguage(language.code)}
+                        key={language}
+                        aria-pressed={targetLanguages.includes(language)}
+                        disabled={!targetLanguages.includes(language) && resolvedTargetLanguages.length >= maxTargetLanguages}
+                        onClick={() => toggleTargetLanguage(language)}
                       >
-                        {language.name}
+                        {getTargetLanguageLabel(language, locale, t)}
                       </button>
                     ))}
                   </div>
                   <span className={targetLanguageLimitExceeded ? "field-helper field-error" : "field-helper"}>
-                    {t.translate.targetLimit(maxTargetLanguages, targetLanguages.length)}
+                    {t.translate.targetLimit(maxTargetLanguages, resolvedTargetLanguages.length)}
                   </span>
                 </div>
+
+                {isCustomLanguageSelected ? (
+                  <label className="parameter-field">
+                    <span className="field-title">{t.translate.customTargetLanguage}</span>
+                    <input
+                      className={customTargetLanguageInvalid ? "is-invalid" : undefined}
+                      value={customTargetLanguage}
+                      onChange={(event) => setCustomTargetLanguage(event.target.value)}
+                      placeholder={t.translate.customPlaceholder}
+                      aria-invalid={customTargetLanguageInvalid}
+                    />
+                    <span className={customTargetLanguageInvalid ? "field-helper field-error" : "field-helper"}>
+                      {customTargetLanguageInvalid
+                        ? customTargetLanguageError
+                        : t.translate.customHelp}
+                    </span>
+                  </label>
+                ) : null}
 
                 <label className="parameter-field">
                   <span className="field-title">{t.translate.preferences}</span>
@@ -340,16 +710,14 @@ export default function TranslatePage() {
             onChange={setChatInput}
             onSend={refineTranslation}
             disabled={!generatedImages.length}
+            isGenerating={isGenerating}
             generatedImages={generatedImages}
-            onPinImage={(image) => {
-              setPinnedImage(image);
-              setImageSummaryOpen(true);
-            }}
+            onPinImage={togglePinnedImage}
             copiedId={copiedId}
             onCopy={copyText}
             t={t}
           />
-          {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} copiedId={copiedId} onCopy={copyText} t={t} /> : null}
+          {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} t={t} /> : null}
         </section>
       </section>
     </main>
@@ -385,6 +753,7 @@ function ChatWorkspace({
   onChange,
   onSend,
   disabled,
+  isGenerating,
   generatedImages,
   onPinImage,
   copiedId,
@@ -394,8 +763,9 @@ function ChatWorkspace({
   messages: ChatMessage[];
   value: string;
   onChange: (value: string) => void;
-  onSend: () => void;
+  onSend: () => void | Promise<void>;
   disabled: boolean;
+  isGenerating: boolean;
   generatedImages: GeneratedImage[];
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
@@ -403,6 +773,32 @@ function ChatWorkspace({
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
+  const threadRef = useRef<HTMLDivElement | null>(null);
+  const imageLookup = new Map(generatedImages.map((image) => [image.id, image]));
+  const hasAgentImageMessages = messages.some((message) => message.role === "agent" && message.imageIds?.some((imageId) => imageLookup.has(imageId)));
+  const threadMessages: ChatMessage[] = hasAgentImageMessages || !generatedImages.length
+    ? messages
+    : [
+      { id: "legacy-generated-images", role: "agent", imageIds: generatedImages.map((image) => image.id) },
+      ...messages
+    ];
+
+  useEffect(() => {
+    if (!threadMessages.length) {
+      return;
+    }
+
+    const thread = threadRef.current;
+    if (!thread) {
+      return;
+    }
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [threadMessages.length]);
 
   function jumpToOutput(id: string) {
     outputRefs.current[id]?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -411,43 +807,60 @@ function ChatWorkspace({
   return (
     <div className="conversation-panel">
       {generatedImages.length ? <OutputNavigator outputs={generatedImages} onJump={jumpToOutput} t={t} /> : null}
-      <div className="conversation-thread">
-        {generatedImages.length ? (
-          <div className="generated-image-stack">
-            {generatedImages.map((image) => (
-              <article
-                className="generated-image-message"
-                id={`output-${image.id}`}
-                key={image.id}
-                ref={(node) => {
-                  outputRefs.current[image.id] = node;
-                }}
-              >
-                <div className="generated-image-card">
-                  <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
-                    <img src={image.url} alt="" />
-                  </button>
-                  <div className="generated-image-actions">
-                    <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
-                      <Copy size={14} aria-hidden="true" />
-                      <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
-                    </button>
-                    <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
-                      <Download size={14} aria-hidden="true" />
-                    </a>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : null}
+      <div className="conversation-thread" ref={threadRef}>
+        {threadMessages.map((message) => {
+          if (message.role === "user") {
+            return (
+              <div className="conversation-row user" key={message.id}>
+                <div className="chat-avatar">U</div>
+                <div className="chat-bubble">{message.text}</div>
+              </div>
+            );
+          }
 
-        {messages.map((message) => (
-          <div className={`conversation-row ${message.role}`} key={message.id}>
-            <div className="chat-avatar">{message.role === "user" ? "U" : "P"}</div>
-            <div className="chat-bubble">{message.text}</div>
-          </div>
-        ))}
+          const messageImages = (message.imageIds ?? [])
+            .map((imageId) => imageLookup.get(imageId))
+            .filter((image): image is GeneratedImage => Boolean(image));
+
+          if (messageImages.length) {
+            return (
+              <div className="generated-image-stack" key={message.id}>
+                {messageImages.map((image) => (
+                  <article
+                    className="generated-image-message"
+                    id={`output-${image.id}`}
+                    key={image.id}
+                    ref={(node) => {
+                      outputRefs.current[image.id] = node;
+                    }}
+                  >
+                    <div className="generated-image-card">
+                      <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
+                        <img src={image.url} alt="" />
+                      </button>
+                      <div className="generated-image-actions">
+                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
+                          <Copy size={14} aria-hidden="true" />
+                          <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
+                        </button>
+                        <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
+                          <Download size={14} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            );
+          }
+
+          return message.text ? (
+            <div className="conversation-row agent" key={message.id}>
+              <div className="chat-avatar">P</div>
+              <div className="chat-bubble">{message.text}</div>
+            </div>
+          ) : null;
+        })}
 
         {!generatedImages.length ? (
           <div className="conversation-empty">
@@ -470,10 +883,10 @@ function ChatWorkspace({
           }}
           placeholder={disabled ? t.translate.composerBeforeGenerate : t.translate.composerReady}
           rows={3}
-          disabled={disabled}
+          disabled={disabled || isGenerating}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || !value.trim()}>
-          <Send size={17} aria-hidden="true" />
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
+          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
@@ -502,9 +915,7 @@ function OutputNavigator({ outputs, onJump, t }: { outputs: GeneratedImage[]; on
   );
 }
 
-function ImageSummaryPanel({ image, copiedId, onCopy, t }: { image: GeneratedImage; copiedId: string; onCopy: (text: string, id: string) => Promise<void>; t: Translation }) {
-  const details = formatImageDetails(image, t);
-
+function ImageSummaryPanel({ image, t }: { image: GeneratedImage; t: Translation }) {
   return (
     <aside className="image-summary-panel" aria-label={t.translate.detailsLabel}>
       <div className="image-summary-header">
@@ -512,7 +923,6 @@ function ImageSummaryPanel({ image, copiedId, onCopy, t }: { image: GeneratedIma
           <p className="eyebrow">{t.translate.pinnedImage}</p>
           <h2>{t.translate.imageDetails}</h2>
         </div>
-        <ImageIcon size={18} aria-hidden="true" />
       </div>
 
       <div className="image-detail-list">
@@ -522,17 +932,6 @@ function ImageSummaryPanel({ image, copiedId, onCopy, t }: { image: GeneratedIma
         <DetailRow label={t.translate.detailRows.resolution} value={`${image.width} x ${image.height}px`} />
         <DetailRow label={t.translate.detailRows.width} value={`${image.width}px`} />
         <DetailRow label={t.translate.detailRows.height} value={`${image.height}px`} />
-      </div>
-
-      <div className="image-summary-actions">
-        <button className="ghost-button compact" type="button" onClick={() => onCopy(details, "image-details")}>
-          <Copy size={14} aria-hidden="true" />
-          {copiedId === "image-details" ? t.common.copied : t.common.copy}
-        </button>
-        <a className="ghost-button compact" href={image.url} download={image.name}>
-          <Download size={14} aria-hidden="true" />
-          {t.common.download}
-        </a>
       </div>
     </aside>
   );
@@ -547,13 +946,76 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function formatImageDetails(image: GeneratedImage, t: Translation) {
-  return `${t.translate.detailRows.fileName}: ${image.name}
-${t.translate.detailRows.fileSize}: ${formatBytes(image.size)}
-${t.translate.detailRows.type}: ${image.type}
-${t.translate.detailRows.resolution}: ${image.width} x ${image.height}px
-${t.translate.detailRows.width}: ${image.width}px
-${t.translate.detailRows.height}: ${image.height}px`;
+function getTargetLanguageLabel(language: string, locale: Locale, t: Translation) {
+  if (language === customLanguageOption) {
+    return t.translate.customLanguage;
+  }
+
+  const languageOption = languageOptions.find((option) => option.id === language);
+
+  if (!languageOption) {
+    return language;
+  }
+
+  return getLocalizedLanguageName(languageOption.code, locale) ?? languageOption.id;
+}
+
+function getBackendTargetLanguages(targetLanguages: string[], serverLanguageOptions: MenuLanguage[]) {
+  return targetLanguages.map((language) => getBackendTargetLanguage(language, serverLanguageOptions));
+}
+
+function getBackendTargetLanguage(language: string, serverLanguageOptions: MenuLanguage[]) {
+  const standardLanguageOption = languageOptions.find((option) => option.id === language);
+
+  if (standardLanguageOption) {
+    return standardLanguageOption.code;
+  }
+
+  const normalizedLanguage = language.trim().toLowerCase();
+  const matchedServerLanguage = serverLanguageOptions.find((option) => (
+    option.code.toLowerCase() === normalizedLanguage ||
+    option.name.toLowerCase() === normalizedLanguage
+  ));
+
+  return matchedServerLanguage?.code ?? language;
+}
+
+function getGeneratedTranslationName(storageKey: string | undefined, targetLanguage: string, imageIndex: number) {
+  const storageFileName = storageKey?.split(/[\\/]/).filter(Boolean).pop();
+
+  if (storageFileName) {
+    return storageFileName;
+  }
+
+  return `translated-menu-${targetLanguage || imageIndex + 1}.png`;
+}
+
+function getTargetLanguageOptions(locale: Locale) {
+  const currentLanguageCode = getLocaleLanguageCode(locale);
+  return languageOptions.filter((language) => language.code !== currentLanguageCode);
+}
+
+function getDefaultTargetLanguage(locale: Locale) {
+  return getTargetLanguageOptions(locale)[0]?.id ?? customLanguageOption;
+}
+
+function reconcileTargetLanguages(targetLanguages: string[], locale: Locale) {
+  const visibleTargetLanguageIds = getTargetLanguageOptions(locale).map((option) => option.id);
+  const nextTargetLanguages = targetLanguages.filter((language) => language === customLanguageOption || visibleTargetLanguageIds.includes(language));
+
+  return nextTargetLanguages.length ? nextTargetLanguages : [getDefaultTargetLanguage(locale)];
+}
+
+function getLocalizedLanguageName(languageCode: string, locale: Locale) {
+  try {
+    return new Intl.DisplayNames([locale], { type: "language" }).of(languageCode);
+  } catch {
+    return null;
+  }
+}
+
+function isDefaultTranslationPrompt(value: string) {
+  return defaultTranslationPrompts.includes(value);
 }
 
 function formatBytes(bytes: number) {
@@ -589,6 +1051,28 @@ function createTranslateSessionId() {
   }
 
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function replaceTranslateSessionUrl(sessionId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set(translateSessionQueryParam, sessionId);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function getDefaultTranslateSessionState(locale: Locale, t: Translation): PersistedTranslateState {
+  return {
+    version: translateSessionStateVersion,
+    targetLanguages: [getDefaultTargetLanguage(locale)],
+    customTargetLanguage: "",
+    prompt: t.translate.defaultPrompt,
+    uploadedImages: [],
+    imageSummaryOpen: true,
+    generatedImages: [],
+    pinnedImage: null,
+    sidebarCollapsed: false,
+    chatInput: "",
+    messages: []
+  };
 }
 
 function getTranslateSessionStorageKey(sessionId: string) {
@@ -645,6 +1129,129 @@ function writeTranslateSessionState(sessionId: string, state: PersistedTranslate
   }
 }
 
+function readTranslateSessionIndex() {
+  try {
+    const rawIndex = window.localStorage.getItem(translateSessionIndexStorageKey);
+
+    if (!rawIndex) {
+      return [];
+    }
+
+    return normalizeTranslateSessionIndex(JSON.parse(rawIndex)).sessions;
+  } catch {
+    return [];
+  }
+}
+
+function writeTranslateSessionIndex(sessions: TranslateSessionSummary[]) {
+  const index: PersistedTranslateSessionIndex = {
+    version: translateSessionStateVersion,
+    sessions
+  };
+
+  try {
+    window.localStorage.setItem(translateSessionIndexStorageKey, JSON.stringify(index));
+  } catch {
+    // Session switching can still work through the active URL when storage is unavailable.
+  }
+}
+
+function normalizeTranslateSessionIndex(value: unknown): PersistedTranslateSessionIndex {
+  if (!isRecord(value) || value.version !== translateSessionStateVersion || !Array.isArray(value.sessions)) {
+    return { version: translateSessionStateVersion, sessions: [] };
+  }
+
+  return {
+    version: translateSessionStateVersion,
+    sessions: value.sessions.flatMap((session): TranslateSessionSummary[] => {
+      if (!isRecord(session) || typeof session.id !== "string" || typeof session.name !== "string" || typeof session.updatedAt !== "number") {
+        return [];
+      }
+
+      const createdAt = typeof session.createdAt === "number" ? session.createdAt : session.updatedAt;
+
+      return [{
+        id: session.id,
+        name: session.name,
+        createdAt,
+        updatedAt: session.updatedAt
+      }];
+    })
+  };
+}
+
+function ensureTranslateSessionSummary(sessions: TranslateSessionSummary[], summary: TranslateSessionSummary) {
+  if (sessions.some((session) => session.id === summary.id)) {
+    return sessions;
+  }
+
+  return upsertTranslateSessionSummary(sessions, summary);
+}
+
+function upsertTranslateSessionSummary(sessions: TranslateSessionSummary[], summary: TranslateSessionSummary) {
+  return [
+    summary,
+    ...sessions.filter((session) => session.id !== summary.id)
+  ]
+    .sort((first, second) => second.updatedAt - first.updatedAt)
+    .slice(0, 24);
+}
+
+function buildTranslateSessionName(uploadedImages: UploadedImage[], targetLanguages: string[], locale: Locale, t: Translation) {
+  const imagePart = truncateText(getUploadedImageSessionTitle(uploadedImages, t.translate.untitledSession), 22);
+  const languagePart = truncateText(
+    targetLanguages.length
+      ? targetLanguages.map((language) => getTargetLanguageLabel(language, locale, t)).join(", ")
+      : t.translate.targetLanguage,
+    18
+  );
+
+  return truncateText(`${imagePart} · ${languagePart}`, sessionNameMaxLength);
+}
+
+function resolveSessionTargetLanguages(targetLanguages: string[], customTargetLanguage: string, locale: Locale) {
+  const visibleTargetLanguageIds = getTargetLanguageOptions(locale).map((option) => option.id);
+  const standardTargetLanguages = targetLanguages.filter((language) => language !== customLanguageOption && visibleTargetLanguageIds.includes(language));
+  const customTargetLanguages = targetLanguages.includes(customLanguageOption)
+    ? customTargetLanguage
+      .split(/[,，]/)
+      .map((language) => language.trim())
+      .filter(Boolean)
+    : [];
+
+  return standardTargetLanguages.concat(customTargetLanguages);
+}
+
+function truncateText(value: string, maxLength: number) {
+  const characters = Array.from(value.trim());
+
+  if (characters.length <= maxLength) {
+    return value.trim();
+  }
+
+  return `${characters.slice(0, Math.max(0, maxLength - 1)).join("")}…`;
+}
+
+function formatSessionTime(timestamp: number, now: number) {
+  const diffInSeconds = Math.max(0, Math.round((now - timestamp) / 1000));
+
+  if (diffInSeconds < 60) {
+    return "Just now";
+  }
+
+  const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const units = [
+    { unit: "year", seconds: 31536000 },
+    { unit: "month", seconds: 2592000 },
+    { unit: "day", seconds: 86400 },
+    { unit: "hour", seconds: 3600 },
+    { unit: "minute", seconds: 60 }
+  ] as const;
+  const match = units.find((item) => diffInSeconds >= item.seconds) ?? units[units.length - 1];
+
+  return relativeTimeFormatter.format(-Math.floor(diffInSeconds / match.seconds), match.unit);
+}
+
 function normalizeTranslateSessionState(value: unknown): PersistedTranslateState | null {
   if (!isRecord(value) || value.version !== translateSessionStateVersion) {
     return null;
@@ -652,9 +1259,10 @@ function normalizeTranslateSessionState(value: unknown): PersistedTranslateState
 
   return {
     version: translateSessionStateVersion,
-    targetLanguages: readStringArray(value.targetLanguages, []),
-    prompt: readString(value.prompt, defaultTranslationPrompt),
-    uploadedFile: readString(value.uploadedFile, ""),
+    targetLanguages: readStringArray(value.targetLanguages, [getDefaultTargetLanguage("en")]),
+    customTargetLanguage: readString(value.customTargetLanguage, ""),
+    prompt: readString(value.prompt, defaultTranslationPromptEn),
+    uploadedImages: readUploadedImages(value.uploadedImages, value.uploadedFile),
     imageSummaryOpen: readBoolean(value.imageSummaryOpen, true),
     generatedImages: readGeneratedImages(value.generatedImages),
     pinnedImage: readGeneratedImage(value.pinnedImage),
@@ -686,15 +1294,26 @@ function readChatMessages(value: unknown): ChatMessage[] {
   }
 
   return value.flatMap((item): ChatMessage[] => {
-    if (!isRecord(item) || typeof item.id !== "string" || typeof item.text !== "string") {
+    if (!isRecord(item) || typeof item.id !== "string") {
       return [];
     }
 
-    if (item.role !== "user" && item.role !== "agent") {
-      return [];
+    if (item.role === "user" && typeof item.text === "string") {
+      return [{ id: item.id, role: item.role, text: item.text }];
     }
 
-    return [{ id: item.id, role: item.role, text: item.text }];
+    if (item.role === "agent") {
+      const imageIds = readStringArray(item.imageIds, []);
+      const text = typeof item.text === "string" ? item.text : undefined;
+
+      if (!imageIds.length && !text) {
+        return [];
+      }
+
+      return [{ id: item.id, role: item.role, imageIds, text }];
+    }
+
+    return [];
   });
 }
 
