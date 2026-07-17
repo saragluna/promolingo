@@ -142,8 +142,10 @@ describe("conversation layout CSS", () => {
 
     assert.doesNotMatch(sharePage, /<span className="field-title">\{t\.share\.offer\}<\/span>/);
     assert.doesNotMatch(sharePage, /<span className="field-title">\{t\.share\.extraNotes\}<\/span>/);
-    assert.match(sharePage, /placeholder=\{t\.share\.defaults\.restaurantName\}/);
-    assert.match(sharePage, /placeholder=\{t\.share\.defaults\.headline\}/);
+    assert.match(sharePage, /const \[restaurantName, setRestaurantName\] = useState\(\(\) => t\.share\.defaults\.restaurantName\)/);
+    assert.match(sharePage, /const \[headline, setHeadline\] = useState\(\(\) => t\.share\.defaults\.headline\)/);
+    assert.match(sharePage, /restaurantName:\s*t\.share\.defaults\.restaurantName/);
+    assert.match(sharePage, /headline:\s*t\.share\.defaults\.headline/);
     assert.match(sharePage, /getDefaultShareSessionState\(t: Translation\)/);
   });
 

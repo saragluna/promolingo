@@ -41,6 +41,8 @@ const shareActiveSessionStorageKey = "promolingo:share-active-session";
 const shareTabSessionStorageKey = "promolingo:share-tab-session";
 const sessionNameMaxLength = 42;
 const defaultSharePrompts = Object.values(translations).map((translation) => translation.share.defaults.initialPrompt);
+const defaultShareRestaurantNames = Object.values(translations).map((translation) => translation.share.defaults.restaurantName);
+const defaultShareHeadlines = Object.values(translations).map((translation) => translation.share.defaults.headline);
 
 type ShareSessionSummary = {
   id: string;
@@ -121,8 +123,8 @@ export default function SharePage() {
   const { t } = useI18n();
 
   const [platform, setPlatform] = useState<string>(platformOptions[0]);
-  const [restaurantName, setRestaurantName] = useState("");
-  const [headline, setHeadline] = useState("");
+  const [restaurantName, setRestaurantName] = useState(() => t.share.defaults.restaurantName);
+  const [headline, setHeadline] = useState(() => t.share.defaults.headline);
   const [audience, setAudience] = useState(audienceOptions[0]);
   const [language, setLanguage] = useState(defaultShareLanguage);
   const [extraNotes, setExtraNotes] = useState(() => t.share.defaults.initialPrompt);
@@ -270,6 +272,12 @@ export default function SharePage() {
   }, [t]);
 
   useEffect(() => {
+    setRestaurantName((current) => {
+      return !current.trim() || isShareDefaultRestaurantName(current) ? t.share.defaults.restaurantName : current;
+    });
+    setHeadline((current) => {
+      return !current.trim() || isShareDefaultHeadline(current) ? t.share.defaults.headline : current;
+    });
     setExtraNotes((current) => {
       if (messages.length) {
         return current;
@@ -284,7 +292,12 @@ export default function SharePage() {
 
       return !current.trim() || isShareDefaultPrompt(current) ? t.share.defaults.initialPrompt : current;
     });
-  }, [messages.length, t.share.defaults.initialPrompt]);
+  }, [
+    messages.length,
+    t.share.defaults.headline,
+    t.share.defaults.initialPrompt,
+    t.share.defaults.restaurantName
+  ]);
 
   useEffect(() => {
     if (!sessionsExpanded) {
@@ -670,13 +683,13 @@ export default function SharePage() {
 
               <label className="parameter-field">
                 <span className="field-title">{t.share.restaurantName}</span>
-                <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} placeholder={t.share.defaults.restaurantName} />
+                <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} />
                 <span className="field-helper">{t.share.restaurantNameHelp}</span>
               </label>
 
               <label className="parameter-field">
                 <span className="field-title">{t.share.headline}</span>
-                <input value={headline} onChange={(event) => setHeadline(event.target.value)} placeholder={t.share.defaults.headline} />
+                <input value={headline} onChange={(event) => setHeadline(event.target.value)} />
                 <span className="field-helper">{t.share.headlineHelp}</span>
               </label>
 
@@ -853,8 +866,8 @@ function getDefaultShareSessionState(t: Translation): PersistedShareState {
   return {
     version: shareSessionStateVersion,
     platform: platformOptions[0],
-    restaurantName: "",
-    headline: "",
+    restaurantName: t.share.defaults.restaurantName,
+    headline: t.share.defaults.headline,
     audience: audienceOptions[0],
     language: defaultShareLanguage,
     extraNotes: t.share.defaults.initialPrompt,
@@ -1042,6 +1055,14 @@ function isShareDefaultPrompt(value: string) {
   return defaultSharePrompts.includes(value.trim());
 }
 
+function isShareDefaultRestaurantName(value: string) {
+  return defaultShareRestaurantNames.includes(value.trim());
+}
+
+function isShareDefaultHeadline(value: string) {
+  return defaultShareHeadlines.includes(value.trim());
+}
+
 function normalizeShareSessionState(value: unknown, t: Translation): PersistedShareState | null {
   if (!isRecord(value) || value.version !== shareSessionStateVersion) {
     return null;
@@ -1052,8 +1073,8 @@ function normalizeShareSessionState(value: unknown, t: Translation): PersistedSh
   return {
     version: shareSessionStateVersion,
     platform: readString(value.platform, fallback.platform),
-    restaurantName: readString(value.restaurantName, fallback.restaurantName),
-    headline: readString(value.headline, fallback.headline),
+    restaurantName: readShareDefaultString(value.restaurantName, fallback.restaurantName, defaultShareRestaurantNames),
+    headline: readShareDefaultString(value.headline, fallback.headline, defaultShareHeadlines),
     audience: readString(value.audience, fallback.audience),
     language: readString(value.language, fallback.language),
     extraNotes: readString(value.extraNotes, fallback.extraNotes),
@@ -1118,6 +1139,15 @@ function readCaptionResult(value: unknown): CaptionResponse | null {
 
 function readString(value: unknown, fallback: string) {
   return typeof value === "string" ? value : fallback;
+}
+
+function readShareDefaultString(value: unknown, fallback: string, defaults: string[]) {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const trimmedValue = value.trim();
+  return !trimmedValue || defaults.includes(trimmedValue) ? fallback : value;
 }
 
 function readBoolean(value: unknown, fallback: boolean) {
