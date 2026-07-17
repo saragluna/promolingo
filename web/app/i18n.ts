@@ -19,7 +19,8 @@ const en = {
     promolingoHome: "PromoLingo home",
     generationFailed: "Generation failed",
     loadingOptions: "Loading options...",
-    uploadRequired: "Please upload at least one image first."
+    uploadRequired: "Please upload at least one image first.",
+    share: "Share"
   },
   home: {
     eyebrow: "Restaurant AI production desk",
@@ -27,7 +28,7 @@ const en = {
     copy: "PromoLingo keeps translation and poster generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.",
     statusLabel: "Project status",
     statusTitle: "Hackathon MVP",
-    statusText: "2 independent creation workspaces",
+    statusText: "3 independent creation workspaces",
     workspacesLabel: "Workspaces",
     openWorkspace: "Open workspace",
     features: {
@@ -40,6 +41,11 @@ const en = {
         meta: "Poster generation workspace",
         title: "Generate campaign posters",
         description: "Create social-ready posters from restaurant images, brand direction, layout format, audience, and visual prompts."
+      },
+      share: {
+        meta: "Social caption workspace",
+        title: "Write posts for X",
+        description: "Turn your campaign details into a ready-to-post X caption with hashtags, then jump straight to the X composer."
       }
     }
   },
@@ -194,6 +200,68 @@ const en = {
         None: "None"
       }
     }
+  },
+  share: {
+    eyebrow: "Social Studio",
+    title: "Turn a campaign into a ready-to-post X caption.",
+    ariaParameters: "Caption parameters",
+    sessionLabel: "Share sessions",
+    newSession: "New share session",
+    switchSession: "Switch share session",
+    archiveSession: "Archive share session",
+    untitledSession: "Untitled post",
+    expandParameters: "Expand parameters",
+    collapseParameters: "Collapse parameters",
+    setupTitle: "Caption setup",
+    setupDescription: "Describe the promotion and audience, then generate a post you can publish on X.",
+    platform: "Platform",
+    platformHelp: "Choose where this post will be published.",
+    uploadImage: "Poster image (optional)",
+    removeUploadedImage: "Remove uploaded image",
+    uploadHelp: "Attach your generated poster to preview and download it. X cannot auto-attach images, so you'll add it manually when posting.",
+    restaurantName: "Restaurant name",
+    restaurantNameHelp: "Use the customer-facing restaurant or brand name.",
+    headline: "Theme",
+    headlineHelp: "The main message or campaign this post is about.",
+    offer: "Offer",
+    offerHelp: "Any deal, discount, or special worth highlighting.",
+    audience: "Audience",
+    audienceHelp: "Choose who this post should speak to.",
+    outputLanguage: "Output language",
+    outputLanguageHelp: "Set the language for the generated caption.",
+    extraNotes: "Extra notes",
+    extraNotesHelp: "Add tone, must-have wording, emojis, or anything else to guide the caption.",
+    customOption: "Custom...",
+    customAudiencePlaceholder: "Enter a custom audience",
+    generate: "Generate caption",
+    generating: "Generating",
+    emptyTitle: "No caption generated yet",
+    emptyText: "Fill in the campaign details on the left, then generate a caption for X.",
+    resultTitle: "X caption",
+    ariaConversation: "Caption conversation",
+    composerPlaceholder: "Describe how to adjust the caption (e.g. shorter, add an emoji, more playful)…",
+    composerBeforeGenerate: "Generate a caption first, then refine it here.",
+    hashtagsLabel: "Hashtags",
+    charCount: (count: number, max: number) => `${count} / ${max}`,
+    overLimit: "This caption is over the X limit. Shorten it or regenerate.",
+    copyText: "Copy caption",
+    openX: "Open in X",
+    downloadImage: "Download image",
+    imageHint: "X can't auto-attach images. Download the poster and add it in the X composer.",
+    missingFields: "Enter at least a restaurant name or theme first.",
+    options: {
+      platforms: {
+        X: "X (Twitter)"
+      },
+      audiences: {
+        "Local diners": "Local diners",
+        Tourists: "Tourists",
+        "Office lunch crowd": "Office lunch crowd",
+        "Family dinner": "Family dinner",
+        "Delivery customers": "Delivery customers",
+        None: "None"
+      }
+    }
   }
 };
 
@@ -225,7 +293,8 @@ export const translations = {
       promolingoHome: "PromoLingo 首页",
       generationFailed: "生成失败",
       loadingOptions: "正在加载选项...",
-      uploadRequired: "请先至少上传一张图片。"
+      uploadRequired: "请先至少上传一张图片。",
+      share: "分享"
     },
     home: {
       eyebrow: "餐厅 AI 内容工作台",
@@ -233,7 +302,7 @@ export const translations = {
       copy: "PromoLingo 将菜单翻译和海报生成放在独立工作区中，每个输出都可以继续调整、审核、放大、复制和下载。",
       statusLabel: "项目状态",
       statusTitle: "Hackathon MVP",
-      statusText: "2 个独立创作工作区",
+      statusText: "3 个独立创作工作区",
       workspacesLabel: "工作区",
       openWorkspace: "打开工作区",
       features: {
@@ -246,6 +315,11 @@ export const translations = {
           meta: "海报生成工作区",
           title: "生成活动推广海报",
           description: "根据菜品照片、品牌方向、版式规格、受众和视觉提示词，生成适合社交媒体发布的菜单海报。"
+        },
+        share: {
+          meta: "社媒文案工作区",
+          title: "一键生成 X 推文",
+          description: "把活动信息转成可直接发布的 X 推文和话题标签，然后跳转到 X 发布页。"
         }
       }
     },
@@ -397,6 +471,68 @@ export const translations = {
           "Charcoal and gold": "炭黑与金色",
           "Fresh green and white": "清新绿与白色",
           "Tomato red and cream": "番茄红与奶油色",
+          None: "无"
+        }
+      }
+    },
+    share: {
+      eyebrow: "社媒工作台",
+      title: "把活动信息转成可直接发布的 X 推文。",
+      ariaParameters: "文案参数",
+      sessionLabel: "分享会话",
+      newSession: "新建分享会话",
+      switchSession: "切换分享会话",
+      archiveSession: "归档分享会话",
+      untitledSession: "未命名推文",
+      expandParameters: "展开参数",
+      collapseParameters: "收起参数",
+      setupTitle: "文案设置",
+      setupDescription: "描述本次活动和受众，即可生成可在 X 上发布的推文。",
+      platform: "平台",
+      platformHelp: "选择这条推文要发布的平台。",
+      uploadImage: "海报图片（可选）",
+      removeUploadedImage: "移除已上传图片",
+      uploadHelp: "上传生成的海报以便预览和下载。X 无法自动附带图片，发布时需要你手动添加。",
+      restaurantName: "餐厅名称",
+      restaurantNameHelp: "使用面向顾客的餐厅或品牌名称。",
+      headline: "主题",
+      headlineHelp: "这条推文要传达的主要信息或活动。",
+      offer: "优惠",
+      offerHelp: "值得重点突出的折扣、优惠或特惠。",
+      audience: "受众",
+      audienceHelp: "选择这条推文想要吸引的人群。",
+      outputLanguage: "输出语言",
+      outputLanguageHelp: "设置生成推文使用的语言。",
+      extraNotes: "补充说明",
+      extraNotesHelp: "补充语气、必须包含的措辞、表情符号或其他生成要求。",
+      customOption: "自定义...",
+      customAudiencePlaceholder: "输入自定义受众",
+      generate: "生成推文",
+      generating: "生成中",
+      emptyTitle: "尚未生成推文",
+      emptyText: "在左侧填写活动信息，然后生成一条 X 推文。",
+      resultTitle: "X 推文",
+      ariaConversation: "推文对话",
+      composerPlaceholder: "描述如何调整推文（例如：更短、加个表情、更活泼）……",
+      composerBeforeGenerate: "先生成一条推文，然后在这里继续调整。",
+      hashtagsLabel: "话题标签",
+      charCount: (count: number, max: number) => `${count} / ${max}`,
+      overLimit: "推文超出 X 的字数限制，请缩短或重新生成。",
+      copyText: "复制推文",
+      openX: "在 X 中打开",
+      downloadImage: "下载图片",
+      imageHint: "X 无法自动附带图片。请下载海报，在 X 发布页手动添加。",
+      missingFields: "请至少填写餐厅名称或主题。",
+      options: {
+        platforms: {
+          X: "X（推特）"
+        },
+        audiences: {
+          "Local diners": "本地食客",
+          Tourists: "游客",
+          "Office lunch crowd": "办公午餐人群",
+          "Family dinner": "家庭晚餐",
+          "Delivery customers": "外卖顾客",
           None: "无"
         }
       }

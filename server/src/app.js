@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { posterRouter, HttpError } from './routes/poster.js';
 import { menuRouter } from './routes/menu.js';
 import { speechRouter } from './routes/speech.js';
+import { captionRouter } from './routes/caption.js';
 import { getLocalStorageDir } from './services/storage.js';
 import { log, logError } from './services/logger.js';
 
@@ -66,6 +67,9 @@ export function createApp() {
 
   // Menu translation API.
   app.use('/api/menu', menuRouter);
+
+  // Social-media caption generation API.
+  app.use('/api/caption', captionRouter);
 
   // Standalone browser harness for testing Speech before the product frontend
   // is available. Only the reusable voice-input source modules are exposed.

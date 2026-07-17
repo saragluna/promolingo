@@ -724,7 +724,7 @@ export default function TranslatePage() {
   );
 }
 
-function WorkspaceHeader({ active }: { active: "translate" | "poster" }) {
+function WorkspaceHeader({ active }: { active: "translate" | "poster" | "share" }) {
   const { t } = useI18n();
 
   return (
@@ -741,6 +741,9 @@ function WorkspaceHeader({ active }: { active: "translate" | "poster" }) {
         </Link>
         <Link className={active === "poster" ? "nav-link active" : "nav-link"} href="/poster">
           {t.common.poster}
+        </Link>
+        <Link className={active === "share" ? "nav-link active" : "nav-link"} href="/share">
+          {t.common.share}
         </Link>
       </nav>
     </header>
