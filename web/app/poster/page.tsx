@@ -537,7 +537,7 @@ export default function PosterPage() {
     setClickedActionId(nextActionId);
     window.setTimeout(() => {
       setClickedActionId((current) => (current === nextActionId ? "" : current));
-    }, 900);
+    }, 220);
   }
 
   function togglePinnedPoster(poster: PosterResult) {

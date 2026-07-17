@@ -500,7 +500,7 @@ export default function TranslatePage() {
     setClickedActionId(nextActionId);
     window.setTimeout(() => {
       setClickedActionId((current) => (current === nextActionId ? "" : current));
-    }, 900);
+    }, 220);
   }
 
   function togglePinnedImage(image: GeneratedImage) {
