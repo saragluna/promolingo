@@ -1,10 +1,22 @@
 "use client";
 
-import { Check, Copy, Download, Loader2, Twitter, X } from "lucide-react";
+import {
+  Archive,
+  Check,
+  Copy,
+  Download,
+  Loader2,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  SquarePen,
+  Twitter,
+  X
+} from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { generateCaption, type CaptionResponse } from "../api-client";
-import { useI18n } from "../i18n";
+import { Translation, useI18n } from "../i18n";
 
 const platformOptions = ["X"] as const;
 const audienceNoneOption = "None";
@@ -18,6 +30,40 @@ const audienceOptions = [
   audienceNoneOption
 ];
 const X_CHAR_LIMIT = 280;
+const defaultShareLanguage = "English";
+
+const shareSessionQueryParam = "session";
+const shareSessionStateVersion = 1;
+const shareSessionStoragePrefix = "promolingo:share-session:";
+const shareSessionIndexStorageKey = "promolingo:share-session-index";
+const shareActiveSessionStorageKey = "promolingo:share-active-session";
+const shareTabSessionStorageKey = "promolingo:share-tab-session";
+const sessionNameMaxLength = 42;
+
+type ShareSessionSummary = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type PersistedShareSessionIndex = {
+  version: 1;
+  sessions: ShareSessionSummary[];
+};
+
+type PersistedShareState = {
+  version: 1;
+  platform: string;
+  restaurantName: string;
+  headline: string;
+  offer: string;
+  audience: string;
+  language: string;
+  extraNotes: string;
+  result: CaptionResponse | null;
+  sidebarCollapsed: boolean;
+};
 
 // Approximate X's weighted character count: CJK / full-width ranges count as 2,
 // everything else counts as 1.
@@ -72,7 +118,7 @@ export default function SharePage() {
   const [headline, setHeadline] = useState("");
   const [offer, setOffer] = useState("");
   const [audience, setAudience] = useState(audienceOptions[0]);
-  const [language, setLanguage] = useState("English");
+  const [language, setLanguage] = useState(defaultShareLanguage);
   const [extraNotes, setExtraNotes] = useState("");
 
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -82,8 +128,15 @@ export default function SharePage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
-  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const [sessionId, setSessionId] = useState("");
+  const [sessionSummaries, setSessionSummaries] = useState<ShareSessionSummary[]>([]);
+  const [sessionsExpanded, setSessionsExpanded] = useState(false);
+  const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
+  const sessionBarRef = useRef<HTMLDivElement | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -92,6 +145,133 @@ export default function SharePage() {
       }
     };
   }, [imageUrl]);
+
+  useEffect(() => {
+    const nextSessionId = ensureShareSessionId();
+    const persistedState = readShareSessionState(nextSessionId);
+    const initialState = persistedState ?? getDefaultShareSessionState();
+    applyShareSessionState(initialState);
+
+    const sessionName = buildShareSessionName(initialState.restaurantName, initialState.headline, t);
+    const now = Date.now();
+    const nextSessionSummaries = ensureShareSessionSummary(readShareSessionIndex(), {
+      id: nextSessionId,
+      name: sessionName,
+      createdAt: now,
+      updatedAt: now
+    });
+
+    setSessionSummaries(nextSessionSummaries);
+    writeShareSessionIndex(nextSessionSummaries);
+    setSessionId(nextSessionId);
+    hasRestoredSessionRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!sessionId || !hasRestoredSessionRef.current) {
+      return;
+    }
+
+    const nextState = {
+      version: shareSessionStateVersion,
+      platform,
+      restaurantName,
+      headline,
+      offer,
+      audience,
+      language,
+      extraNotes,
+      result,
+      sidebarCollapsed
+    } satisfies PersistedShareState;
+
+    const sessionName = buildShareSessionName(restaurantName, headline, t);
+    writeShareSessionState(sessionId, nextState);
+    setSessionSummaries((current) => {
+      const currentSession = current.find((session) => session.id === sessionId);
+      const nextSessionSummaries = upsertShareSessionSummary(current, {
+        id: sessionId,
+        name: sessionName,
+        createdAt: currentSession?.createdAt ?? Date.now(),
+        updatedAt: Date.now()
+      });
+
+      writeShareSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
+    });
+  }, [
+    audience,
+    extraNotes,
+    headline,
+    language,
+    offer,
+    platform,
+    restaurantName,
+    result,
+    sessionId,
+    sidebarCollapsed,
+    t
+  ]);
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => {
+      setRelativeTimeNow(Date.now());
+    }, 30000);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasRestoredSessionRef.current) {
+      return;
+    }
+
+    setSessionSummaries((current) => {
+      const nextSessionSummaries = current.map((session) => {
+        const state = readShareSessionState(session.id);
+
+        if (!state) {
+          return session;
+        }
+
+        return {
+          ...session,
+          name: buildShareSessionName(state.restaurantName, state.headline, t)
+        };
+      });
+
+      writeShareSessionIndex(nextSessionSummaries);
+      return nextSessionSummaries;
+    });
+  }, [t]);
+
+  useEffect(() => {
+    if (!sessionsExpanded) {
+      return;
+    }
+
+    function closeSessionsOnOutsideClick(event: PointerEvent) {
+      const target = event.target;
+
+      if (!(target instanceof Node) || sessionBarRef.current?.contains(target)) {
+        return;
+      }
+
+      setSessionsExpanded(false);
+    }
+
+    document.addEventListener("pointerdown", closeSessionsOnOutsideClick);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeSessionsOnOutsideClick);
+    };
+  }, [sessionsExpanded]);
+
+  const currentSessionSummary = sessionSummaries.find((session) => session.id === sessionId);
+  const currentSessionName = currentSessionSummary?.name ?? buildShareSessionName(restaurantName, headline, t);
 
   const audienceSelectValue = audienceOptions.includes(audience) ? audience : audienceCustomOption;
   const audienceCustomMissing = audienceSelectValue === audienceCustomOption && audience.trim().length === 0;
@@ -102,6 +282,93 @@ export default function SharePage() {
   const charCount = useMemo(() => weightedLength(fullText), [fullText]);
   const overLimit = charCount > X_CHAR_LIMIT;
   const intentUrl = useMemo(() => (result ? buildIntentUrl(result) : "#"), [result]);
+
+  function applyShareSessionState(state: PersistedShareState) {
+    setPlatform(state.platform);
+    setRestaurantName(state.restaurantName);
+    setHeadline(state.headline);
+    setOffer(state.offer);
+    setAudience(state.audience);
+    setLanguage(state.language);
+    setExtraNotes(state.extraNotes);
+    setResult(state.result);
+    setSidebarCollapsed(state.sidebarCollapsed);
+    setError(null);
+    setCopied(false);
+    setImageFile(null);
+    setImageUrl(null);
+  }
+
+  function createNewSession() {
+    const nextSessionId = createShareSessionId();
+    const nextState = getDefaultShareSessionState();
+    const now = Date.now();
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildShareSessionName(nextState.restaurantName, nextState.headline, t),
+      createdAt: now,
+      updatedAt: now
+    };
+    const nextSessionSummaries = upsertShareSessionSummary(sessionSummaries, nextSessionSummary);
+
+    applyShareSessionState(nextState);
+    setSessionSummaries(nextSessionSummaries);
+    writeShareSessionIndex(nextSessionSummaries);
+    writeShareSessionState(nextSessionId, nextState);
+    writeActiveShareSessionId(nextSessionId);
+    replaceShareSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+    setSessionsExpanded(false);
+  }
+
+  function switchSession(nextSessionId: string) {
+    if (!nextSessionId || nextSessionId === sessionId) {
+      return;
+    }
+
+    const persistedState = readShareSessionState(nextSessionId) ?? getDefaultShareSessionState();
+    applyShareSessionState(persistedState);
+    writeActiveShareSessionId(nextSessionId);
+    replaceShareSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+    setSessionsExpanded(false);
+  }
+
+  function archiveSession(archivedSessionId: string) {
+    const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
+    writeShareSessionIndex(nextSessionSummaries);
+
+    if (archivedSessionId !== sessionId) {
+      setSessionSummaries(nextSessionSummaries);
+      return;
+    }
+
+    const fallbackSession = nextSessionSummaries[0];
+
+    if (fallbackSession) {
+      setSessionSummaries(nextSessionSummaries);
+      switchSession(fallbackSession.id);
+      return;
+    }
+
+    const nextSessionId = createShareSessionId();
+    const nextState = getDefaultShareSessionState();
+    const now = Date.now();
+    const nextSessionSummary = {
+      id: nextSessionId,
+      name: buildShareSessionName(nextState.restaurantName, nextState.headline, t),
+      createdAt: now,
+      updatedAt: now
+    };
+
+    applyShareSessionState(nextState);
+    setSessionSummaries([nextSessionSummary]);
+    writeShareSessionIndex([nextSessionSummary]);
+    writeShareSessionState(nextSessionId, nextState);
+    writeActiveShareSessionId(nextSessionId);
+    replaceShareSessionUrl(nextSessionId);
+    setSessionId(nextSessionId);
+  }
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
@@ -178,7 +445,13 @@ export default function SharePage() {
   }
 
   return (
-    <main className="app-frame workspace-page translate-page poster-page">
+    <main
+      className={
+        sidebarCollapsed
+          ? "app-frame workspace-page translate-page poster-page sidebar-collapsed-page"
+          : "app-frame workspace-page translate-page poster-page"
+      }
+    >
       <header className="product-nav">
         <Link className="logo-link" href="/" aria-label={t.common.promolingoHome}>
           <img src="/promolingo-logo-header.png" alt="PromoLingo" />
@@ -199,140 +472,208 @@ export default function SharePage() {
         </nav>
       </header>
 
-      <section className="tool-layout translate-tool-layout">
-        <aside className="translation-sidebar" aria-label={t.share.ariaParameters}>
-          <div className="translation-sidebar-body">
-            <div className="sidebar-section-heading">
-              <div className="sidebar-title-row">
-                <h2>{t.share.setupTitle}</h2>
-              </div>
-              <p>{t.share.setupDescription}</p>
-            </div>
-
-            <label className="parameter-field">
-              <span className="field-title">{t.share.platform}</span>
-              <select value={platform} onChange={(event) => setPlatform(event.target.value)}>
-                {platformOptions.map((option) => (
-                  <option value={option} key={option}>
-                    {t.share.options.platforms[option] ?? option}
-                  </option>
-                ))}
-              </select>
-              <span className="field-helper">{t.share.platformHelp}</span>
-            </label>
-
-            <div className="parameter-field">
-              <span className="field-title">{t.share.uploadImage}</span>
-              <div className={imageFile ? "upload-control has-uploaded-file" : "upload-control"}>
-                <button
-                  className="upload-inline upload-button upload-add-button"
-                  type="button"
-                  onClick={() => uploadInputRef.current?.click()}
-                >
-                  <span>{t.share.uploadImage}</span>
-                </button>
-                <input
-                  className="file-upload-input"
-                  ref={uploadInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleUpload}
-                />
-                {imageFile ? (
-                  <div className="uploaded-image-list">
-                    <div className="uploaded-image-chip">
-                      <span title={imageFile.name}>{imageFile.name}</span>
-                      <button
-                        className="uploaded-image-remove"
-                        type="button"
-                        aria-label={`${t.share.removeUploadedImage}: ${imageFile.name}`}
-                        onClick={removeImage}
-                      >
-                        <X size={12} aria-hidden="true" />
-                      </button>
-                    </div>
+      <section className={sidebarCollapsed ? "tool-layout translate-tool-layout sidebar-collapsed" : "tool-layout translate-tool-layout"}>
+        <aside className={sidebarCollapsed ? "translation-sidebar is-collapsed" : "translation-sidebar"} aria-label={t.share.ariaParameters}>
+          {sidebarCollapsed ? (
+            <button
+              className="sidebar-toggle"
+              type="button"
+              aria-label={t.share.expandParameters}
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => setSidebarCollapsed((current) => !current)}
+            >
+              <PanelLeftOpen size={18} aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="translation-sidebar-body">
+              <div
+                className={sessionsExpanded ? "translation-session-bar is-expanded" : "translation-session-bar"}
+                aria-label={t.share.sessionLabel}
+                ref={sessionBarRef}
+              >
+                <div className="translation-session-topline">
+                  <button
+                    className="session-menu-button"
+                    type="button"
+                    aria-label={sessionsExpanded ? t.share.collapseParameters : t.share.switchSession}
+                    aria-expanded={sessionsExpanded}
+                    onClick={() => setSessionsExpanded((current) => !current)}
+                  >
+                    <Menu size={19} aria-hidden="true" />
+                  </button>
+                  <div className="translation-session-current">
+                    <span>{currentSessionName}</span>
+                    {currentSessionSummary ? <small>{formatSessionTime(currentSessionSummary.createdAt, relativeTimeNow)}</small> : null}
+                  </div>
+                  <button className="session-new-button" type="button" onClick={createNewSession} aria-label={t.share.newSession}>
+                    <SquarePen size={17} aria-hidden="true" />
+                    <span>{t.common.new}</span>
+                  </button>
+                </div>
+                {sessionsExpanded ? (
+                  <div className="translation-session-list" role="listbox" aria-label={t.share.switchSession}>
+                    {sessionSummaries.map((session) => (
+                      <div className={session.id === sessionId ? "translation-session-item is-active" : "translation-session-item"} key={session.id}>
+                        <button className="translation-session-switch" type="button" onClick={() => switchSession(session.id)}>
+                          <span>{session.name}</span>
+                          <small>{formatSessionTime(session.createdAt, relativeTimeNow)}</small>
+                        </button>
+                        <button
+                          className="session-archive-button"
+                          type="button"
+                          aria-label={`${t.share.archiveSession}: ${session.name}`}
+                          title={t.common.archive}
+                          onClick={() => archiveSession(session.id)}
+                        >
+                          <Archive size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 ) : null}
               </div>
-              <p className="field-helper">{t.share.uploadHelp}</p>
-            </div>
 
-            <label className="parameter-field">
-              <span className="field-title">{t.share.restaurantName}</span>
-              <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} />
-              <span className="field-helper">{t.share.restaurantNameHelp}</span>
-            </label>
+              <div className="sidebar-section-heading">
+                <div className="sidebar-title-row">
+                  <h2>{t.share.setupTitle}</h2>
+                  <button
+                    className="sidebar-toggle"
+                    type="button"
+                    aria-label={t.share.collapseParameters}
+                    aria-expanded={!sidebarCollapsed}
+                    onClick={() => setSidebarCollapsed((current) => !current)}
+                  >
+                    <PanelLeftClose size={18} aria-hidden="true" />
+                  </button>
+                </div>
+                <p>{t.share.setupDescription}</p>
+              </div>
 
-            <label className="parameter-field">
-              <span className="field-title">{t.share.headline}</span>
-              <input value={headline} onChange={(event) => setHeadline(event.target.value)} />
-              <span className="field-helper">{t.share.headlineHelp}</span>
-            </label>
+              <label className="parameter-field">
+                <span className="field-title">{t.share.platform}</span>
+                <select value={platform} onChange={(event) => setPlatform(event.target.value)}>
+                  {platformOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {t.share.options.platforms[option] ?? option}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-helper">{t.share.platformHelp}</span>
+              </label>
 
-            <label className="parameter-field">
-              <span className="field-title">{t.share.offer}</span>
-              <input value={offer} onChange={(event) => setOffer(event.target.value)} />
-              <span className="field-helper">{t.share.offerHelp}</span>
-            </label>
+              <div className="parameter-field">
+                <span className="field-title">{t.share.uploadImage}</span>
+                <div className={imageFile ? "upload-control has-uploaded-file" : "upload-control"}>
+                  <button
+                    className="upload-inline upload-button upload-add-button"
+                    type="button"
+                    onClick={() => uploadInputRef.current?.click()}
+                  >
+                    <span>{t.share.uploadImage}</span>
+                  </button>
+                  <input
+                    className="file-upload-input"
+                    ref={uploadInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUpload}
+                  />
+                  {imageFile ? (
+                    <div className="uploaded-image-list">
+                      <div className="uploaded-image-chip">
+                        <span title={imageFile.name}>{imageFile.name}</span>
+                        <button
+                          className="uploaded-image-remove"
+                          type="button"
+                          aria-label={`${t.share.removeUploadedImage}: ${imageFile.name}`}
+                          onClick={removeImage}
+                        >
+                          <X size={12} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+                <p className="field-helper">{t.share.uploadHelp}</p>
+              </div>
 
-            <label className="parameter-field">
-              <span className="field-title">{t.share.audience}</span>
-              <select
-                value={audienceSelectValue}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setAudience(next === audienceCustomOption ? "" : next);
-                }}
-              >
-                {audienceOptions.map((option) => (
-                  <option value={option} key={option}>
-                    {(t.share.options.audiences as Record<string, string>)[option] ?? option}
-                  </option>
-                ))}
-                <option value={audienceCustomOption}>{t.share.customOption}</option>
-              </select>
-              {audienceSelectValue === audienceCustomOption ? (
-                <input
-                  className={audienceCustomMissing ? "is-invalid" : undefined}
-                  value={audience}
-                  onChange={(event) => setAudience(event.target.value)}
-                  placeholder={t.share.customAudiencePlaceholder}
-                  aria-invalid={audienceCustomMissing}
-                />
+              <label className="parameter-field">
+                <span className="field-title">{t.share.restaurantName}</span>
+                <input value={restaurantName} onChange={(event) => setRestaurantName(event.target.value)} />
+                <span className="field-helper">{t.share.restaurantNameHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.share.headline}</span>
+                <input value={headline} onChange={(event) => setHeadline(event.target.value)} />
+                <span className="field-helper">{t.share.headlineHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.share.offer}</span>
+                <input value={offer} onChange={(event) => setOffer(event.target.value)} />
+                <span className="field-helper">{t.share.offerHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.share.audience}</span>
+                <select
+                  value={audienceSelectValue}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setAudience(next === audienceCustomOption ? "" : next);
+                  }}
+                >
+                  {audienceOptions.map((option) => (
+                    <option value={option} key={option}>
+                      {(t.share.options.audiences as Record<string, string>)[option] ?? option}
+                    </option>
+                  ))}
+                  <option value={audienceCustomOption}>{t.share.customOption}</option>
+                </select>
+                {audienceSelectValue === audienceCustomOption ? (
+                  <input
+                    className={audienceCustomMissing ? "is-invalid" : undefined}
+                    value={audience}
+                    onChange={(event) => setAudience(event.target.value)}
+                    placeholder={t.share.customAudiencePlaceholder}
+                    aria-invalid={audienceCustomMissing}
+                  />
+                ) : null}
+                <span className="field-helper">{t.share.audienceHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.share.outputLanguage}</span>
+                <input value={language} onChange={(event) => setLanguage(event.target.value)} />
+                <span className="field-helper">{t.share.outputLanguageHelp}</span>
+              </label>
+
+              <label className="parameter-field">
+                <span className="field-title">{t.share.extraNotes}</span>
+                <textarea value={extraNotes} onChange={(event) => setExtraNotes(event.target.value)} rows={4} />
+                <span className="field-helper">{t.share.extraNotesHelp}</span>
+              </label>
+
+              {error ? (
+                <p className="field-helper field-error" role="alert">
+                  {t.common.generationFailed}: {error}
+                </p>
               ) : null}
-              <span className="field-helper">{t.share.audienceHelp}</span>
-            </label>
 
-            <label className="parameter-field">
-              <span className="field-title">{t.share.outputLanguage}</span>
-              <input value={language} onChange={(event) => setLanguage(event.target.value)} />
-              <span className="field-helper">{t.share.outputLanguageHelp}</span>
-            </label>
-
-            <label className="parameter-field">
-              <span className="field-title">{t.share.extraNotes}</span>
-              <textarea value={extraNotes} onChange={(event) => setExtraNotes(event.target.value)} rows={4} />
-              <span className="field-helper">{t.share.extraNotesHelp}</span>
-            </label>
-
-            {error ? (
-              <p className="field-helper field-error" role="alert">
-                {t.common.generationFailed}: {error}
-              </p>
-            ) : null}
-
-            <div className="translation-sidebar-footer">
-              <button
-                className="primary-button sidebar-generate"
-                type="button"
-                onClick={generate}
-                disabled={isGenerating || !canGenerate}
-              >
-                {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Twitter size={16} aria-hidden="true" />}
-                {isGenerating ? t.share.generating : t.share.generate}
-              </button>
+              <div className="translation-sidebar-footer">
+                <button
+                  className="primary-button sidebar-generate"
+                  type="button"
+                  onClick={generate}
+                  disabled={isGenerating || !canGenerate}
+                >
+                  {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Twitter size={16} aria-hidden="true" />}
+                  {isGenerating ? t.share.generating : t.share.generate}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </aside>
 
         <section className="conversation-shell" aria-label={t.share.resultTitle}>
@@ -399,4 +740,259 @@ export default function SharePage() {
       </section>
     </main>
   );
+}
+
+function getDefaultShareSessionState(): PersistedShareState {
+  return {
+    version: shareSessionStateVersion,
+    platform: platformOptions[0],
+    restaurantName: "",
+    headline: "",
+    offer: "",
+    audience: audienceOptions[0],
+    language: defaultShareLanguage,
+    extraNotes: "",
+    result: null,
+    sidebarCollapsed: false
+  };
+}
+
+function ensureShareSessionId() {
+  const url = new URL(window.location.href);
+  const existingSessionId = url.searchParams.get(shareSessionQueryParam);
+
+  if (existingSessionId) {
+    writeActiveShareSessionId(existingSessionId);
+    return existingSessionId;
+  }
+
+  const nextSessionId = readActiveShareSessionId() ?? createShareSessionId();
+  url.searchParams.set(shareSessionQueryParam, nextSessionId);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  writeActiveShareSessionId(nextSessionId);
+  return nextSessionId;
+}
+
+function createShareSessionId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function replaceShareSessionUrl(sessionId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set(shareSessionQueryParam, sessionId);
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function readActiveShareSessionId() {
+  return readStoredShareSessionId(window.sessionStorage, shareTabSessionStorageKey) ?? readStoredShareSessionId(window.localStorage, shareActiveSessionStorageKey);
+}
+
+function readStoredShareSessionId(storage: Storage, key: string) {
+  try {
+    const storedSessionId = storage.getItem(key);
+    return storedSessionId || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActiveShareSessionId(nextSessionId: string) {
+  try {
+    window.sessionStorage.setItem(shareTabSessionStorageKey, nextSessionId);
+  } catch {
+    // The URL remains the source of truth when storage is unavailable.
+  }
+
+  try {
+    window.localStorage.setItem(shareActiveSessionStorageKey, nextSessionId);
+  } catch {
+    // A full localStorage should not break the workspace.
+  }
+}
+
+function getShareSessionStorageKey(nextSessionId: string) {
+  return `${shareSessionStoragePrefix}${nextSessionId}`;
+}
+
+function readShareSessionState(nextSessionId: string) {
+  try {
+    const rawState = window.localStorage.getItem(getShareSessionStorageKey(nextSessionId));
+
+    if (!rawState) {
+      return null;
+    }
+
+    return normalizeShareSessionState(JSON.parse(rawState));
+  } catch {
+    return null;
+  }
+}
+
+function writeShareSessionState(nextSessionId: string, state: PersistedShareState) {
+  try {
+    writeActiveShareSessionId(nextSessionId);
+    window.localStorage.setItem(getShareSessionStorageKey(nextSessionId), JSON.stringify(state));
+  } catch {
+    // A full localStorage should not break the workspace.
+  }
+}
+
+function readShareSessionIndex() {
+  try {
+    const rawIndex = window.localStorage.getItem(shareSessionIndexStorageKey);
+
+    if (!rawIndex) {
+      return [];
+    }
+
+    return normalizeShareSessionIndex(JSON.parse(rawIndex)).sessions;
+  } catch {
+    return [];
+  }
+}
+
+function writeShareSessionIndex(sessions: ShareSessionSummary[]) {
+  const index: PersistedShareSessionIndex = {
+    version: shareSessionStateVersion,
+    sessions
+  };
+
+  try {
+    window.localStorage.setItem(shareSessionIndexStorageKey, JSON.stringify(index));
+  } catch {
+    // Session switching can still work through the active URL.
+  }
+}
+
+function normalizeShareSessionIndex(value: unknown): PersistedShareSessionIndex {
+  if (!isRecord(value) || value.version !== shareSessionStateVersion || !Array.isArray(value.sessions)) {
+    return { version: shareSessionStateVersion, sessions: [] };
+  }
+
+  return {
+    version: shareSessionStateVersion,
+    sessions: value.sessions.flatMap((session): ShareSessionSummary[] => {
+      if (!isRecord(session) || typeof session.id !== "string" || typeof session.name !== "string" || typeof session.updatedAt !== "number") {
+        return [];
+      }
+
+      return [{
+        id: session.id,
+        name: session.name,
+        createdAt: typeof session.createdAt === "number" ? session.createdAt : session.updatedAt,
+        updatedAt: session.updatedAt
+      }];
+    })
+  };
+}
+
+function ensureShareSessionSummary(sessions: ShareSessionSummary[], summary: ShareSessionSummary) {
+  if (sessions.some((session) => session.id === summary.id)) {
+    return sessions;
+  }
+
+  return upsertShareSessionSummary(sessions, summary);
+}
+
+function upsertShareSessionSummary(sessions: ShareSessionSummary[], summary: ShareSessionSummary) {
+  return [
+    summary,
+    ...sessions.filter((session) => session.id !== summary.id)
+  ]
+    .sort((first, second) => second.updatedAt - first.updatedAt)
+    .slice(0, 24);
+}
+
+function buildShareSessionName(restaurantName: string, headline: string, t: Translation) {
+  const parts = [restaurantName, headline]
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+
+  if (!parts.length) {
+    return t.share.untitledSession;
+  }
+
+  return truncateText(parts.join(" · "), sessionNameMaxLength);
+}
+
+function normalizeShareSessionState(value: unknown): PersistedShareState | null {
+  if (!isRecord(value) || value.version !== shareSessionStateVersion) {
+    return null;
+  }
+
+  const fallback = getDefaultShareSessionState();
+
+  return {
+    version: shareSessionStateVersion,
+    platform: readString(value.platform, fallback.platform),
+    restaurantName: readString(value.restaurantName, fallback.restaurantName),
+    headline: readString(value.headline, fallback.headline),
+    offer: readString(value.offer, fallback.offer),
+    audience: readString(value.audience, fallback.audience),
+    language: readString(value.language, fallback.language),
+    extraNotes: readString(value.extraNotes, fallback.extraNotes),
+    result: readCaptionResult(value.result),
+    sidebarCollapsed: readBoolean(value.sidebarCollapsed, false)
+  };
+}
+
+function readCaptionResult(value: unknown): CaptionResponse | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  const text = typeof value.text === "string" ? value.text : "";
+  const hashtags = Array.isArray(value.hashtags) ? value.hashtags.filter((tag): tag is string => typeof tag === "string") : [];
+
+  if (!text && !hashtags.length) {
+    return null;
+  }
+
+  return { text, hashtags };
+}
+
+function readString(value: unknown, fallback: string) {
+  return typeof value === "string" ? value : fallback;
+}
+
+function readBoolean(value: unknown, fallback: boolean) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function truncateText(value: string, maxLength: number) {
+  const characters = Array.from(value.trim());
+
+  if (characters.length <= maxLength) {
+    return value.trim();
+  }
+
+  return `${characters.slice(0, Math.max(0, maxLength - 1)).join("")}...`;
+}
+
+function formatSessionTime(timestamp: number, now: number) {
+  const diffInSeconds = Math.max(0, Math.round((now - timestamp) / 1000));
+
+  if (diffInSeconds < 60) {
+    return "Just now";
+  }
+
+  const relativeTimeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const units = [
+    { unit: "year", seconds: 31536000 },
+    { unit: "month", seconds: 2592000 },
+    { unit: "day", seconds: 86400 },
+    { unit: "hour", seconds: 3600 },
+    { unit: "minute", seconds: 60 }
+  ] as const;
+  const match = units.find((item) => diffInSeconds >= item.seconds) ?? units[units.length - 1];
+
+  return relativeTimeFormatter.format(-Math.floor(diffInSeconds / match.seconds), match.unit);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
