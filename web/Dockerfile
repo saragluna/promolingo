@@ -6,8 +6,7 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 # Backend base URL is inlined at build time (NEXT_PUBLIC_*).
-ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:3001
-ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+ENV NEXT_PUBLIC_API_BASE_URL=https://promolingo-server.delightfultree-b34399df.eastasia.azurecontainerapps.io
 
 COPY package.json package-lock.json ./
 RUN npm ci

@@ -61,7 +61,7 @@
                     "env": [
                         {
                             "name": "NEXT_PUBLIC_API_BASE_URL",
-                            "value": "http://promolingo-server"
+                            "value": "https://promolingo-server.delightfultree-b34399df.eastasia.azurecontainerapps.io"
                         }
                     ],
                     "probes": [
