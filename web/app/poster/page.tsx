@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { fetchPosterStyles, generatePoster, PosterResponse } from "../api-client";
+import { copyImageToClipboard, downloadImageFile } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import {
   createUploadedImages,
@@ -508,10 +509,22 @@ export default function PosterPage() {
     };
   }
 
-  async function copyText(text: string, id: string) {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    window.setTimeout(() => setCopiedId(""), 1400);
+  async function copyImage(imageUrl: string, id: string) {
+    try {
+      await copyImageToClipboard(imageUrl);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(""), 1400);
+    } catch (err) {
+      console.warn("Could not copy image.", err);
+    }
+  }
+
+  async function downloadImage(imageUrl: string, fileName: string) {
+    try {
+      await downloadImageFile(imageUrl, fileName);
+    } catch (err) {
+      console.warn("Could not download image.", err);
+    }
   }
 
   function togglePinnedPoster(poster: PosterResult) {
@@ -811,7 +824,8 @@ export default function PosterPage() {
             results={results}
             onPinPoster={togglePinnedPoster}
             copiedId={copiedId}
-            onCopy={copyText}
+            onCopy={copyImage}
+            onDownload={downloadImage}
             t={t}
           />
           {pinnedPoster && imageSummaryOpen ? <PosterSummaryPanel poster={pinnedPoster} t={t} /> : null}
@@ -969,6 +983,7 @@ function PosterChatWorkspace({
   onPinPoster,
   copiedId,
   onCopy,
+  onDownload,
   t
 }: {
   messages: ChatMessage[];
@@ -981,7 +996,8 @@ function PosterChatWorkspace({
   results: PosterResult[];
   onPinPoster: (poster: PosterResult) => void;
   copiedId: string;
-  onCopy: (text: string, id: string) => Promise<void>;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string) => Promise<void>;
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -1057,9 +1073,9 @@ function PosterChatWorkspace({
                             <Copy size={14} aria-hidden="true" />
                             <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
                           </button>
-                          <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
+                          <button className="ghost-button compact icon-button" type="button" onClick={() => onDownload(poster.imageUrl, poster.name)} aria-label={t.poster.downloadPoster(poster.title)}>
                             <Download size={14} aria-hidden="true" />
-                          </a>
+                          </button>
                         </div>
                       </div>
                     </article>

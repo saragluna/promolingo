@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+const imageActions = readFileSync(join(process.cwd(), "app", "image-actions.ts"), "utf8");
 const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
 const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
 
@@ -80,6 +81,20 @@ describe("conversation layout CSS", () => {
       assert.match(page, /restoreUploadedFilesForSession\(nextSessionId, initialState\.uploadedImages\)/);
       assert.match(page, /persistUploadedFilesForSession\(nextFiles\)/);
     });
+  });
+
+  test("copies and downloads generated images as image files", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /copyImageToClipboard/);
+      assert.match(page, /downloadImageFile/);
+      assert.match(page, /onDownload\(.*\.url, .*\.name\)|onDownload\(poster\.imageUrl, poster\.name\)/);
+      assert.doesNotMatch(page, /navigator\.clipboard\.writeText/);
+      assert.doesNotMatch(page, /download=\{/);
+    });
+
+    assert.match(imageActions, /navigator\.clipboard\.write/);
+    assert.match(imageActions, /new ClipboardItem/);
+    assert.match(imageActions, /URL\.createObjectURL/);
   });
 
   test("keeps poster parameters user-facing and customizable", () => {

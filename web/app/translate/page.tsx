@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { fetchMenuLanguages, MenuLanguage, translateMenu, MenuTranslationResponse } from "../api-client";
+import { copyImageToClipboard, downloadImageFile } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import { getLocaleLanguageCode, Locale } from "../i18n-config";
 import {
@@ -471,10 +472,22 @@ export default function TranslatePage() {
     }));
   }
 
-  async function copyText(text: string, id: string) {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    window.setTimeout(() => setCopiedId(""), 1400);
+  async function copyImage(imageUrl: string, id: string) {
+    try {
+      await copyImageToClipboard(imageUrl);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(""), 1400);
+    } catch (err) {
+      console.warn("Could not copy image.", err);
+    }
+  }
+
+  async function downloadImage(imageUrl: string, fileName: string) {
+    try {
+      await downloadImageFile(imageUrl, fileName);
+    } catch (err) {
+      console.warn("Could not download image.", err);
+    }
   }
 
   function togglePinnedImage(image: GeneratedImage) {
@@ -754,7 +767,8 @@ export default function TranslatePage() {
             generatedImages={generatedImages}
             onPinImage={togglePinnedImage}
             copiedId={copiedId}
-            onCopy={copyText}
+            onCopy={copyImage}
+            onDownload={downloadImage}
             t={t}
           />
           {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} t={t} /> : null}
@@ -799,6 +813,7 @@ function ChatWorkspace({
   onPinImage,
   copiedId,
   onCopy,
+  onDownload,
   t
 }: {
   messages: ChatMessage[];
@@ -811,7 +826,8 @@ function ChatWorkspace({
   generatedImages: GeneratedImage[];
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
-  onCopy: (text: string, id: string) => Promise<void>;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string) => Promise<void>;
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -887,9 +903,9 @@ function ChatWorkspace({
                             <Copy size={14} aria-hidden="true" />
                             <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
                           </button>
-                          <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
+                          <button className="ghost-button compact icon-button" type="button" onClick={() => onDownload(image.url, image.name)} aria-label={t.translate.downloadImage(image.name)}>
                             <Download size={14} aria-hidden="true" />
-                          </a>
+                          </button>
                         </div>
                       </div>
                     </article>
