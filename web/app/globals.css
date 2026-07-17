@@ -1963,6 +1963,21 @@ textarea.is-invalid:focus {
   max-width: 840px;
 }
 
+.poster-image-modal-preview {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  text-align: center;
+}
+
+.poster-image-modal-preview img {
+  display: block;
+  height: auto;
+  max-height: 72vh;
+  max-width: 100%;
+  object-fit: contain;
+  width: 100%;
+}
+
 .modal-header {
   align-items: center;
   display: flex;
