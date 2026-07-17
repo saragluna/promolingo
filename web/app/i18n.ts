@@ -27,7 +27,9 @@ const en = {
     title: "Build promo assets as separate, editable workflows.",
     copy: "PromoLingo keeps translation, poster, and social generation in their own workspaces, so each output can be tuned, reviewed, enlarged, copied, and downloaded.",
     workspacesLabel: "Workspaces",
+    featuresTitle: "Turn ideas into promo-ready content, fast.",
     openWorkspace: "Open workspace",
+    tryNow: "Learn more",
     features: {
       translate: {
         meta: "Translation workspace",
@@ -303,10 +305,12 @@ export const translations = {
     },
     home: {
       eyebrow: "娱乐餐饮场所 AI 内容工作台",
-      title: "用独立、可编辑的流程生成推广物料。",
-      copy: "PromoLingo 将翻译、海报和社媒文案生成放在独立工作区中，每个输出都可以继续调整、审核、放大、复制和下载。",
+      title: "让每一次推广\n都跨越语言",
+      copy: "面向商家，一站式生成多语言内容、精美海报与可分享的营销素材。",
       workspacesLabel: "工作区",
+      featuresTitle: "把想法快速变成内容",
       openWorkspace: "打开工作区",
+      tryNow: "了解更多",
       features: {
         translate: {
           meta: "翻译工作区",
