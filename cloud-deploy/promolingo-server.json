@@ -27,6 +27,18 @@
       "azureStorageConnectionString": {
         "type": "String"
       },
+      "imageGenerationProvider": {
+        "type": "String",
+        "defaultValue": "direct",
+        "allowedValues": [
+          "direct",
+          "hosted-agent"
+        ]
+      },
+      "foundryImageAgentEndpoint": {
+        "type": "String",
+        "defaultValue": ""
+      },
       "revisionSuffix": {
         "type": "String",
         "defaultValue": ""
@@ -39,6 +51,9 @@
         "type": "Microsoft.App/containerApps",
         "name": "[parameters('containerappName')]",
         "location": "[parameters('location')]",
+        "identity": {
+          "type": "SystemAssigned"
+        },
         "properties": {
           "environmentId": "[parameters('managedEnvironmentId')]",
           "configuration": {
@@ -107,6 +122,18 @@
                         {
                             "name": "AZURE_OPENAI_REASONING_DEPLOYMENT",
                             "value": ""
+                        },
+                        {
+                            "name": "IMAGE_GENERATION_PROVIDER",
+                            "value": "[parameters('imageGenerationProvider')]"
+                        },
+                        {
+                            "name": "FOUNDRY_IMAGE_AGENT_ENDPOINT",
+                            "value": "[parameters('foundryImageAgentEndpoint')]"
+                        },
+                        {
+                            "name": "FOUNDRY_IMAGE_AGENT_API_VERSION",
+                            "value": "v1"
                         },
                         {
                             "name": "AZURE_SPEECH_ENDPOINT",

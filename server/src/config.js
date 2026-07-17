@@ -54,11 +54,21 @@ export const config = {
 
   // Image generation options
   image: {
+    // "direct" calls the image deployment from this server. "hosted-agent"
+    // delegates the model call to the Foundry Hosted Agent below.
+    provider: (process.env.IMAGE_GENERATION_PROVIDER || 'direct').trim().toLowerCase(),
     // Supported sizes for gpt-image-1: 1024x1024, 1024x1536, 1536x1024, auto.
     size: process.env.POSTER_IMAGE_SIZE || '1024x1536',
     quality: process.env.POSTER_IMAGE_QUALITY || 'high',
     reasoningEnabled: parseBoolean(process.env.POSTER_REASONING_ENABLED),
     reasoningEffort: process.env.POSTER_REASONING_EFFORT || 'medium',
+  },
+
+  // Microsoft Foundry Hosted Agent using the invocations protocol.
+  hostedImageAgent: {
+    endpoint: process.env.FOUNDRY_IMAGE_AGENT_ENDPOINT || '',
+    apiVersion: process.env.FOUNDRY_IMAGE_AGENT_API_VERSION || 'v1',
+    timeoutMs: parseIntOr(process.env.FOUNDRY_IMAGE_AGENT_TIMEOUT_MS, 120_000),
   },
 
   // Menu translation options

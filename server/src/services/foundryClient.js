@@ -11,6 +11,7 @@ import { toFile } from 'openai/uploads';
 import { DefaultAzureCredential, getBearerTokenProvider } from '@azure/identity';
 import { config } from '../config.js';
 import { log, logError } from './logger.js';
+import { generateWithHostedImageAgent } from './hostedImageAgent.js';
 
 const AZURE_COGNITIVE_SCOPE = 'https://cognitiveservices.azure.com/.default';
 
@@ -138,6 +139,27 @@ export async function refinePosterPrompt(prompt) {
  * @returns {Promise<{buffer: Buffer, contentType: string}>}
  */
 export async function generatePoster(images, prompt) {
+  if (config.image.provider === 'hosted-agent') {
+    log(
+      `Foundry hosted image agent starting: images=${images.length}, size=${config.image.size}, quality=${config.image.quality}`,
+    );
+    const startedAt = process.hrtime.bigint();
+    const result = await generateWithHostedImageAgent(images, prompt, {
+      size: config.image.size,
+      quality: config.image.quality,
+    });
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+    log(
+      `Foundry hosted image agent completed: ${result.buffer.length} bytes in ${durationMs.toFixed(1)}ms.`,
+    );
+    return result;
+  }
+  if (config.image.provider !== 'direct') {
+    throw new Error(
+      `Unsupported IMAGE_GENERATION_PROVIDER "${config.image.provider}". Use "direct" or "hosted-agent".`,
+    );
+  }
+
   const client = getClient();
   const startedAt = process.hrtime.bigint();
 

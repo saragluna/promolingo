@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+name: promolingo-image-agent
+services:
+    ai-project:
+        host: azure.ai.project
+        endpoint: ${AZURE_AI_PROJECT_ENDPOINT}
+    image-generation-agent:
+        project: .
+        host: azure.ai.agent
+        language: docker
+        uses:
+            - ai-project
+        container:
+            resources:
+                cpu: "1"
+                memory: 2Gi
+        description: Generates PromoLingo posters and translated menu images from reference images.
+        environmentVariables:
+            - name: AZURE_AI_API_KEY
+              value: ${AZURE_AI_API_KEY}
+            - name: AZURE_AI_IMAGE_ENDPOINT
+              value: ${AZURE_AI_IMAGE_ENDPOINT}
+            - name: AZURE_AI_IMAGE_MODEL_DEPLOYMENT
+              value: ${AZURE_AI_IMAGE_MODEL_DEPLOYMENT}
+            - name: AZURE_AI_MODEL_PROJECT_ENDPOINT
+              value: ${AZURE_AI_MODEL_PROJECT_ENDPOINT}
+            - name: AZURE_AI_TEXT_MODEL_DEPLOYMENT
+              value: ${AZURE_AI_TEXT_MODEL_DEPLOYMENT}
+            - name: MAX_IMAGE_BYTES
+              value: "10485760"
+            - name: MAX_INPUT_IMAGES
+              value: "5"
+        kind: hosted
+        name: promolingo-image-generation
+        protocols:
+            - protocol: invocations
+              version: 1.0.0
+        startupCommand: python main.py
+infra:
+    provider: microsoft.foundry
