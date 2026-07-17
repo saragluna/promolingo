@@ -37,6 +37,8 @@ export const config = {
     imageDeployment: process.env.AZURE_OPENAI_IMAGE_DEPLOYMENT || 'gpt-image-1',
     // Optional reasoning-model deployment used to refine image prompts.
     reasoningDeployment: process.env.AZURE_OPENAI_REASONING_DEPLOYMENT || '',
+    // Chat/reasoning-model deployment used to generate social-media captions.
+    chatDeployment: process.env.AZURE_OPENAI_CHAT_DEPLOYMENT || 'gpt-5-mini',
   },
 
   // Azure Speech. OAuth is preferred when a resource ID is configured; the

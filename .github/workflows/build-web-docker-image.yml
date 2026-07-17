@@ -21,6 +21,7 @@ jobs:
           password: ${{ secrets.ACR_PASSWORD }}
       - run: |
           cd web
-          docker build --file Dockerfile --tag ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:$(date +%s) --tag ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:latest .
-          docker push ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:$(date +%s)
+          IMAGE_TAG=$(date +%s)
+          docker build --file Dockerfile --tag ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:${IMAGE_TAG} --tag ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:latest .
+          docker push ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:${IMAGE_TAG}
           docker push ${{ secrets.ACR_REGISTRY_LOGIN_SERVER }}/promolingo-web:latest

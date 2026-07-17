@@ -102,3 +102,33 @@ export async function translateMenu(input: TranslateMenuInput): Promise<MenuTran
     body: form
   });
 }
+
+export type CaptionResponse = {
+  text: string;
+  hashtags: string[];
+};
+
+export type GenerateCaptionInput = {
+  platform?: string;
+  restaurantName?: string;
+  headline?: string;
+  offer?: string;
+  language?: string;
+  audience?: string;
+  extraNotes?: string;
+  previousCaption?: string;
+  refinement?: string;
+};
+
+export async function generateCaption(input: GenerateCaptionInput): Promise<CaptionResponse> {
+  const data = await requestJson<CaptionResponse>("/api/caption", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input)
+  });
+
+  return {
+    text: typeof data.text === "string" ? data.text : "",
+    hashtags: Array.isArray(data.hashtags) ? data.hashtags : []
+  };
+}

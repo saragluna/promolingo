@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+const imageActions = readFileSync(join(process.cwd(), "app", "image-actions.ts"), "utf8");
 const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
+const sharePage = readFileSync(join(process.cwd(), "app", "share", "page.tsx"), "utf8");
 const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
 
 function ruleFor(selector) {
@@ -31,8 +33,8 @@ describe("conversation layout CSS", () => {
   test("aligns generated outputs, messages, and the composer to the same moving lane", () => {
     assert.match(ruleFor(".conversation-row"), /max-width:\s*var\(--conversation-lane-width\);/);
     assert.match(ruleFor(".conversation-row"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
-    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*var\(--conversation-lane-width\);/);
-    assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*min\(420px, calc\(100% - 40px\)\);/);
+    assert.doesNotMatch(ruleFor(".generated-image-stack"), /transform:/);
     assert.match(ruleFor(".conversation-composer"), /grid-template-columns:\s*minmax\(0, var\(--conversation-lane-width\)\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /grid-area:\s*1 \/ 1;/);
     assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
@@ -64,6 +66,45 @@ describe("conversation layout CSS", () => {
     });
   });
 
+  test("renders generated images as assistant messages", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /className="conversation-row agent generated-image-row"/);
+      assert.match(page, /<div className="chat-avatar">P<\/div>/);
+      assert.match(page, /<div className="generated-image-stack">/);
+    });
+  });
+
+  test("persists uploaded files for restored sessions", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /readSessionUploadedFiles/);
+      assert.match(page, /writeSessionUploadedFiles/);
+      assert.match(page, /deleteSessionUploadedFiles/);
+      assert.match(page, /restoreUploadedFilesForSession\(nextSessionId, initialState\.uploadedImages\)/);
+      assert.match(page, /persistUploadedFilesForSession\(nextFiles\)/);
+    });
+  });
+
+  test("copies and downloads generated images as image files", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /copyImageToClipboard/);
+      assert.match(page, /downloadImageFile/);
+      assert.match(page, /onDownload\(.*\.url, .*\.name, .*\.id\)|onDownload\(poster\.imageUrl, poster\.name, poster\.id\)/);
+      assert.match(page, /clickedActionId/);
+      assert.match(page, /getImageActionClass/);
+      assert.match(page, /markImageActionClicked/);
+      assert.doesNotMatch(page, /getImageActionClass\([^)]*copiedId/);
+      assert.doesNotMatch(page, /navigator\.clipboard\.writeText/);
+      assert.doesNotMatch(page, /download=\{/);
+    });
+
+    assert.match(ruleFor(".ghost-button.icon-button.is-clicked"), /background:\s*var\(--primary\);/);
+    assert.match(ruleFor(".ghost-button.icon-button.is-clicked"), /transform:\s*scale\(0\.94\);/);
+    assert.match(imageActions, /navigator\.clipboard\.write/);
+    assert.match(imageActions, /new ClipboardItem/);
+    assert.match(imageActions, /URL\.createObjectURL/);
+    assert.match(imageActions, /getImageActionClass/);
+  });
+
   test("keeps poster parameters user-facing and customizable", () => {
     assert.match(posterPage, /function PosterOptionField/);
     assert.match(posterPage, /const posterNoneOption = "None";/);
@@ -77,11 +118,35 @@ describe("conversation layout CSS", () => {
 
   test("validates uploads and custom option fields before generating", () => {
     assert.match(posterPage, /const canGeneratePosters = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && !customPosterOptionMissing;/);
-    assert.match(posterPage, /disabled=\{isGenerating \|\| !canGeneratePosters\}/);
+    assert.match(posterPage, /disabled=\{!results\.length && !canGeneratePosters\}/);
     assert.match(posterPage, /className=\{customValueMissing \? "is-invalid" : undefined\}/);
     assert.match(posterPage, /aria-invalid=\{customValueMissing\}/);
     assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && resolvedTargetLanguages\.length > 0/);
+    assert.match(translatePage, /disabled=\{!generatedImages\.length && !canGenerateTranslation\}/);
     assert.match(ruleFor(".field-grid.two"), /align-items:\s*start;/);
+  });
+
+  test("moves initial generation prompts into the chat composer", () => {
+    [translatePage, posterPage, sharePage].forEach((page) => {
+      assert.doesNotMatch(page, /className="primary-button sidebar-generate"/);
+      assert.match(page, /className="sidebar-chat-hint"/);
+    });
+
+    assert.doesNotMatch(translatePage, /<span className="field-title">\{t\.translate\.preferences\}<\/span>/);
+    assert.match(translatePage, /chatInput:\s*t\.translate\.defaultPrompt/);
+    assert.match(translatePage, /onSend=\{generatedImages\.length \? refineTranslation : generateTranslation\}/);
+
+    assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.creativeDirection\}<\/span>/);
+    assert.match(posterPage, /chatInput:\s*t\.poster\.defaults\.creativeDirection/);
+    assert.match(posterPage, /onSend=\{results\.length \? refinePosters : generatePosters\}/);
+
+    assert.doesNotMatch(sharePage, /<span className="field-title">\{t\.share\.offer\}<\/span>/);
+    assert.doesNotMatch(sharePage, /<span className="field-title">\{t\.share\.extraNotes\}<\/span>/);
+    assert.match(sharePage, /const \[restaurantName, setRestaurantName\] = useState\(\(\) => t\.share\.defaults\.restaurantName\)/);
+    assert.match(sharePage, /const \[headline, setHeadline\] = useState\(\(\) => t\.share\.defaults\.headline\)/);
+    assert.match(sharePage, /restaurantName:\s*t\.share\.defaults\.restaurantName/);
+    assert.match(sharePage, /headline:\s*t\.share\.defaults\.headline/);
+    assert.match(sharePage, /getDefaultShareSessionState\(t: Translation\)/);
   });
 
   test("migrates legacy poster dish-name defaults to the current locale theme", () => {

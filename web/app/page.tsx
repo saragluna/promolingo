@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Languages, LayoutDashboard, Sparkles } from "lucide-react";
+import { ArrowRight, Languages, Sparkles, Twitter } from "lucide-react";
 import Link from "next/link";
 import { useI18n } from "./i18n";
 
@@ -14,6 +14,11 @@ const features = [
     href: "/poster",
     icon: Sparkles,
     key: "poster"
+  },
+  {
+    href: "/share",
+    icon: Twitter,
+    key: "share"
   }
 ] as const;
 
@@ -36,6 +41,9 @@ export default function Home() {
           <Link className="nav-link" href="/poster">
             {t.common.poster}
           </Link>
+          <Link className="nav-link" href="/share">
+            {t.common.share}
+          </Link>
         </nav>
       </header>
 
@@ -44,13 +52,6 @@ export default function Home() {
           <p className="eyebrow">{t.home.eyebrow}</p>
           <h1>{t.home.title}</h1>
           <p className="hero-copy">{t.home.copy}</p>
-        </div>
-        <div className="dashboard-status" aria-label={t.home.statusLabel}>
-          <LayoutDashboard size={20} aria-hidden="true" />
-          <div>
-            <strong>{t.home.statusTitle}</strong>
-            <span>{t.home.statusText}</span>
-          </div>
         </div>
       </section>
 
