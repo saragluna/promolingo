@@ -121,6 +121,7 @@ export default function TranslatePage() {
   const [serverLanguageOptions, setServerLanguageOptions] = useState<MenuLanguage[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [chatInput, setChatInput] = useState("");
@@ -386,7 +387,7 @@ export default function TranslatePage() {
 
   async function refineTranslation() {
     const message = chatInput.trim();
-    if (!message || generatedImages.length === 0 || isGenerating) {
+    if (!message || generatedImages.length === 0 || isGenerating || isRefining) {
       return;
     }
 
@@ -395,8 +396,7 @@ export default function TranslatePage() {
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
-    setIsGenerating(true);
-    setError("");
+    setIsRefining(true);
 
     try {
       const nextImages = await requestTranslationImages(generatedImages.length);
@@ -406,10 +406,13 @@ export default function TranslatePage() {
         ...current,
         { id: crypto.randomUUID(), role: "agent", imageIds: nextImages.map((image) => image.id) }
       ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+      ]);
     } finally {
-      setIsGenerating(false);
+      setIsRefining(false);
     }
   }
 
@@ -710,7 +713,8 @@ export default function TranslatePage() {
             onChange={setChatInput}
             onSend={refineTranslation}
             disabled={!generatedImages.length}
-            isGenerating={isGenerating}
+            isLocked={isGenerating}
+            isSending={isRefining}
             generatedImages={generatedImages}
             onPinImage={togglePinnedImage}
             copiedId={copiedId}
@@ -753,7 +757,8 @@ function ChatWorkspace({
   onChange,
   onSend,
   disabled,
-  isGenerating,
+  isLocked,
+  isSending,
   generatedImages,
   onPinImage,
   copiedId,
@@ -765,7 +770,8 @@ function ChatWorkspace({
   onChange: (value: string) => void;
   onSend: () => void | Promise<void>;
   disabled: boolean;
-  isGenerating: boolean;
+  isLocked: boolean;
+  isSending: boolean;
   generatedImages: GeneratedImage[];
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
@@ -883,10 +889,10 @@ function ChatWorkspace({
           }}
           placeholder={disabled ? t.translate.composerBeforeGenerate : t.translate.composerReady}
           rows={3}
-          disabled={disabled || isGenerating}
+          disabled={disabled || isLocked || isSending}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
-          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isLocked || isSending || !value.trim()}>
+          {isSending ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>

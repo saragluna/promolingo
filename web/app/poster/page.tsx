@@ -135,6 +135,7 @@ export default function PosterPage() {
   const [backendPosterStyles, setBackendPosterStyles] = useState<string[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [chatInput, setChatInput] = useState("");
@@ -398,7 +399,7 @@ export default function PosterPage() {
 
   async function refinePosters() {
     const message = chatInput.trim();
-    if (!message || results.length === 0 || isGenerating) {
+    if (!message || results.length === 0 || isGenerating || isRefining) {
       return;
     }
 
@@ -407,8 +408,7 @@ export default function PosterPage() {
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
-    setIsGenerating(true);
-    setError("");
+    setIsRefining(true);
 
     try {
       const nextPoster = await requestPosterGeneration({ refinement: message, resultIndex: results.length });
@@ -418,10 +418,13 @@ export default function PosterPage() {
         ...current,
         { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
       ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+      ]);
     } finally {
-      setIsGenerating(false);
+      setIsRefining(false);
     }
   }
 
@@ -767,7 +770,8 @@ export default function PosterPage() {
             onChange={setChatInput}
             onSend={refinePosters}
             disabled={!results.length}
-            isGenerating={isGenerating}
+            isLocked={isGenerating}
+            isSending={isRefining}
             results={results}
             onPinPoster={togglePinnedPoster}
             copiedId={copiedId}
@@ -923,7 +927,8 @@ function PosterChatWorkspace({
   onChange,
   onSend,
   disabled,
-  isGenerating,
+  isLocked,
+  isSending,
   results,
   onPinPoster,
   copiedId,
@@ -935,7 +940,8 @@ function PosterChatWorkspace({
   onChange: (value: string) => void;
   onSend: () => void | Promise<void>;
   disabled: boolean;
-  isGenerating: boolean;
+  isLocked: boolean;
+  isSending: boolean;
   results: PosterResult[];
   onPinPoster: (poster: PosterResult) => void;
   copiedId: string;
@@ -1053,10 +1059,10 @@ function PosterChatWorkspace({
           }}
           placeholder={disabled ? t.poster.composerBeforeGenerate : t.poster.composerPlaceholder}
           rows={3}
-          disabled={disabled || isGenerating}
+          disabled={disabled || isLocked || isSending}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
-          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isLocked || isSending || !value.trim()}>
+          {isSending ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
