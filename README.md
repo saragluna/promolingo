@@ -12,3 +12,7 @@ and poster generation MVP interface.
 The Node.js backend that generates posters using Azure AI Foundry lives in
 [`server/`](server/). See [`server/README.md`](server/README.md) for setup and
 API documentation.
+
+See the [hosted-agent feasibility assessment](docs/hosted-agent-feasibility.md)
+for the investigation into replacing this API with an Azure AI Foundry hosted
+agent.
