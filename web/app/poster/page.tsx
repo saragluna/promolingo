@@ -1035,6 +1035,7 @@ function PosterChatWorkspace({
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const isGeneratingResult = isLocked || isSending;
   const resultLookup = new Map(results.map((poster) => [poster.id, poster]));
   const hasAgentResultMessages = messages.some((message) => message.role === "agent" && message.resultIds?.some((resultId) => resultLookup.has(resultId)));
   const threadMessages: ChatMessage[] = hasAgentResultMessages || !results.length
@@ -1116,7 +1117,16 @@ function PosterChatWorkspace({
           ) : null;
         })}
 
-        {!results.length ? (
+        {isGeneratingResult ? (
+          <div className="conversation-row agent generated-image-row generated-image-loading-row">
+            <div className="chat-avatar">P</div>
+            <div className="generated-image-stack">
+              <GeneratedPosterLoadingCard t={t} />
+            </div>
+          </div>
+        ) : null}
+
+        {!results.length && !isGeneratingResult ? (
           <div className="conversation-empty">
             <Sparkles size={24} aria-hidden="true" />
             <h3>{t.poster.emptyTitle}</h3>
@@ -1189,6 +1199,18 @@ function GeneratedPosterImageCard({
             <Download size={14} aria-hidden="true" />
           </button>
         </div>
+      </div>
+    </article>
+  );
+}
+
+function GeneratedPosterLoadingCard({ t }: { t: Translation }) {
+  return (
+    <article className="generated-image-message generated-image-loading-message" aria-live="polite">
+      <p className="generated-image-loading-title">{t.poster.loadingTitle}</p>
+      <p className="generated-image-loading-copy">{t.poster.loadingHint}</p>
+      <div className="generated-image-loading-card" aria-hidden="true">
+        <div className="generated-image-loading-grid" />
       </div>
     </article>
   );
