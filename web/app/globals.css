@@ -1735,6 +1735,22 @@ textarea.is-invalid:focus {
   position: absolute;
 }
 
+/* Real generated posters already contain their own artwork and text, so show
+   the full image without cropping or the legacy gradient/text overlay. */
+.poster-preview.is-generated {
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.poster-preview.is-generated img {
+  height: auto;
+  object-fit: contain;
+}
+
+.poster-preview.is-generated::after {
+  content: none;
+}
+
 .poster-overlay {
   bottom: 0;
   color: #ffffff;

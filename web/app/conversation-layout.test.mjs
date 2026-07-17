@@ -76,11 +76,11 @@ describe("conversation layout CSS", () => {
   });
 
   test("validates uploads and custom option fields before generating", () => {
-    assert.match(posterPage, /const canGeneratePosters = uploadedImages\.length > 0 && !customPosterOptionMissing;/);
+    assert.match(posterPage, /const canGeneratePosters = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && !customPosterOptionMissing;/);
     assert.match(posterPage, /disabled=\{isGenerating \|\| !canGeneratePosters\}/);
     assert.match(posterPage, /className=\{customValueMissing \? "is-invalid" : undefined\}/);
     assert.match(posterPage, /aria-invalid=\{customValueMissing\}/);
-    assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && resolvedTargetLanguages\.length > 0/);
+    assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && resolvedTargetLanguages\.length > 0/);
     assert.match(ruleFor(".field-grid.two"), /align-items:\s*start;/);
   });
 
@@ -91,13 +91,13 @@ describe("conversation layout CSS", () => {
   });
 
   test("adds generated images as assistant messages after chat sends", () => {
-    assert.match(posterPage, /role: "agent", resultIds: nextResults\.map\(\(poster\) => poster\.id\)/);
-    assert.match(posterPage, /setResults\(\(current\) => \[\.\.\.current, nextResult\]\)/);
-    assert.match(posterPage, /role: "agent", resultIds: \[nextResult\.id\]/);
+    assert.match(posterPage, /generatePoster\(\{/);
+    assert.match(posterPage, /setResults\(\(current\) => \[\.\.\.current, nextPoster\]\)/);
+    assert.match(posterPage, /role: "agent", resultIds: \[nextPoster\.id\]/);
     assert.match(posterPage, /const threadMessages: ChatMessage\[\]/);
+    assert.match(translatePage, /translateMenu\(\{/);
     assert.match(translatePage, /role: "agent", imageIds: nextImages\.map\(\(image\) => image\.id\)/);
-    assert.match(translatePage, /setGeneratedImages\(\(current\) => \[\.\.\.current, nextImage\]\)/);
-    assert.match(translatePage, /role: "agent", imageIds: \[nextImage\.id\]/);
+    assert.match(translatePage, /setGeneratedImages\(\(current\) => \[\.\.\.current, \.\.\.nextImages\]\)/);
     assert.match(translatePage, /const threadMessages: ChatMessage\[\]/);
   });
 });

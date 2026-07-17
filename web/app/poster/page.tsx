@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { fetchPosterStyles, generatePoster, PosterResponse } from "../api-client";
 import { Translation, translations, useI18n } from "../i18n";
 import {
   createUploadedImages,
@@ -87,12 +88,6 @@ type PersistedPosterSessionIndex = {
   sessions: PosterSessionSummary[];
 };
 
-const sampleImages = [
-  "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1551218808-94e220e084d2?auto=format&fit=crop&w=900&q=80"
-];
-
 const posterNoneOption = "None";
 const posterCustomOption = "__custom__";
 const posterFormats = ["Square social post", "Story poster", "A4 menu insert", "Delivery banner", posterNoneOption];
@@ -121,57 +116,6 @@ const legacyPosterDefaultValues: Partial<Record<keyof Translation["poster"]["def
   ]
 };
 
-const starterPosters: PosterResult[] = [
-  {
-    id: "poster-1",
-    title: "Seasonal Campaign Poster",
-    format: "Square social post",
-    style: "Clean editorial",
-    headline: "Weekend Comfort Dining",
-    subcopy: "A warm campaign for repeat dining and lunch traffic.",
-    prompt: "Close-up food hero, clean typography, visible sauce gloss, balanced white space.",
-    imageUrl: sampleImages[0],
-    palette: "Brand blue and cyan",
-    name: "signature-dish-poster.jpg",
-    size: 1840000,
-    type: "image/jpeg",
-    width: 900,
-    height: 1125
-  },
-  {
-    id: "poster-2",
-    title: "Weekend Set Menu",
-    format: "Story poster",
-    style: "Warm neighborhood",
-    headline: "Weekend Table Set",
-    subcopy: "A polished poster for dine-in dinner traffic.",
-    prompt: "Warm lighting, inviting table scene, clear offer block, social story composition.",
-    imageUrl: sampleImages[1],
-    palette: "Charcoal and gold",
-    name: "weekend-set-menu.jpg",
-    size: 2160000,
-    type: "image/jpeg",
-    width: 900,
-    height: 1125
-  },
-  {
-    id: "poster-3",
-    title: "Delivery Banner",
-    format: "Delivery banner",
-    style: "Bold launch",
-    headline: "New Lunch Combo",
-    subcopy: "Fast to scan, appetizing, and platform-ready.",
-    prompt: "Top-down dish layout, clean background, strong product visibility, compact text.",
-    imageUrl: sampleImages[2],
-    palette: "Brand blue and cyan",
-    name: "delivery-banner.jpg",
-    size: 1620000,
-    type: "image/jpeg",
-    width: 900,
-    height: 1125
-  }
-];
-
 export default function PosterPage() {
   const { t } = useI18n();
   const [restaurantName, setRestaurantName] = useState(() => t.poster.defaults.restaurantName);
@@ -184,11 +128,14 @@ export default function PosterPage() {
   const [offer, setOffer] = useState(() => t.poster.defaults.offer);
   const [prompt, setPrompt] = useState(() => t.poster.defaults.creativeDirection);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
   const [results, setResults] = useState<PosterResult[]>([]);
   const [pinnedPoster, setPinnedPoster] = useState<PosterResult | null>(null);
+  const [backendPosterStyles, setBackendPosterStyles] = useState<string[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -199,6 +146,24 @@ export default function PosterPage() {
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    fetchPosterStyles()
+      .then((styles) => {
+        if (active) {
+          setBackendPosterStyles(styles);
+        }
+      })
+      .catch(() => {
+        // Style loading is optional; unsupported UI styles are folded into the prompt.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const nextSessionId = ensurePosterSessionId();
@@ -361,7 +326,7 @@ export default function PosterPage() {
     [palette, paletteOptions]
   ];
   const customPosterOptionMissing = posterOptionValues.some(([value, options]) => isMissingPosterCustomValue(value, options));
-  const canGeneratePosters = uploadedImages.length > 0 && !customPosterOptionMissing;
+  const canGeneratePosters = uploadedImages.length > 0 && uploadedFiles.length > 0 && !customPosterOptionMissing;
 
   function applyPosterSessionState(state: PersistedPosterState) {
     setRestaurantName(state.restaurantName);
@@ -374,20 +339,25 @@ export default function PosterPage() {
     setOffer(state.offer);
     setPrompt(state.prompt);
     setUploadedImages(state.uploadedImages);
+    setUploadedFiles([]);
     setImageSummaryOpen(state.imageSummaryOpen);
     setResults(state.results);
     setPinnedPoster(state.pinnedPoster);
     setSidebarCollapsed(state.sidebarCollapsed);
     setChatInput(state.chatInput);
     setMessages(state.messages);
+    setError("");
   }
 
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
-    const selectedImages = files ? createUploadedImages(files) : [];
+    const selectedFiles = files ? Array.from(files) : [];
+    const selectedImages = createUploadedImages(selectedFiles);
 
     if (selectedImages.length) {
       setUploadedImages((current) => [...current, ...selectedImages]);
+      setUploadedFiles((current) => [...current, ...selectedFiles]);
+      setError("");
     }
 
     event.target.value = "";
@@ -395,25 +365,35 @@ export default function PosterPage() {
 
   function removeUploadedImage(index: number) {
     setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
+    setUploadedFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
   }
 
   async function generatePosters() {
     if (!canGeneratePosters) {
+      if (!uploadedFiles.length) {
+        setError(t.common.uploadRequired);
+      }
       return;
     }
 
-    const generatedAt = Date.now();
-    const nextResults = buildPosterDraftResults(generatedAt);
     setIsGenerating(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 700));
-    setResults((current) => [...current, ...nextResults]);
-    setMessages((current) => [
-      ...current,
-      { id: crypto.randomUUID(), role: "agent", resultIds: nextResults.map((poster) => poster.id) }
-    ]);
-    setPinnedPoster(null);
-    setImageSummaryOpen(false);
-    setIsGenerating(false);
+    setError("");
+
+    try {
+      const nextPoster = await requestPosterGeneration({ resultIndex: results.length });
+
+      setResults((current) => [...current, nextPoster]);
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
+      ]);
+      setPinnedPoster(null);
+      setImageSummaryOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
   async function refinePosters() {
@@ -422,52 +402,72 @@ export default function PosterPage() {
       return;
     }
 
-    const generatedAt = Date.now();
-    const nextResult = buildPosterRefinementResult(generatedAt, message, results.length);
     setMessages((current) => [
       ...current,
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
     setIsGenerating(true);
-    await new Promise((resolve) => window.setTimeout(resolve, 650));
-    setResults((current) => [...current, nextResult]);
-    setMessages((current) => [
-      ...current,
-      { id: crypto.randomUUID(), role: "agent", resultIds: [nextResult.id] }
-    ]);
-    setIsGenerating(false);
+    setError("");
+
+    try {
+      const nextPoster = await requestPosterGeneration({ refinement: message, resultIndex: results.length });
+
+      setResults((current) => [...current, nextPoster]);
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } finally {
+      setIsGenerating(false);
+    }
   }
 
-  function buildPosterDraftResults(generatedAt: number) {
-    return starterPosters.map((poster, index) => ({
-      ...poster,
-      id: `${poster.id}-${generatedAt}-${index}`,
-      format: index === 0 ? format : poster.format,
-      style: index === 0 ? style : poster.style,
-      headline: index === 0 ? headline : poster.headline,
-      subcopy: poster.subcopy,
-      prompt: `${prompt} Target audience: ${audience}. Restaurant: ${restaurantName}.`,
-      palette: index === 0 ? palette : poster.palette
-    }));
+  async function requestPosterGeneration({ refinement, resultIndex }: { refinement?: string; resultIndex: number }) {
+    const response = await generatePoster({
+      images: uploadedFiles,
+      style: getPosterBackendStyle(style, backendPosterStyles),
+      prompt: prompt || undefined,
+      restaurantName: restaurantName || undefined,
+      additionalDetails: buildPosterAdditionalDetails(refinement)
+    });
+
+    return buildPosterResultFromResponse(response, resultIndex);
   }
 
-  function buildPosterRefinementResult(generatedAt: number, message: string, resultIndex: number): PosterResult {
-    const sourcePoster = results[0] ?? starterPosters[0];
-    const normalizedMessage = message.toLowerCase();
+  function buildPosterAdditionalDetails(refinement?: string) {
+    return [
+      format !== posterNoneOption ? `Poster format: ${format}.` : "",
+      style !== posterNoneOption ? `Visual style: ${style}.` : "",
+      audience !== posterNoneOption ? `Target audience: ${audience}.` : "",
+      palette !== posterNoneOption ? `Colour palette: ${palette}.` : "",
+      headline ? `Campaign theme: ${headline}.` : "",
+      offer ? `Supporting copy: ${offer}.` : "",
+      language ? `Output language: ${language}.` : "",
+      refinement ? `Revision request: ${refinement}.` : ""
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
 
+  function buildPosterResultFromResponse(response: PosterResponse, resultIndex: number): PosterResult {
     return {
-      ...sourcePoster,
-      id: `poster-refine-${generatedAt}`,
-      title: `Poster revision ${resultIndex + 1}`,
+      id: response.storageKey || crypto.randomUUID(),
+      title: restaurantName || headline || `Poster ${resultIndex + 1}`,
       format,
-      style: normalizedMessage.includes("bold") ? "Bold launch" : style,
+      style,
       headline,
-      subcopy: normalizedMessage.includes("short") ? sourcePoster.subcopy.split(",")[0] : sourcePoster.subcopy,
-      prompt: `${sourcePoster.prompt} Refinement: ${message}`,
-      imageUrl: sampleImages[resultIndex % sampleImages.length],
+      subcopy: offer,
+      prompt: response.prompt,
+      imageUrl: response.imageUrl,
       palette,
-      name: `poster-revision-${resultIndex + 1}.jpg`
+      name: getGeneratedPosterName(response.storageKey, resultIndex),
+      size: 0,
+      type: "image/png",
+      width: 900,
+      height: 1125
     };
   }
 
@@ -730,6 +730,12 @@ export default function PosterPage() {
                 <span className="field-helper">{t.poster.creativeDirectionHelp}</span>
               </label>
 
+              {error ? (
+                <p className="field-helper field-error" role="alert">
+                  {t.common.generationFailed}: {error}
+                </p>
+              ) : null}
+
               <div className="translation-sidebar-footer">
                 <button className="primary-button sidebar-generate" type="button" onClick={generatePosters} disabled={isGenerating || !canGeneratePosters}>
                   {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
@@ -853,6 +859,49 @@ function PosterOptionField({
 
 function isMissingPosterCustomValue(value: string, options: string[]) {
   return !options.includes(value) && value.trim().length === 0;
+}
+
+function getPosterBackendStyle(style: string, backendPosterStyles: string[]) {
+  const normalizedStyle = style.trim().toLowerCase();
+
+  if (!normalizedStyle || normalizedStyle === posterNoneOption.toLowerCase()) {
+    return undefined;
+  }
+
+  const matchedBackendStyle = backendPosterStyles.find((option) => option.toLowerCase() === normalizedStyle);
+
+  if (matchedBackendStyle) {
+    return matchedBackendStyle;
+  }
+
+  const styleMap: Record<string, string> = {
+    "Clean editorial": "minimalist",
+    "Bold launch": "bold",
+    "Warm neighborhood": "rustic",
+    "Premium dining": "luxury",
+    "Festival menu": "playful"
+  };
+  const mappedStyle = styleMap[style];
+
+  if (!mappedStyle) {
+    return undefined;
+  }
+
+  if (!backendPosterStyles.length || backendPosterStyles.some((option) => option.toLowerCase() === mappedStyle)) {
+    return mappedStyle;
+  }
+
+  return undefined;
+}
+
+function getGeneratedPosterName(storageKey: string | undefined, resultIndex: number) {
+  const storageFileName = storageKey?.split(/[\\/]/).filter(Boolean).pop();
+
+  if (storageFileName) {
+    return storageFileName;
+  }
+
+  return `generated-poster-${resultIndex + 1}.png`;
 }
 
 function PosterPreview({ poster }: { poster: PosterResult }) {

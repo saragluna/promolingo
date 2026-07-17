@@ -88,6 +88,7 @@ test('POST /api/poster/generate returns a downloadable poster', async () => {
   assert.ok(body.imageUrl, 'imageUrl should be present');
   assert.ok(body.storageKey, 'storageKey should be present');
   assert.match(body.prompt, /Testaurant/);
+  assert.equal(body.reasoningEnabled, false);
 
   // The returned link must be downloadable.
   const download = await fetch(body.imageUrl);
