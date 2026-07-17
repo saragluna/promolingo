@@ -1073,7 +1073,6 @@ function PosterChatWorkspace({
           if (message.role === "user") {
             return (
               <div className="conversation-row user" key={message.id}>
-                <div className="chat-avatar">U</div>
                 <div className="chat-bubble">{message.text}</div>
               </div>
             );
@@ -1086,7 +1085,6 @@ function PosterChatWorkspace({
           if (messageResults.length) {
             return (
               <div className="conversation-row agent generated-image-row" key={message.id}>
-                <div className="chat-avatar">P</div>
                 <div className="generated-image-stack">
                   {messageResults.map((poster) => (
                     <GeneratedPosterImageCard
@@ -1110,7 +1108,6 @@ function PosterChatWorkspace({
 
           return message.text ? (
             <div className="conversation-row agent" key={message.id}>
-              <div className="chat-avatar">P</div>
               <div className="chat-bubble">{message.text}</div>
             </div>
           ) : null;

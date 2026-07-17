@@ -69,9 +69,21 @@ describe("conversation layout CSS", () => {
   test("renders generated images as assistant messages", () => {
     [translatePage, posterPage].forEach((page) => {
       assert.match(page, /className="conversation-row agent generated-image-row"/);
-      assert.match(page, /<div className="chat-avatar">P<\/div>/);
+      assert.doesNotMatch(page, /className="chat-avatar"/);
       assert.match(page, /<div className="generated-image-stack">/);
     });
+  });
+
+  test("renders chat messages without avatar circles", () => {
+    [translatePage, posterPage, sharePage].forEach((page) => {
+      assert.doesNotMatch(page, /<div className="chat-avatar">U<\/div>/);
+      assert.doesNotMatch(page, /<div className="chat-avatar">P<\/div>/);
+    });
+
+    assert.doesNotMatch(css, /\.chat-avatar\s*\{/);
+    assert.doesNotMatch(css, /\.conversation-row\.user \.chat-avatar\s*\{/);
+    assert.match(ruleFor(".conversation-row .chat-bubble"), /max-width:\s*min\(720px, 100%\);/);
+    assert.match(ruleFor(".conversation-row .generated-output"), /max-width:\s*min\(820px, 100%\);/);
   });
 
   test("persists uploaded files for restored sessions", () => {
