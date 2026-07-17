@@ -27,6 +27,7 @@ import {
   removeUploadedImageAtIndex,
   UploadedImage
 } from "../uploaded-images";
+import { deleteSessionUploadedFiles, readSessionUploadedFiles, writeSessionUploadedFiles } from "../uploaded-file-store";
 
 type ChatMessage = {
   id: string;
@@ -104,6 +105,7 @@ const translateSessionStoragePrefix = "promolingo:translate-session:";
 const translateSessionIndexStorageKey = "promolingo:translate-session-index";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
+const translateUploadedFileScope = "translate";
 const sessionNameMaxLength = 42;
 const defaultTranslationPromptEn = translations.en.translate.defaultPrompt;
 const defaultTranslationPrompts = Object.values(translations).map((translation) => translation.translate.defaultPrompt);
@@ -133,6 +135,7 @@ export default function TranslatePage() {
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
+  const uploadRestoreRequestRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -157,6 +160,7 @@ export default function TranslatePage() {
     const persistedState = readTranslateSessionState(nextSessionId);
     const initialState = persistedState ?? getDefaultTranslateSessionState(locale, t);
     applyTranslateSessionState(initialState);
+    restoreUploadedFilesForSession(nextSessionId, initialState.uploadedImages);
 
     const sessionName = buildTranslateSessionName(initialState.uploadedImages, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), locale, t);
     const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
@@ -314,6 +318,7 @@ export default function TranslatePage() {
     setCustomTargetLanguage(state.customTargetLanguage);
     setPrompt(state.prompt);
     setUploadedImages(state.uploadedImages);
+    uploadRestoreRequestRef.current += 1;
     setUploadedFiles([]);
     setImageSummaryOpen(state.imageSummaryOpen);
     setGeneratedImages(state.generatedImages);
@@ -322,6 +327,27 @@ export default function TranslatePage() {
     setChatInput(state.chatInput);
     setMessages(state.messages);
     setError("");
+  }
+
+  function restoreUploadedFilesForSession(nextSessionId: string, nextUploadedImages: UploadedImage[]) {
+    const requestId = uploadRestoreRequestRef.current + 1;
+    uploadRestoreRequestRef.current = requestId;
+    setUploadedFiles([]);
+
+    void readSessionUploadedFiles(translateUploadedFileScope, nextSessionId, nextUploadedImages)
+      .then((files) => {
+        if (uploadRestoreRequestRef.current === requestId) {
+          setUploadedFiles(files);
+        }
+      });
+  }
+
+  function persistUploadedFilesForSession(nextFiles: File[]) {
+    if (!sessionId) {
+      return;
+    }
+
+    void writeSessionUploadedFiles(translateUploadedFileScope, sessionId, nextFiles);
   }
 
   function toggleTargetLanguage(language: string) {
@@ -345,7 +371,11 @@ export default function TranslatePage() {
 
     if (selectedImages.length) {
       setUploadedImages((current) => [...current, ...selectedImages]);
-      setUploadedFiles((current) => [...current, ...selectedFiles]);
+      setUploadedFiles((current) => {
+        const nextFiles = [...current, ...selectedFiles];
+        persistUploadedFilesForSession(nextFiles);
+        return nextFiles;
+      });
       setError("");
     }
 
@@ -354,7 +384,11 @@ export default function TranslatePage() {
 
   function removeUploadedImage(index: number) {
     setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
-    setUploadedFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
+    setUploadedFiles((current) => {
+      const nextFiles = current.filter((_, currentIndex) => currentIndex !== index);
+      persistUploadedFilesForSession(nextFiles);
+      return nextFiles;
+    });
   }
 
   async function generateTranslation() {
@@ -481,6 +515,7 @@ export default function TranslatePage() {
 
     const persistedState = readTranslateSessionState(nextSessionId) ?? getDefaultTranslateSessionState(locale, t);
     applyTranslateSessionState(persistedState);
+    restoreUploadedFilesForSession(nextSessionId, persistedState.uploadedImages);
     writeActiveTranslateSessionId(nextSessionId);
     replaceTranslateSessionUrl(nextSessionId);
     setSessionId(nextSessionId);
@@ -490,6 +525,7 @@ export default function TranslatePage() {
   function archiveSession(archivedSessionId: string) {
     const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
     writeTranslateSessionIndex(nextSessionSummaries);
+    void deleteSessionUploadedFiles(translateUploadedFileScope, archivedSessionId);
 
     if (archivedSessionId !== sessionId) {
       setSessionSummaries(nextSessionSummaries);
@@ -830,32 +866,35 @@ function ChatWorkspace({
 
           if (messageImages.length) {
             return (
-              <div className="generated-image-stack" key={message.id}>
-                {messageImages.map((image) => (
-                  <article
-                    className="generated-image-message"
-                    id={`output-${image.id}`}
-                    key={image.id}
-                    ref={(node) => {
-                      outputRefs.current[image.id] = node;
-                    }}
-                  >
-                    <div className="generated-image-card">
-                      <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
-                        <img src={image.url} alt="" />
-                      </button>
-                      <div className="generated-image-actions">
-                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
-                          <Copy size={14} aria-hidden="true" />
-                          <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
+              <div className="conversation-row agent generated-image-row" key={message.id}>
+                <div className="chat-avatar">P</div>
+                <div className="generated-image-stack">
+                  {messageImages.map((image) => (
+                    <article
+                      className="generated-image-message"
+                      id={`output-${image.id}`}
+                      key={image.id}
+                      ref={(node) => {
+                        outputRefs.current[image.id] = node;
+                      }}
+                    >
+                      <div className="generated-image-card">
+                        <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
+                          <img src={image.url} alt="" />
                         </button>
-                        <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
-                          <Download size={14} aria-hidden="true" />
-                        </a>
+                        <div className="generated-image-actions">
+                          <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
+                            <Copy size={14} aria-hidden="true" />
+                            <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
+                          </button>
+                          <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
+                            <Download size={14} aria-hidden="true" />
+                          </a>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  ))}
+                </div>
               </div>
             );
           }

@@ -31,8 +31,8 @@ describe("conversation layout CSS", () => {
   test("aligns generated outputs, messages, and the composer to the same moving lane", () => {
     assert.match(ruleFor(".conversation-row"), /max-width:\s*var\(--conversation-lane-width\);/);
     assert.match(ruleFor(".conversation-row"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
-    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*var\(--conversation-lane-width\);/);
-    assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*min\(420px, calc\(100% - 40px\)\);/);
+    assert.doesNotMatch(ruleFor(".generated-image-stack"), /transform:/);
     assert.match(ruleFor(".conversation-composer"), /grid-template-columns:\s*minmax\(0, var\(--conversation-lane-width\)\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /grid-area:\s*1 \/ 1;/);
     assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
@@ -61,6 +61,24 @@ describe("conversation layout CSS", () => {
       assert.match(page, /const threadRef = useRef<HTMLDivElement \| null>\(null\);/);
       assert.match(page, /thread\.scrollTo\(\{ top: thread\.scrollHeight, behavior: "smooth" \}\);/);
       assert.match(page, /<div className="conversation-thread" ref=\{threadRef\}>/);
+    });
+  });
+
+  test("renders generated images as assistant messages", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /className="conversation-row agent generated-image-row"/);
+      assert.match(page, /<div className="chat-avatar">P<\/div>/);
+      assert.match(page, /<div className="generated-image-stack">/);
+    });
+  });
+
+  test("persists uploaded files for restored sessions", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /readSessionUploadedFiles/);
+      assert.match(page, /writeSessionUploadedFiles/);
+      assert.match(page, /deleteSessionUploadedFiles/);
+      assert.match(page, /restoreUploadedFilesForSession\(nextSessionId, initialState\.uploadedImages\)/);
+      assert.match(page, /persistUploadedFilesForSession\(nextFiles\)/);
     });
   });
 

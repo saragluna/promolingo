@@ -26,6 +26,7 @@ import {
   removeUploadedImageAtIndex,
   UploadedImage
 } from "../uploaded-images";
+import { deleteSessionUploadedFiles, readSessionUploadedFiles, writeSessionUploadedFiles } from "../uploaded-file-store";
 
 type ChatMessage = {
   id: string;
@@ -100,6 +101,7 @@ const posterSessionStoragePrefix = "promolingo:poster-session:";
 const posterSessionIndexStorageKey = "promolingo:poster-session-index";
 const posterActiveSessionStorageKey = "promolingo:poster-active-session";
 const posterTabSessionStorageKey = "promolingo:poster-tab-session";
+const posterUploadedFileScope = "poster";
 const sessionNameMaxLength = 42;
 const legacyPosterDefaultValues: Partial<Record<keyof Translation["poster"]["defaults"], string[]>> = {
   headline: [
@@ -147,6 +149,7 @@ export default function PosterPage() {
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
+  const uploadRestoreRequestRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -171,6 +174,7 @@ export default function PosterPage() {
     const persistedState = readPosterSessionState(nextSessionId, t);
     const initialState = persistedState ?? getDefaultPosterSessionState(t);
     applyPosterSessionState(initialState);
+    restoreUploadedFilesForSession(nextSessionId, initialState.uploadedImages);
 
     const sessionName = buildPosterSessionName(initialState.uploadedImages, initialState.format, t);
     const now = Date.now();
@@ -340,6 +344,7 @@ export default function PosterPage() {
     setOffer(state.offer);
     setPrompt(state.prompt);
     setUploadedImages(state.uploadedImages);
+    uploadRestoreRequestRef.current += 1;
     setUploadedFiles([]);
     setImageSummaryOpen(state.imageSummaryOpen);
     setResults(state.results);
@@ -350,6 +355,27 @@ export default function PosterPage() {
     setError("");
   }
 
+  function restoreUploadedFilesForSession(nextSessionId: string, nextUploadedImages: UploadedImage[]) {
+    const requestId = uploadRestoreRequestRef.current + 1;
+    uploadRestoreRequestRef.current = requestId;
+    setUploadedFiles([]);
+
+    void readSessionUploadedFiles(posterUploadedFileScope, nextSessionId, nextUploadedImages)
+      .then((files) => {
+        if (uploadRestoreRequestRef.current === requestId) {
+          setUploadedFiles(files);
+        }
+      });
+  }
+
+  function persistUploadedFilesForSession(nextFiles: File[]) {
+    if (!sessionId) {
+      return;
+    }
+
+    void writeSessionUploadedFiles(posterUploadedFileScope, sessionId, nextFiles);
+  }
+
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
     const selectedFiles = files ? Array.from(files) : [];
@@ -357,7 +383,11 @@ export default function PosterPage() {
 
     if (selectedImages.length) {
       setUploadedImages((current) => [...current, ...selectedImages]);
-      setUploadedFiles((current) => [...current, ...selectedFiles]);
+      setUploadedFiles((current) => {
+        const nextFiles = [...current, ...selectedFiles];
+        persistUploadedFilesForSession(nextFiles);
+        return nextFiles;
+      });
       setError("");
     }
 
@@ -366,7 +396,11 @@ export default function PosterPage() {
 
   function removeUploadedImage(index: number) {
     setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
-    setUploadedFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
+    setUploadedFiles((current) => {
+      const nextFiles = current.filter((_, currentIndex) => currentIndex !== index);
+      persistUploadedFilesForSession(nextFiles);
+      return nextFiles;
+    });
   }
 
   async function generatePosters() {
@@ -519,6 +553,7 @@ export default function PosterPage() {
 
     const persistedState = readPosterSessionState(nextSessionId, t) ?? getDefaultPosterSessionState(t);
     applyPosterSessionState(persistedState);
+    restoreUploadedFilesForSession(nextSessionId, persistedState.uploadedImages);
     writeActivePosterSessionId(nextSessionId);
     replacePosterSessionUrl(nextSessionId);
     setSessionId(nextSessionId);
@@ -528,6 +563,7 @@ export default function PosterPage() {
   function archiveSession(archivedSessionId: string) {
     const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
     writePosterSessionIndex(nextSessionSummaries);
+    void deleteSessionUploadedFiles(posterUploadedFileScope, archivedSessionId);
 
     if (archivedSessionId !== sessionId) {
       setSessionSummaries(nextSessionSummaries);
@@ -1000,32 +1036,35 @@ function PosterChatWorkspace({
 
           if (messageResults.length) {
             return (
-              <div className="generated-image-stack" key={message.id}>
-                {messageResults.map((poster) => (
-                  <article
-                    className="generated-image-message"
-                    id={`output-${poster.id}`}
-                    key={poster.id}
-                    ref={(node) => {
-                      outputRefs.current[poster.id] = node;
-                    }}
-                  >
-                    <div className="generated-image-card poster-generated-card">
-                      <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
-                        <PosterPreview poster={poster} />
-                      </button>
-                      <div className="generated-image-actions">
-                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
-                          <Copy size={14} aria-hidden="true" />
-                          <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
+              <div className="conversation-row agent generated-image-row" key={message.id}>
+                <div className="chat-avatar">P</div>
+                <div className="generated-image-stack">
+                  {messageResults.map((poster) => (
+                    <article
+                      className="generated-image-message"
+                      id={`output-${poster.id}`}
+                      key={poster.id}
+                      ref={(node) => {
+                        outputRefs.current[poster.id] = node;
+                      }}
+                    >
+                      <div className="generated-image-card poster-generated-card">
+                        <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
+                          <PosterPreview poster={poster} />
                         </button>
-                        <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
-                          <Download size={14} aria-hidden="true" />
-                        </a>
+                        <div className="generated-image-actions">
+                          <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
+                            <Copy size={14} aria-hidden="true" />
+                            <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
+                          </button>
+                          <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
+                            <Download size={14} aria-hidden="true" />
+                          </a>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                ))}
+                    </article>
+                  ))}
+                </div>
               </div>
             );
           }

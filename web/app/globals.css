@@ -1423,10 +1423,7 @@ textarea.is-invalid:focus {
 .generated-image-stack {
   display: grid;
   gap: 18px;
-  margin: 0 auto;
-  max-width: var(--conversation-lane-width);
-  transform: translateX(var(--conversation-lane-shift));
-  transition: transform 180ms ease;
+  max-width: min(420px, calc(100% - 40px));
   width: 100%;
 }
 
