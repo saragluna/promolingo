@@ -116,6 +116,8 @@ export type GenerateCaptionInput = {
   language?: string;
   audience?: string;
   extraNotes?: string;
+  previousCaption?: string;
+  refinement?: string;
 };
 
 export async function generateCaption(input: GenerateCaptionInput): Promise<CaptionResponse> {

@@ -31,13 +31,15 @@ captionRouter.post('/', async (req, res, next) => {
     const language = bodyToString(body.language) || 'English';
     const audience = bodyToString(body.audience);
     const extraNotes = bodyToString(body.extraNotes);
+    const previousCaption = bodyToString(body.previousCaption);
+    const refinement = bodyToString(body.refinement);
 
     if (!restaurantName && !headline) {
       throw new HttpError(400, 'Provide at least a restaurant name or a headline.');
     }
 
     log(
-      `Caption request received: platform=${platform}, language=${language}, restaurantNameProvided=${Boolean(restaurantName)}, headlineProvided=${Boolean(headline)}`,
+      `Caption request received: platform=${platform}, language=${language}, restaurantNameProvided=${Boolean(restaurantName)}, headlineProvided=${Boolean(headline)}, refinementProvided=${Boolean(refinement)}`,
     );
 
     const { text, hashtags } = await generateCaption({
@@ -48,6 +50,8 @@ captionRouter.post('/', async (req, res, next) => {
       language,
       audience,
       extraNotes,
+      previousCaption,
+      refinement,
     });
 
     res.json({ text, hashtags });

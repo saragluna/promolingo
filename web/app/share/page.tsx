@@ -9,12 +9,13 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Send,
   SquarePen,
   Twitter,
   X
 } from "lucide-react";
 import Link from "next/link";
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { generateCaption, type CaptionResponse } from "../api-client";
 import { Translation, useI18n } from "../i18n";
 
@@ -52,6 +53,10 @@ type PersistedShareSessionIndex = {
   sessions: ShareSessionSummary[];
 };
 
+type ShareChatMessage =
+  | { id: string; role: "user"; text: string }
+  | { id: string; role: "agent"; caption: CaptionResponse };
+
 type PersistedShareState = {
   version: 1;
   platform: string;
@@ -61,7 +66,7 @@ type PersistedShareState = {
   audience: string;
   language: string;
   extraNotes: string;
-  result: CaptionResponse | null;
+  messages: ShareChatMessage[];
   sidebarCollapsed: boolean;
 };
 
@@ -124,10 +129,11 @@ export default function SharePage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
-  const [result, setResult] = useState<CaptionResponse | null>(null);
+  const [messages, setMessages] = useState<ShareChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [sessionId, setSessionId] = useState("");
@@ -136,6 +142,7 @@ export default function SharePage() {
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
 
   useEffect(() => {
@@ -182,7 +189,7 @@ export default function SharePage() {
       audience,
       language,
       extraNotes,
-      result,
+      messages,
       sidebarCollapsed
     } satisfies PersistedShareState;
 
@@ -205,14 +212,28 @@ export default function SharePage() {
     extraNotes,
     headline,
     language,
+    messages,
     offer,
     platform,
     restaurantName,
-    result,
     sessionId,
     sidebarCollapsed,
     t
   ]);
+
+  useEffect(() => {
+    const thread = threadRef.current;
+
+    if (!thread || !messages.length) {
+      return;
+    }
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      thread.scrollTo({ top: thread.scrollHeight, behavior: "smooth" });
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [messages.length]);
 
   useEffect(() => {
     const timerId = window.setInterval(() => {
@@ -278,10 +299,15 @@ export default function SharePage() {
 
   const canGenerate = restaurantName.trim().length > 0 || headline.trim().length > 0;
 
-  const fullText = useMemo(() => (result ? buildFullText(result) : ""), [result]);
-  const charCount = useMemo(() => weightedLength(fullText), [fullText]);
-  const overLimit = charCount > X_CHAR_LIMIT;
-  const intentUrl = useMemo(() => (result ? buildIntentUrl(result) : "#"), [result]);
+  let latestAgentCaption: CaptionResponse | null = null;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.role === "agent") {
+      latestAgentCaption = message.caption;
+      break;
+    }
+  }
+  const hasCaption = latestAgentCaption !== null;
 
   function applyShareSessionState(state: PersistedShareState) {
     setPlatform(state.platform);
@@ -291,10 +317,11 @@ export default function SharePage() {
     setAudience(state.audience);
     setLanguage(state.language);
     setExtraNotes(state.extraNotes);
-    setResult(state.result);
+    setMessages(state.messages);
+    setChatInput("");
     setSidebarCollapsed(state.sidebarCollapsed);
     setError(null);
-    setCopied(false);
+    setCopiedId("");
     setImageFile(null);
     setImageUrl(null);
   }
@@ -399,7 +426,7 @@ export default function SharePage() {
     }
     setIsGenerating(true);
     setError(null);
-    setCopied(false);
+    setCopiedId("");
     try {
       const audienceValue = audience === audienceNoneOption ? "" : audience.trim();
       const caption = await generateCaption({
@@ -411,7 +438,7 @@ export default function SharePage() {
         audience: audienceValue || undefined,
         extraNotes: extraNotes.trim() || undefined
       });
-      setResult(caption);
+      setMessages((current) => [...current, { id: createShareSessionId(), role: "agent", caption }]);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -419,14 +446,43 @@ export default function SharePage() {
     }
   }
 
-  async function copyCaption() {
-    if (!result) {
+  async function sendRefinement() {
+    const message = chatInput.trim();
+    if (!message || !latestAgentCaption || isGenerating) {
       return;
     }
+
+    const previousCaption = buildFullText(latestAgentCaption);
+    setMessages((current) => [...current, { id: createShareSessionId(), role: "user", text: message }]);
+    setChatInput("");
+    setIsGenerating(true);
+    setError(null);
     try {
-      await navigator.clipboard.writeText(fullText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      const audienceValue = audience === audienceNoneOption ? "" : audience.trim();
+      const caption = await generateCaption({
+        platform,
+        restaurantName: restaurantName.trim() || undefined,
+        headline: headline.trim() || undefined,
+        offer: offer.trim() || undefined,
+        language: language.trim() || undefined,
+        audience: audienceValue || undefined,
+        extraNotes: extraNotes.trim() || undefined,
+        previousCaption,
+        refinement: message
+      });
+      setMessages((current) => [...current, { id: createShareSessionId(), role: "agent", caption }]);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  async function copyCaption(caption: CaptionResponse, id: string) {
+    try {
+      await navigator.clipboard.writeText(buildFullText(caption));
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((current) => (current === id ? "" : current)), 2000);
     } catch {
       // Clipboard may be unavailable; ignore silently.
     }
@@ -676,65 +732,111 @@ export default function SharePage() {
           )}
         </aside>
 
-        <section className="conversation-shell" aria-label={t.share.resultTitle}>
-          <div className="share-result-area">
-            {result ? (
-              <div className="share-result-card">
-                <div className="share-result-head">
-                  <h3>{t.share.resultTitle}</h3>
-                  <span className={overLimit ? "share-char-count is-over" : "share-char-count"}>
-                    {t.share.charCount(charCount, X_CHAR_LIMIT)}
-                  </span>
+        <section className="conversation-shell" aria-label={t.share.ariaConversation}>
+          <div className="conversation-panel">
+            <div className="conversation-thread" ref={threadRef}>
+              {messages.length ? (
+                messages.map((message) => {
+                  if (message.role === "user") {
+                    return (
+                      <div className="conversation-row user" key={message.id}>
+                        <div className="chat-avatar">U</div>
+                        <div className="chat-bubble">{message.text}</div>
+                      </div>
+                    );
+                  }
+
+                  const caption = message.caption;
+                  const cardCharCount = weightedLength(buildFullText(caption));
+                  const cardOverLimit = cardCharCount > X_CHAR_LIMIT;
+                  const cardIntentUrl = buildIntentUrl(caption);
+                  const cardCopied = copiedId === message.id;
+
+                  return (
+                    <div className="share-result-card" key={message.id}>
+                      <div className="share-result-head">
+                        <h3>{t.share.resultTitle}</h3>
+                        <span className={cardOverLimit ? "share-char-count is-over" : "share-char-count"}>
+                          {t.share.charCount(cardCharCount, X_CHAR_LIMIT)}
+                        </span>
+                      </div>
+
+                      {imageUrl ? (
+                        <div className="share-image-preview">
+                          <img src={imageUrl} alt={imageFile?.name ?? ""} />
+                        </div>
+                      ) : null}
+
+                      <p className="share-tweet-text">{caption.text}</p>
+
+                      {caption.hashtags.length ? (
+                        <div className="tag-row">
+                          {caption.hashtags.map((tag) => (
+                            <span key={tag}>#{tag}</span>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {cardOverLimit ? (
+                        <p className="field-helper field-error" role="alert">
+                          {t.share.overLimit}
+                        </p>
+                      ) : null}
+
+                      <p className="field-helper">{t.share.imageHint}</p>
+
+                      <div className="share-actions">
+                        <button className="ghost-button" type="button" onClick={() => copyCaption(caption, message.id)}>
+                          {cardCopied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                          {cardCopied ? t.common.copied : t.share.copyText}
+                        </button>
+                        {imageUrl ? (
+                          <button className="ghost-button" type="button" onClick={downloadImage}>
+                            <Download size={16} aria-hidden="true" />
+                            {t.share.downloadImage}
+                          </button>
+                        ) : null}
+                        <a className="primary-button" href={cardIntentUrl} target="_blank" rel="noopener noreferrer">
+                          <Twitter size={16} aria-hidden="true" />
+                          {t.share.openX}
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="conversation-empty">
+                  <Twitter size={24} aria-hidden="true" />
+                  <h3>{t.share.emptyTitle}</h3>
+                  <p>{t.share.emptyText}</p>
                 </div>
+              )}
+            </div>
 
-                {imageUrl ? (
-                  <div className="share-image-preview">
-                    <img src={imageUrl} alt={imageFile?.name ?? ""} />
-                  </div>
-                ) : null}
-
-                <p className="share-tweet-text">{result.text}</p>
-
-                {result.hashtags.length ? (
-                  <div className="tag-row">
-                    {result.hashtags.map((tag) => (
-                      <span key={tag}>#{tag}</span>
-                    ))}
-                  </div>
-                ) : null}
-
-                {overLimit ? (
-                  <p className="field-helper field-error" role="alert">
-                    {t.share.overLimit}
-                  </p>
-                ) : null}
-
-                <p className="field-helper">{t.share.imageHint}</p>
-
-                <div className="share-actions">
-                  <button className="ghost-button" type="button" onClick={copyCaption}>
-                    {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-                    {copied ? t.common.copied : t.share.copyText}
-                  </button>
-                  {imageUrl ? (
-                    <button className="ghost-button" type="button" onClick={downloadImage}>
-                      <Download size={16} aria-hidden="true" />
-                      {t.share.downloadImage}
-                    </button>
-                  ) : null}
-                  <a className="primary-button" href={intentUrl} target="_blank" rel="noopener noreferrer">
-                    <Twitter size={16} aria-hidden="true" />
-                    {t.share.openX}
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <div className="conversation-empty">
-                <Twitter size={24} aria-hidden="true" />
-                <h3>{t.share.emptyTitle}</h3>
-                <p>{t.share.emptyText}</p>
-              </div>
-            )}
+            <div className="conversation-composer">
+              <textarea
+                value={chatInput}
+                onChange={(event) => setChatInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    sendRefinement();
+                  }
+                }}
+                placeholder={hasCaption ? t.share.composerPlaceholder : t.share.composerBeforeGenerate}
+                rows={3}
+                disabled={!hasCaption || isGenerating}
+              />
+              <button
+                className="primary-button icon-only"
+                type="button"
+                onClick={sendRefinement}
+                disabled={!hasCaption || isGenerating || !chatInput.trim()}
+              >
+                {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+                <span className="sr-only">{t.common.send}</span>
+              </button>
+            </div>
           </div>
         </section>
       </section>
@@ -752,7 +854,7 @@ function getDefaultShareSessionState(): PersistedShareState {
     audience: audienceOptions[0],
     language: defaultShareLanguage,
     extraNotes: "",
-    result: null,
+    messages: [],
     sidebarCollapsed: false
   };
 }
@@ -935,9 +1037,42 @@ function normalizeShareSessionState(value: unknown): PersistedShareState | null 
     audience: readString(value.audience, fallback.audience),
     language: readString(value.language, fallback.language),
     extraNotes: readString(value.extraNotes, fallback.extraNotes),
-    result: readCaptionResult(value.result),
+    messages: readShareMessages(value.messages, value.result),
     sidebarCollapsed: readBoolean(value.sidebarCollapsed, false)
   };
+}
+
+function readShareMessages(value: unknown, legacyResult: unknown): ShareChatMessage[] {
+  if (Array.isArray(value)) {
+    const messages: ShareChatMessage[] = [];
+
+    for (const entry of value) {
+      if (!isRecord(entry) || typeof entry.id !== "string") {
+        continue;
+      }
+
+      if (entry.role === "user" && typeof entry.text === "string") {
+        messages.push({ id: entry.id, role: "user", text: entry.text });
+        continue;
+      }
+
+      if (entry.role === "agent") {
+        const caption = readCaptionResult(entry.caption);
+        if (caption) {
+          messages.push({ id: entry.id, role: "agent", caption });
+        }
+      }
+    }
+
+    return messages;
+  }
+
+  const legacyCaption = readCaptionResult(legacyResult);
+  if (legacyCaption) {
+    return [{ id: createShareSessionId(), role: "agent", caption: legacyCaption }];
+  }
+
+  return [];
 }
 
 function readCaptionResult(value: unknown): CaptionResponse | null {
