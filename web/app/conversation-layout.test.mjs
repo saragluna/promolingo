@@ -6,6 +6,7 @@ import { describe, test } from "node:test";
 const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
 const imageActions = readFileSync(join(process.cwd(), "app", "image-actions.ts"), "utf8");
 const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
+const sharePage = readFileSync(join(process.cwd(), "app", "share", "page.tsx"), "utf8");
 const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
 
 function ruleFor(selector) {
@@ -117,11 +118,35 @@ describe("conversation layout CSS", () => {
 
   test("validates uploads and custom option fields before generating", () => {
     assert.match(posterPage, /const canGeneratePosters = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && !customPosterOptionMissing;/);
-    assert.match(posterPage, /disabled=\{isGenerating \|\| !canGeneratePosters\}/);
+    assert.match(posterPage, /disabled=\{!results\.length && !canGeneratePosters\}/);
     assert.match(posterPage, /className=\{customValueMissing \? "is-invalid" : undefined\}/);
     assert.match(posterPage, /aria-invalid=\{customValueMissing\}/);
     assert.match(translatePage, /const canGenerateTranslation = uploadedImages\.length > 0 && uploadedFiles\.length > 0 && resolvedTargetLanguages\.length > 0/);
+    assert.match(translatePage, /disabled=\{!generatedImages\.length && !canGenerateTranslation\}/);
     assert.match(ruleFor(".field-grid.two"), /align-items:\s*start;/);
+  });
+
+  test("moves initial generation prompts into the chat composer", () => {
+    [translatePage, posterPage, sharePage].forEach((page) => {
+      assert.doesNotMatch(page, /className="primary-button sidebar-generate"/);
+      assert.match(page, /className="sidebar-chat-hint"/);
+    });
+
+    assert.doesNotMatch(translatePage, /<span className="field-title">\{t\.translate\.preferences\}<\/span>/);
+    assert.match(translatePage, /chatInput:\s*t\.translate\.defaultPrompt/);
+    assert.match(translatePage, /onSend=\{generatedImages\.length \? refineTranslation : generateTranslation\}/);
+
+    assert.doesNotMatch(posterPage, /<span className="field-title">\{t\.poster\.creativeDirection\}<\/span>/);
+    assert.match(posterPage, /chatInput:\s*t\.poster\.defaults\.creativeDirection/);
+    assert.match(posterPage, /onSend=\{results\.length \? refinePosters : generatePosters\}/);
+
+    assert.doesNotMatch(sharePage, /<span className="field-title">\{t\.share\.offer\}<\/span>/);
+    assert.doesNotMatch(sharePage, /<span className="field-title">\{t\.share\.extraNotes\}<\/span>/);
+    assert.match(sharePage, /const \[restaurantName, setRestaurantName\] = useState\(\(\) => t\.share\.defaults\.restaurantName\)/);
+    assert.match(sharePage, /const \[headline, setHeadline\] = useState\(\(\) => t\.share\.defaults\.headline\)/);
+    assert.match(sharePage, /restaurantName:\s*t\.share\.defaults\.restaurantName/);
+    assert.match(sharePage, /headline:\s*t\.share\.defaults\.headline/);
+    assert.match(sharePage, /getDefaultShareSessionState\(t: Translation\)/);
   });
 
   test("migrates legacy poster dish-name defaults to the current locale theme", () => {

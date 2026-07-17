@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { generateCaption, type CaptionResponse } from "../api-client";
-import { Translation, useI18n } from "../i18n";
+import { Translation, translations, useI18n } from "../i18n";
 
 const platformOptions = ["X"] as const;
 const audienceNoneOption = "None";
@@ -40,6 +40,9 @@ const shareSessionIndexStorageKey = "promolingo:share-session-index";
 const shareActiveSessionStorageKey = "promolingo:share-active-session";
 const shareTabSessionStorageKey = "promolingo:share-tab-session";
 const sessionNameMaxLength = 42;
+const defaultSharePrompts = Object.values(translations).map((translation) => translation.share.defaults.initialPrompt);
+const defaultShareRestaurantNames = Object.values(translations).map((translation) => translation.share.defaults.restaurantName);
+const defaultShareHeadlines = Object.values(translations).map((translation) => translation.share.defaults.headline);
 
 type ShareSessionSummary = {
   id: string;
@@ -55,17 +58,18 @@ type PersistedShareSessionIndex = {
 
 type ShareChatMessage =
   | { id: string; role: "user"; text: string }
-  | { id: string; role: "agent"; caption: CaptionResponse };
+  | { id: string; role: "agent"; caption: CaptionResponse }
+  | { id: string; role: "agent"; text: string };
 
 type PersistedShareState = {
   version: 1;
   platform: string;
   restaurantName: string;
   headline: string;
-  offer: string;
   audience: string;
   language: string;
   extraNotes: string;
+  chatInput: string;
   messages: ShareChatMessage[];
   sidebarCollapsed: boolean;
 };
@@ -119,20 +123,18 @@ export default function SharePage() {
   const { t } = useI18n();
 
   const [platform, setPlatform] = useState<string>(platformOptions[0]);
-  const [restaurantName, setRestaurantName] = useState("");
-  const [headline, setHeadline] = useState("");
-  const [offer, setOffer] = useState("");
+  const [restaurantName, setRestaurantName] = useState(() => t.share.defaults.restaurantName);
+  const [headline, setHeadline] = useState(() => t.share.defaults.headline);
   const [audience, setAudience] = useState(audienceOptions[0]);
   const [language, setLanguage] = useState(defaultShareLanguage);
-  const [extraNotes, setExtraNotes] = useState("");
+  const [extraNotes, setExtraNotes] = useState(() => t.share.defaults.initialPrompt);
 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<ShareChatMessage[]>([]);
-  const [chatInput, setChatInput] = useState("");
+  const [chatInput, setChatInput] = useState(() => t.share.defaults.initialPrompt);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -155,8 +157,8 @@ export default function SharePage() {
 
   useEffect(() => {
     const nextSessionId = ensureShareSessionId();
-    const persistedState = readShareSessionState(nextSessionId);
-    const initialState = persistedState ?? getDefaultShareSessionState();
+    const persistedState = readShareSessionState(nextSessionId, t);
+    const initialState = persistedState ?? getDefaultShareSessionState(t);
     applyShareSessionState(initialState);
 
     const sessionName = buildShareSessionName(initialState.restaurantName, initialState.headline, t);
@@ -185,10 +187,10 @@ export default function SharePage() {
       platform,
       restaurantName,
       headline,
-      offer,
       audience,
       language,
       extraNotes,
+      chatInput,
       messages,
       sidebarCollapsed
     } satisfies PersistedShareState;
@@ -209,11 +211,11 @@ export default function SharePage() {
     });
   }, [
     audience,
+    chatInput,
     extraNotes,
     headline,
     language,
     messages,
-    offer,
     platform,
     restaurantName,
     sessionId,
@@ -252,7 +254,7 @@ export default function SharePage() {
 
     setSessionSummaries((current) => {
       const nextSessionSummaries = current.map((session) => {
-        const state = readShareSessionState(session.id);
+        const state = readShareSessionState(session.id, t);
 
         if (!state) {
           return session;
@@ -268,6 +270,34 @@ export default function SharePage() {
       return nextSessionSummaries;
     });
   }, [t]);
+
+  useEffect(() => {
+    setRestaurantName((current) => {
+      return !current.trim() || isShareDefaultRestaurantName(current) ? t.share.defaults.restaurantName : current;
+    });
+    setHeadline((current) => {
+      return !current.trim() || isShareDefaultHeadline(current) ? t.share.defaults.headline : current;
+    });
+    setExtraNotes((current) => {
+      if (messages.length) {
+        return current;
+      }
+
+      return !current.trim() || isShareDefaultPrompt(current) ? t.share.defaults.initialPrompt : current;
+    });
+    setChatInput((current) => {
+      if (messages.length) {
+        return current;
+      }
+
+      return !current.trim() || isShareDefaultPrompt(current) ? t.share.defaults.initialPrompt : current;
+    });
+  }, [
+    messages.length,
+    t.share.defaults.headline,
+    t.share.defaults.initialPrompt,
+    t.share.defaults.restaurantName
+  ]);
 
   useEffect(() => {
     if (!sessionsExpanded) {
@@ -302,7 +332,7 @@ export default function SharePage() {
   let latestAgentCaption: CaptionResponse | null = null;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
-    if (message.role === "agent") {
+    if (message.role === "agent" && "caption" in message) {
       latestAgentCaption = message.caption;
       break;
     }
@@ -313,14 +343,12 @@ export default function SharePage() {
     setPlatform(state.platform);
     setRestaurantName(state.restaurantName);
     setHeadline(state.headline);
-    setOffer(state.offer);
     setAudience(state.audience);
     setLanguage(state.language);
     setExtraNotes(state.extraNotes);
     setMessages(state.messages);
-    setChatInput("");
+    setChatInput(getInitialShareChatInput(state, t));
     setSidebarCollapsed(state.sidebarCollapsed);
-    setError(null);
     setCopiedId("");
     setImageFile(null);
     setImageUrl(null);
@@ -328,7 +356,7 @@ export default function SharePage() {
 
   function createNewSession() {
     const nextSessionId = createShareSessionId();
-    const nextState = getDefaultShareSessionState();
+    const nextState = getDefaultShareSessionState(t);
     const now = Date.now();
     const nextSessionSummary = {
       id: nextSessionId,
@@ -353,7 +381,7 @@ export default function SharePage() {
       return;
     }
 
-    const persistedState = readShareSessionState(nextSessionId) ?? getDefaultShareSessionState();
+    const persistedState = readShareSessionState(nextSessionId, t) ?? getDefaultShareSessionState(t);
     applyShareSessionState(persistedState);
     writeActiveShareSessionId(nextSessionId);
     replaceShareSessionUrl(nextSessionId);
@@ -379,7 +407,7 @@ export default function SharePage() {
     }
 
     const nextSessionId = createShareSessionId();
-    const nextState = getDefaultShareSessionState();
+    const nextState = getDefaultShareSessionState(t);
     const now = Date.now();
     const nextSessionSummary = {
       id: nextSessionId,
@@ -421,11 +449,14 @@ export default function SharePage() {
   }
 
   async function generate() {
-    if (!canGenerate || isGenerating) {
+    const message = chatInput.trim();
+    if (!canGenerate || !message || isGenerating) {
       return;
     }
+    setMessages((current) => [...current, { id: createShareSessionId(), role: "user", text: message }]);
+    setExtraNotes(message);
+    setChatInput("");
     setIsGenerating(true);
-    setError(null);
     setCopiedId("");
     try {
       const audienceValue = audience === audienceNoneOption ? "" : audience.trim();
@@ -433,14 +464,13 @@ export default function SharePage() {
         platform,
         restaurantName: restaurantName.trim() || undefined,
         headline: headline.trim() || undefined,
-        offer: offer.trim() || undefined,
         language: language.trim() || undefined,
         audience: audienceValue || undefined,
-        extraNotes: extraNotes.trim() || undefined
+        extraNotes: message || undefined
       });
       setMessages((current) => [...current, { id: createShareSessionId(), role: "agent", caption }]);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+    } catch {
+      setMessages((current) => [...current, { id: createShareSessionId(), role: "agent", text: t.common.generationFailed }]);
     } finally {
       setIsGenerating(false);
     }
@@ -456,14 +486,12 @@ export default function SharePage() {
     setMessages((current) => [...current, { id: createShareSessionId(), role: "user", text: message }]);
     setChatInput("");
     setIsGenerating(true);
-    setError(null);
     try {
       const audienceValue = audience === audienceNoneOption ? "" : audience.trim();
       const caption = await generateCaption({
         platform,
         restaurantName: restaurantName.trim() || undefined,
         headline: headline.trim() || undefined,
-        offer: offer.trim() || undefined,
         language: language.trim() || undefined,
         audience: audienceValue || undefined,
         extraNotes: extraNotes.trim() || undefined,
@@ -471,8 +499,8 @@ export default function SharePage() {
         refinement: message
       });
       setMessages((current) => [...current, { id: createShareSessionId(), role: "agent", caption }]);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+    } catch {
+      setMessages((current) => [...current, { id: createShareSessionId(), role: "agent", text: t.common.generationFailed }]);
     } finally {
       setIsGenerating(false);
     }
@@ -666,12 +694,6 @@ export default function SharePage() {
               </label>
 
               <label className="parameter-field">
-                <span className="field-title">{t.share.offer}</span>
-                <input value={offer} onChange={(event) => setOffer(event.target.value)} />
-                <span className="field-helper">{t.share.offerHelp}</span>
-              </label>
-
-              <label className="parameter-field">
                 <span className="field-title">{t.share.audience}</span>
                 <select
                   value={audienceSelectValue}
@@ -705,28 +727,11 @@ export default function SharePage() {
                 <span className="field-helper">{t.share.outputLanguageHelp}</span>
               </label>
 
-              <label className="parameter-field">
-                <span className="field-title">{t.share.extraNotes}</span>
-                <textarea value={extraNotes} onChange={(event) => setExtraNotes(event.target.value)} rows={4} />
-                <span className="field-helper">{t.share.extraNotesHelp}</span>
-              </label>
-
-              {error ? (
-                <p className="field-helper field-error" role="alert">
-                  {t.common.generationFailed}: {error}
-                </p>
-              ) : null}
-
               <div className="translation-sidebar-footer">
-                <button
-                  className="primary-button sidebar-generate"
-                  type="button"
-                  onClick={generate}
-                  disabled={isGenerating || !canGenerate}
-                >
-                  {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Twitter size={16} aria-hidden="true" />}
-                  {isGenerating ? t.share.generating : t.share.generate}
-                </button>
+                <p className="sidebar-chat-hint">
+                  <strong>{t.share.generate}</strong>
+                  <span>{t.share.sidebarChatHint}</span>
+                </p>
               </div>
             </div>
           )}
@@ -741,6 +746,15 @@ export default function SharePage() {
                     return (
                       <div className="conversation-row user" key={message.id}>
                         <div className="chat-avatar">U</div>
+                        <div className="chat-bubble">{message.text}</div>
+                      </div>
+                    );
+                  }
+
+                  if ("text" in message) {
+                    return (
+                      <div className="conversation-row agent" key={message.id}>
+                        <div className="chat-avatar">P</div>
                         <div className="chat-bubble">{message.text}</div>
                       </div>
                     );
@@ -820,18 +834,22 @@ export default function SharePage() {
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
-                    sendRefinement();
+                    if (hasCaption) {
+                      sendRefinement();
+                    } else {
+                      generate();
+                    }
                   }
                 }}
                 placeholder={hasCaption ? t.share.composerPlaceholder : t.share.composerBeforeGenerate}
                 rows={3}
-                disabled={!hasCaption || isGenerating}
+                disabled={isGenerating}
               />
               <button
                 className="primary-button icon-only"
                 type="button"
-                onClick={sendRefinement}
-                disabled={!hasCaption || isGenerating || !chatInput.trim()}
+                onClick={hasCaption ? sendRefinement : generate}
+                disabled={isGenerating || !chatInput.trim() || (!hasCaption && !canGenerate)}
               >
                 {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
                 <span className="sr-only">{t.common.send}</span>
@@ -844,19 +862,31 @@ export default function SharePage() {
   );
 }
 
-function getDefaultShareSessionState(): PersistedShareState {
+function getDefaultShareSessionState(t: Translation): PersistedShareState {
   return {
     version: shareSessionStateVersion,
     platform: platformOptions[0],
-    restaurantName: "",
-    headline: "",
-    offer: "",
+    restaurantName: t.share.defaults.restaurantName,
+    headline: t.share.defaults.headline,
     audience: audienceOptions[0],
     language: defaultShareLanguage,
-    extraNotes: "",
+    extraNotes: t.share.defaults.initialPrompt,
+    chatInput: t.share.defaults.initialPrompt,
     messages: [],
     sidebarCollapsed: false
   };
+}
+
+function getInitialShareChatInput(state: PersistedShareState, t: Translation) {
+  if (state.chatInput.trim()) {
+    return state.chatInput;
+  }
+
+  if (!state.messages.length) {
+    return state.extraNotes || t.share.defaults.initialPrompt;
+  }
+
+  return "";
 }
 
 function ensureShareSessionId() {
@@ -920,7 +950,7 @@ function getShareSessionStorageKey(nextSessionId: string) {
   return `${shareSessionStoragePrefix}${nextSessionId}`;
 }
 
-function readShareSessionState(nextSessionId: string) {
+function readShareSessionState(nextSessionId: string, t: Translation) {
   try {
     const rawState = window.localStorage.getItem(getShareSessionStorageKey(nextSessionId));
 
@@ -928,7 +958,7 @@ function readShareSessionState(nextSessionId: string) {
       return null;
     }
 
-    return normalizeShareSessionState(JSON.parse(rawState));
+    return normalizeShareSessionState(JSON.parse(rawState), t);
   } catch {
     return null;
   }
@@ -1021,22 +1051,34 @@ function buildShareSessionName(restaurantName: string, headline: string, t: Tran
   return truncateText(parts.join(" · "), sessionNameMaxLength);
 }
 
-function normalizeShareSessionState(value: unknown): PersistedShareState | null {
+function isShareDefaultPrompt(value: string) {
+  return defaultSharePrompts.includes(value.trim());
+}
+
+function isShareDefaultRestaurantName(value: string) {
+  return defaultShareRestaurantNames.includes(value.trim());
+}
+
+function isShareDefaultHeadline(value: string) {
+  return defaultShareHeadlines.includes(value.trim());
+}
+
+function normalizeShareSessionState(value: unknown, t: Translation): PersistedShareState | null {
   if (!isRecord(value) || value.version !== shareSessionStateVersion) {
     return null;
   }
 
-  const fallback = getDefaultShareSessionState();
+  const fallback = getDefaultShareSessionState(t);
 
   return {
     version: shareSessionStateVersion,
     platform: readString(value.platform, fallback.platform),
-    restaurantName: readString(value.restaurantName, fallback.restaurantName),
-    headline: readString(value.headline, fallback.headline),
-    offer: readString(value.offer, fallback.offer),
+    restaurantName: readShareDefaultString(value.restaurantName, fallback.restaurantName, defaultShareRestaurantNames),
+    headline: readShareDefaultString(value.headline, fallback.headline, defaultShareHeadlines),
     audience: readString(value.audience, fallback.audience),
     language: readString(value.language, fallback.language),
     extraNotes: readString(value.extraNotes, fallback.extraNotes),
+    chatInput: readString(value.chatInput, ""),
     messages: readShareMessages(value.messages, value.result),
     sidebarCollapsed: readBoolean(value.sidebarCollapsed, false)
   };
@@ -1057,6 +1099,11 @@ function readShareMessages(value: unknown, legacyResult: unknown): ShareChatMess
       }
 
       if (entry.role === "agent") {
+        if (typeof entry.text === "string") {
+          messages.push({ id: entry.id, role: "agent", text: entry.text });
+          continue;
+        }
+
         const caption = readCaptionResult(entry.caption);
         if (caption) {
           messages.push({ id: entry.id, role: "agent", caption });
@@ -1092,6 +1139,15 @@ function readCaptionResult(value: unknown): CaptionResponse | null {
 
 function readString(value: unknown, fallback: string) {
   return typeof value === "string" ? value : fallback;
+}
+
+function readShareDefaultString(value: unknown, fallback: string, defaults: string[]) {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const trimmedValue = value.trim();
+  return !trimmedValue || defaults.includes(trimmedValue) ? fallback : value;
 }
 
 function readBoolean(value: unknown, fallback: boolean) {

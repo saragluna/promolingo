@@ -790,6 +790,26 @@ textarea.is-invalid:focus {
   padding: 16px 0 0;
 }
 
+.sidebar-chat-hint {
+  background: #f5fbfc;
+  border: 1px solid #cfeff2;
+  color: #4b5563;
+  display: grid;
+  font-size: 11px;
+  font-weight: 520;
+  gap: 4px;
+  line-height: 1.42;
+  margin-top: auto;
+  padding: 10px 11px;
+}
+
+.sidebar-chat-hint strong {
+  color: var(--cyan-strong);
+  font-size: 12px;
+  font-weight: 780;
+  line-height: 1.25;
+}
+
 .sidebar-generate {
   font-size: 12px;
   min-height: 34px;

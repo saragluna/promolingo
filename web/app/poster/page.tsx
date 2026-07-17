@@ -270,7 +270,16 @@ export default function PosterPage() {
     setOffer((current) => (isPosterDefaultValue(current, "offer") ? t.poster.defaults.offer : current));
     setLanguage((current) => (isPosterDefaultValue(current, "outputLanguage") ? t.poster.defaults.outputLanguage : current));
     setPrompt((current) => (isPosterDefaultValue(current, "creativeDirection") ? t.poster.defaults.creativeDirection : current));
+    setChatInput((current) => {
+      if (results.length || messages.length) {
+        return current;
+      }
+
+      return !current.trim() || isPosterDefaultValue(current, "creativeDirection") ? t.poster.defaults.creativeDirection : current;
+    });
   }, [
+    messages.length,
+    results.length,
     t.poster.defaults.creativeDirection,
     t.poster.defaults.headline,
     t.poster.defaults.offer,
@@ -352,7 +361,7 @@ export default function PosterPage() {
     setResults(state.results);
     setPinnedPoster(state.pinnedPoster);
     setSidebarCollapsed(state.sidebarCollapsed);
-    setChatInput(state.chatInput);
+    setChatInput(getInitialPosterChatInput(state, t));
     setMessages(state.messages);
     setError("");
   }
@@ -406,18 +415,25 @@ export default function PosterPage() {
   }
 
   async function generatePosters() {
-    if (!canGeneratePosters) {
+    const message = chatInput.trim();
+    if (!canGeneratePosters || !message || isGenerating || isRefining) {
       if (!uploadedFiles.length) {
         setError(t.common.uploadRequired);
       }
       return;
     }
 
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "user", text: message }
+    ]);
+    setPrompt(message);
+    setChatInput("");
     setIsGenerating(true);
     setError("");
 
     try {
-      const nextPoster = await requestPosterGeneration({ resultIndex: results.length });
+      const nextPoster = await requestPosterGeneration({ promptOverride: message, resultIndex: results.length });
 
       setResults((current) => [...current, nextPoster]);
       setMessages((current) => [
@@ -426,8 +442,11 @@ export default function PosterPage() {
       ]);
       setPinnedPoster(null);
       setImageSummaryOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+      ]);
     } finally {
       setIsGenerating(false);
     }
@@ -464,11 +483,12 @@ export default function PosterPage() {
     }
   }
 
-  async function requestPosterGeneration({ refinement, resultIndex }: { refinement?: string; resultIndex: number }) {
+  async function requestPosterGeneration({ promptOverride, refinement, resultIndex }: { promptOverride?: string; refinement?: string; resultIndex: number }) {
+    const nextPrompt = promptOverride ?? prompt;
     const response = await generatePoster({
       images: uploadedFiles,
       style: getPosterBackendStyle(style, backendPosterStyles),
-      prompt: prompt || undefined,
+      prompt: nextPrompt || undefined,
       restaurantName: restaurantName || undefined,
       additionalDetails: buildPosterAdditionalDetails(refinement)
     });
@@ -789,12 +809,6 @@ export default function PosterPage() {
                 onChange={setPalette}
               />
 
-              <label className="parameter-field">
-                <span className="field-title">{t.poster.creativeDirection}</span>
-                <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={5} />
-                <span className="field-helper">{t.poster.creativeDirectionHelp}</span>
-              </label>
-
               {error ? (
                 <p className="field-helper field-error" role="alert">
                   {t.common.generationFailed}: {error}
@@ -802,10 +816,10 @@ export default function PosterPage() {
               ) : null}
 
               <div className="translation-sidebar-footer">
-                <button className="primary-button sidebar-generate" type="button" onClick={generatePosters} disabled={isGenerating || !canGeneratePosters}>
-                  {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
-                  {isGenerating ? t.poster.generating : t.poster.generate}
-                </button>
+                <p className="sidebar-chat-hint">
+                  <strong>{t.poster.generate}</strong>
+                  <span>{t.poster.sidebarChatHint}</span>
+                </p>
               </div>
             </div>
           )}
@@ -830,8 +844,8 @@ export default function PosterPage() {
             messages={messages}
             value={chatInput}
             onChange={setChatInput}
-            onSend={refinePosters}
-            disabled={!results.length}
+            onSend={results.length ? refinePosters : generatePosters}
+            disabled={!results.length && !canGeneratePosters}
             isLocked={isGenerating}
             isSending={isRefining}
             results={results}
@@ -1123,10 +1137,10 @@ function PosterChatWorkspace({
           }}
           placeholder={disabled ? t.poster.composerBeforeGenerate : t.poster.composerPlaceholder}
           rows={3}
-          disabled={disabled || isLocked || isSending}
+          disabled={isLocked || isSending}
         />
         <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isLocked || isSending || !value.trim()}>
-          {isSending ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+          {isSending || isLocked ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
@@ -1249,9 +1263,21 @@ function getDefaultPosterSessionState(t: Translation): PersistedPosterState {
     results: [],
     pinnedPoster: null,
     sidebarCollapsed: false,
-    chatInput: "",
+    chatInput: t.poster.defaults.creativeDirection,
     messages: []
   };
+}
+
+function getInitialPosterChatInput(state: PersistedPosterState, t: Translation) {
+  if (state.chatInput.trim()) {
+    return state.chatInput;
+  }
+
+  if (!state.results.length && !state.messages.length) {
+    return state.prompt || t.poster.defaults.creativeDirection;
+  }
+
+  return "";
 }
 
 function ensurePosterSessionId() {
