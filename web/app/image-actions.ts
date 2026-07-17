@@ -1,3 +1,15 @@
+export type ImageActionKind = "copy" | "download";
+
+export function getImageActionId(id: string, action: ImageActionKind) {
+  return `${id}:${action}`;
+}
+
+export function getImageActionClass(isClicked: boolean) {
+  return isClicked
+    ? "ghost-button compact icon-button is-clicked"
+    : "ghost-button compact icon-button";
+}
+
 export async function copyImageToClipboard(imageUrl: string) {
   if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
     throw new Error("Image clipboard is not supported in this browser.");

@@ -1033,6 +1033,14 @@ textarea.is-invalid:focus {
   color: var(--primary);
 }
 
+.ghost-button.icon-button.is-clicked {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 8px 18px rgba(13, 63, 150, 0.18);
+  color: #ffffff;
+  transform: scale(0.94);
+}
+
 .ghost-button.compact {
   font-size: 13px;
   min-height: 34px;
@@ -1477,6 +1485,10 @@ textarea.is-invalid:focus {
   right: 10px;
   top: 10px;
   transition: opacity 140ms ease;
+}
+
+.generated-image-actions .icon-button {
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease, transform 140ms ease;
 }
 
 .generated-image-card:hover .generated-image-actions,

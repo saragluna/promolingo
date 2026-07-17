@@ -18,7 +18,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { fetchMenuLanguages, MenuLanguage, translateMenu, MenuTranslationResponse } from "../api-client";
-import { copyImageToClipboard, downloadImageFile } from "../image-actions";
+import { copyImageToClipboard, downloadImageFile, getImageActionClass, getImageActionId, ImageActionKind } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import { getLocaleLanguageCode, Locale } from "../i18n-config";
 import {
@@ -127,6 +127,7 @@ export default function TranslatePage() {
   const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [clickedActionId, setClickedActionId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
@@ -473,6 +474,8 @@ export default function TranslatePage() {
   }
 
   async function copyImage(imageUrl: string, id: string) {
+    markImageActionClicked(id, "copy");
+
     try {
       await copyImageToClipboard(imageUrl);
       setCopiedId(id);
@@ -482,12 +485,22 @@ export default function TranslatePage() {
     }
   }
 
-  async function downloadImage(imageUrl: string, fileName: string) {
+  async function downloadImage(imageUrl: string, fileName: string, id: string) {
+    markImageActionClicked(id, "download");
+
     try {
       await downloadImageFile(imageUrl, fileName);
     } catch (err) {
       console.warn("Could not download image.", err);
     }
+  }
+
+  function markImageActionClicked(id: string, action: ImageActionKind) {
+    const nextActionId = getImageActionId(id, action);
+    setClickedActionId(nextActionId);
+    window.setTimeout(() => {
+      setClickedActionId((current) => (current === nextActionId ? "" : current));
+    }, 900);
   }
 
   function togglePinnedImage(image: GeneratedImage) {
@@ -767,6 +780,7 @@ export default function TranslatePage() {
             generatedImages={generatedImages}
             onPinImage={togglePinnedImage}
             copiedId={copiedId}
+            clickedActionId={clickedActionId}
             onCopy={copyImage}
             onDownload={downloadImage}
             t={t}
@@ -812,6 +826,7 @@ function ChatWorkspace({
   generatedImages,
   onPinImage,
   copiedId,
+  clickedActionId,
   onCopy,
   onDownload,
   t
@@ -826,8 +841,9 @@ function ChatWorkspace({
   generatedImages: GeneratedImage[];
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
+  clickedActionId: string;
   onCopy: (imageUrl: string, id: string) => Promise<void>;
-  onDownload: (imageUrl: string, fileName: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -886,29 +902,19 @@ function ChatWorkspace({
                 <div className="chat-avatar">P</div>
                 <div className="generated-image-stack">
                   {messageImages.map((image) => (
-                    <article
-                      className="generated-image-message"
-                      id={`output-${image.id}`}
+                    <GeneratedTranslationImageCard
+                      clickedActionId={clickedActionId}
+                      copiedId={copiedId}
+                      image={image}
                       key={image.id}
-                      ref={(node) => {
+                      onCopy={onCopy}
+                      onDownload={onDownload}
+                      onPinImage={onPinImage}
+                      outputRef={(node) => {
                         outputRefs.current[image.id] = node;
                       }}
-                    >
-                      <div className="generated-image-card">
-                        <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
-                          <img src={image.url} alt="" />
-                        </button>
-                        <div className="generated-image-actions">
-                          <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
-                            <Copy size={14} aria-hidden="true" />
-                            <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
-                          </button>
-                          <button className="ghost-button compact icon-button" type="button" onClick={() => onDownload(image.url, image.name)} aria-label={t.translate.downloadImage(image.name)}>
-                            <Download size={14} aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
+                      t={t}
+                    />
                   ))}
                 </div>
               </div>
@@ -952,6 +958,52 @@ function ChatWorkspace({
         </button>
       </div>
     </div>
+  );
+}
+
+function GeneratedTranslationImageCard({
+  clickedActionId,
+  copiedId,
+  image,
+  onCopy,
+  onDownload,
+  onPinImage,
+  outputRef,
+  t
+}: {
+  clickedActionId: string;
+  copiedId: string;
+  image: GeneratedImage;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
+  onPinImage: (image: GeneratedImage) => void;
+  outputRef: (node: HTMLElement | null) => void;
+  t: Translation;
+}) {
+  const copyActionId = getImageActionId(image.id, "copy");
+  const downloadActionId = getImageActionId(image.id, "download");
+
+  return (
+    <article
+      className="generated-image-message"
+      id={`output-${image.id}`}
+      ref={outputRef}
+    >
+      <div className="generated-image-card">
+        <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
+          <img src={image.url} alt="" />
+        </button>
+        <div className="generated-image-actions">
+          <button className={getImageActionClass(clickedActionId === copyActionId || copiedId === image.id)} type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
+            <Copy size={14} aria-hidden="true" />
+            <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
+          </button>
+          <button className={getImageActionClass(clickedActionId === downloadActionId)} type="button" onClick={() => onDownload(image.url, image.name, image.id)} aria-label={t.translate.downloadImage(image.name)}>
+            <Download size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 

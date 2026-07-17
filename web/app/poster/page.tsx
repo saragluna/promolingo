@@ -18,7 +18,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { fetchPosterStyles, generatePoster, PosterResponse } from "../api-client";
-import { copyImageToClipboard, downloadImageFile } from "../image-actions";
+import { copyImageToClipboard, downloadImageFile, getImageActionClass, getImageActionId, ImageActionKind } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import {
   createUploadedImages,
@@ -141,6 +141,7 @@ export default function PosterPage() {
   const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [clickedActionId, setClickedActionId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
@@ -510,6 +511,8 @@ export default function PosterPage() {
   }
 
   async function copyImage(imageUrl: string, id: string) {
+    markImageActionClicked(id, "copy");
+
     try {
       await copyImageToClipboard(imageUrl);
       setCopiedId(id);
@@ -519,12 +522,22 @@ export default function PosterPage() {
     }
   }
 
-  async function downloadImage(imageUrl: string, fileName: string) {
+  async function downloadImage(imageUrl: string, fileName: string, id: string) {
+    markImageActionClicked(id, "download");
+
     try {
       await downloadImageFile(imageUrl, fileName);
     } catch (err) {
       console.warn("Could not download image.", err);
     }
+  }
+
+  function markImageActionClicked(id: string, action: ImageActionKind) {
+    const nextActionId = getImageActionId(id, action);
+    setClickedActionId(nextActionId);
+    window.setTimeout(() => {
+      setClickedActionId((current) => (current === nextActionId ? "" : current));
+    }, 900);
   }
 
   function togglePinnedPoster(poster: PosterResult) {
@@ -824,6 +837,7 @@ export default function PosterPage() {
             results={results}
             onPinPoster={togglePinnedPoster}
             copiedId={copiedId}
+            clickedActionId={clickedActionId}
             onCopy={copyImage}
             onDownload={downloadImage}
             t={t}
@@ -982,6 +996,7 @@ function PosterChatWorkspace({
   results,
   onPinPoster,
   copiedId,
+  clickedActionId,
   onCopy,
   onDownload,
   t
@@ -996,8 +1011,9 @@ function PosterChatWorkspace({
   results: PosterResult[];
   onPinPoster: (poster: PosterResult) => void;
   copiedId: string;
+  clickedActionId: string;
   onCopy: (imageUrl: string, id: string) => Promise<void>;
-  onDownload: (imageUrl: string, fileName: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -1056,29 +1072,19 @@ function PosterChatWorkspace({
                 <div className="chat-avatar">P</div>
                 <div className="generated-image-stack">
                   {messageResults.map((poster) => (
-                    <article
-                      className="generated-image-message"
-                      id={`output-${poster.id}`}
+                    <GeneratedPosterImageCard
+                      clickedActionId={clickedActionId}
+                      copiedId={copiedId}
                       key={poster.id}
-                      ref={(node) => {
+                      onCopy={onCopy}
+                      onDownload={onDownload}
+                      onPinPoster={onPinPoster}
+                      outputRef={(node) => {
                         outputRefs.current[poster.id] = node;
                       }}
-                    >
-                      <div className="generated-image-card poster-generated-card">
-                        <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
-                          <PosterPreview poster={poster} />
-                        </button>
-                        <div className="generated-image-actions">
-                          <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
-                            <Copy size={14} aria-hidden="true" />
-                            <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
-                          </button>
-                          <button className="ghost-button compact icon-button" type="button" onClick={() => onDownload(poster.imageUrl, poster.name)} aria-label={t.poster.downloadPoster(poster.title)}>
-                            <Download size={14} aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    </article>
+                      poster={poster}
+                      t={t}
+                    />
                   ))}
                 </div>
               </div>
@@ -1122,6 +1128,52 @@ function PosterChatWorkspace({
         </button>
       </div>
     </div>
+  );
+}
+
+function GeneratedPosterImageCard({
+  clickedActionId,
+  copiedId,
+  onCopy,
+  onDownload,
+  onPinPoster,
+  outputRef,
+  poster,
+  t
+}: {
+  clickedActionId: string;
+  copiedId: string;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
+  onPinPoster: (poster: PosterResult) => void;
+  outputRef: (node: HTMLElement | null) => void;
+  poster: PosterResult;
+  t: Translation;
+}) {
+  const copyActionId = getImageActionId(poster.id, "copy");
+  const downloadActionId = getImageActionId(poster.id, "download");
+
+  return (
+    <article
+      className="generated-image-message"
+      id={`output-${poster.id}`}
+      ref={outputRef}
+    >
+      <div className="generated-image-card poster-generated-card">
+        <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
+          <PosterPreview poster={poster} />
+        </button>
+        <div className="generated-image-actions">
+          <button className={getImageActionClass(clickedActionId === copyActionId || copiedId === poster.id)} type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
+            <Copy size={14} aria-hidden="true" />
+            <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
+          </button>
+          <button className={getImageActionClass(clickedActionId === downloadActionId)} type="button" onClick={() => onDownload(poster.imageUrl, poster.name, poster.id)} aria-label={t.poster.downloadPoster(poster.title)}>
+            <Download size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 

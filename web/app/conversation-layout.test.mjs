@@ -87,14 +87,20 @@ describe("conversation layout CSS", () => {
     [translatePage, posterPage].forEach((page) => {
       assert.match(page, /copyImageToClipboard/);
       assert.match(page, /downloadImageFile/);
-      assert.match(page, /onDownload\(.*\.url, .*\.name\)|onDownload\(poster\.imageUrl, poster\.name\)/);
+      assert.match(page, /onDownload\(.*\.url, .*\.name, .*\.id\)|onDownload\(poster\.imageUrl, poster\.name, poster\.id\)/);
+      assert.match(page, /clickedActionId/);
+      assert.match(page, /getImageActionClass/);
+      assert.match(page, /markImageActionClicked/);
       assert.doesNotMatch(page, /navigator\.clipboard\.writeText/);
       assert.doesNotMatch(page, /download=\{/);
     });
 
+    assert.match(ruleFor(".ghost-button.icon-button.is-clicked"), /background:\s*var\(--primary\);/);
+    assert.match(ruleFor(".ghost-button.icon-button.is-clicked"), /transform:\s*scale\(0\.94\);/);
     assert.match(imageActions, /navigator\.clipboard\.write/);
     assert.match(imageActions, /new ClipboardItem/);
     assert.match(imageActions, /URL\.createObjectURL/);
+    assert.match(imageActions, /getImageActionClass/);
   });
 
   test("keeps poster parameters user-facing and customizable", () => {
