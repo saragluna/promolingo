@@ -115,7 +115,7 @@ export default function TranslatePage() {
   const targetLanguageOptions = getTargetLanguageOptions(locale);
   const [targetLanguages, setTargetLanguages] = useState<string[]>(() => [getDefaultTargetLanguage(locale)]);
   const [customTargetLanguage, setCustomTargetLanguage] = useState("");
-  const [prompt, setPrompt] = useState(defaultTranslationPromptEn);
+  const [prompt, setPrompt] = useState(() => t.translate.defaultPrompt);
   const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [imageSummaryOpen, setImageSummaryOpen] = useState(true);
@@ -230,7 +230,14 @@ export default function TranslatePage() {
 
   useEffect(() => {
     setPrompt((current) => (isDefaultTranslationPrompt(current) ? t.translate.defaultPrompt : current));
-  }, [t.translate.defaultPrompt]);
+    setChatInput((current) => {
+      if (generatedImages.length || messages.length) {
+        return current;
+      }
+
+      return !current.trim() || isDefaultTranslationPrompt(current) ? t.translate.defaultPrompt : current;
+    });
+  }, [generatedImages.length, messages.length, t.translate.defaultPrompt]);
 
   useEffect(() => {
     setTargetLanguages((current) => reconcileTargetLanguages(current, locale));
@@ -326,7 +333,7 @@ export default function TranslatePage() {
     setGeneratedImages(state.generatedImages);
     setPinnedImage(state.pinnedImage);
     setSidebarCollapsed(state.sidebarCollapsed);
-    setChatInput(state.chatInput);
+    setChatInput(getInitialTranslateChatInput(state, t));
     setMessages(state.messages);
     setError("");
   }
@@ -394,13 +401,20 @@ export default function TranslatePage() {
   }
 
   async function generateTranslation() {
-    if (!canGenerateTranslation) {
+    const message = chatInput.trim();
+    if (!canGenerateTranslation || !message || isGenerating || isRefining) {
       if (!uploadedFiles.length) {
         setError(t.common.uploadRequired);
       }
       return;
     }
 
+    setMessages((current) => [
+      ...current,
+      { id: crypto.randomUUID(), role: "user", text: message }
+    ]);
+    setPrompt(message);
+    setChatInput("");
     setIsGenerating(true);
     setError("");
 
@@ -414,8 +428,11 @@ export default function TranslatePage() {
       ]);
       setPinnedImage(null);
       setImageSummaryOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+      ]);
     } finally {
       setIsGenerating(false);
     }
@@ -732,12 +749,6 @@ export default function TranslatePage() {
                   </label>
                 ) : null}
 
-                <label className="parameter-field">
-                  <span className="field-title">{t.translate.preferences}</span>
-                  <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={7} />
-                  <span className="field-helper">{t.translate.preferencesHelp}</span>
-                </label>
-
                 {error ? (
                   <p className="field-helper field-error" role="alert">
                     {t.common.generationFailed}: {error}
@@ -745,10 +756,10 @@ export default function TranslatePage() {
                 ) : null}
 
                 <div className="translation-sidebar-footer">
-                  <button className="primary-button sidebar-generate" type="button" onClick={generateTranslation} disabled={isGenerating || !canGenerateTranslation}>
-                    {isGenerating ? <Loader2 className="spin" size={16} aria-hidden="true" /> : <Languages size={16} aria-hidden="true" />}
-                    {isGenerating ? t.translate.generating : t.translate.generate}
-                  </button>
+                  <p className="sidebar-chat-hint">
+                    <strong>{t.translate.generate}</strong>
+                    <span>{t.translate.sidebarChatHint}</span>
+                  </p>
                 </div>
             </div>
           )}
@@ -773,8 +784,8 @@ export default function TranslatePage() {
             messages={messages}
             value={chatInput}
             onChange={setChatInput}
-            onSend={refineTranslation}
-            disabled={!generatedImages.length}
+            onSend={generatedImages.length ? refineTranslation : generateTranslation}
+            disabled={!generatedImages.length && !canGenerateTranslation}
             isLocked={isGenerating}
             isSending={isRefining}
             generatedImages={generatedImages}
@@ -953,10 +964,10 @@ function ChatWorkspace({
           }}
           placeholder={disabled ? t.translate.composerBeforeGenerate : t.translate.composerReady}
           rows={3}
-          disabled={disabled || isLocked || isSending}
+          disabled={isLocked || isSending}
         />
         <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isLocked || isSending || !value.trim()}>
-          {isSending ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+          {isSending || isLocked ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
@@ -1186,9 +1197,21 @@ function getDefaultTranslateSessionState(locale: Locale, t: Translation): Persis
     generatedImages: [],
     pinnedImage: null,
     sidebarCollapsed: false,
-    chatInput: "",
+    chatInput: t.translate.defaultPrompt,
     messages: []
   };
+}
+
+function getInitialTranslateChatInput(state: PersistedTranslateState, t: Translation) {
+  if (state.chatInput.trim()) {
+    return state.chatInput;
+  }
+
+  if (!state.generatedImages.length && !state.messages.length) {
+    return state.prompt || t.translate.defaultPrompt;
+  }
+
+  return "";
 }
 
 function getTranslateSessionStorageKey(sessionId: string) {
