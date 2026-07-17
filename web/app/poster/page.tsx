@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  CheckCircle2,
   Copy,
   Download,
   Loader2,
@@ -13,11 +14,12 @@ import {
   Send,
   Sparkles,
   SquarePen,
+  TriangleAlert,
   X
 } from "lucide-react";
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-import { fetchPosterStyles, generatePoster, PosterResponse } from "../api-client";
+import { fetchPosterStyles, generatePoster, PosterResponse, PosterReview } from "../api-client";
 import { copyImageToClipboard, downloadImageFile, getImageActionClass, getImageActionId, ImageActionKind } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import {
@@ -55,6 +57,8 @@ type PosterResult = {
   type: string;
   width: number;
   height: number;
+  review?: PosterReview | null;
+  rejected?: boolean;
 };
 
 type PersistedPosterState = {
@@ -531,7 +535,9 @@ export default function PosterPage() {
       size: 0,
       type: "image/png",
       width: 900,
-      height: 1125
+      height: 1125,
+      review: response.review ?? null,
+      rejected: response.rejected ?? false
     };
   }
 
@@ -1195,7 +1201,64 @@ function GeneratedPosterImageCard({
           </button>
         </div>
       </div>
+      <PosterReviewPanel review={poster.review} />
     </article>
+  );
+}
+
+function PosterReviewPanel({ review }: { review?: PosterReview | null }) {
+  if (!review) {
+    return null;
+  }
+
+  // The review agent was unavailable; show a neutral, quiet notice.
+  if (review.error || review.meetsRequirements === null) {
+    return (
+      <div className="poster-review-badge poster-review-unavailable" role="status">
+        <span className="poster-review-badge-label">Review unavailable</span>
+      </div>
+    );
+  }
+
+  const passed = review.meetsRequirements === true;
+  const issueCount = review.issues.length;
+
+  // Passed posters just show a compact green badge — no need to expand.
+  if (passed) {
+    return (
+      <div className="poster-review-badge poster-review-pass" role="status">
+        <CheckCircle2 size={15} aria-hidden="true" />
+        <span className="poster-review-badge-label">Approved by review</span>
+      </div>
+    );
+  }
+
+  // Rejected posters: a badge that expands to the reasons on demand.
+  return (
+    <details className="poster-review-details poster-review-revise">
+      <summary className="poster-review-badge">
+        <TriangleAlert size={15} aria-hidden="true" />
+        <span className="poster-review-badge-label">
+          Needs revision{issueCount ? ` · ${issueCount} issue${issueCount > 1 ? "s" : ""}` : ""}
+        </span>
+        <span className="poster-review-badge-toggle" aria-hidden="true" />
+      </summary>
+      <div className="poster-review-body">
+        {review.summary ? <p className="poster-review-summary">{review.summary}</p> : null}
+        {issueCount ? (
+          <ul className="poster-review-issues">
+            {review.issues.map((issue, index) => (
+              <li key={index} className={`poster-review-issue severity-${issue.severity}`}>
+                <span className="poster-review-issue-meta">
+                  {issue.category} · {issue.severity}
+                </span>
+                <span className="poster-review-issue-detail">{issue.detail}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </details>
   );
 }
 
@@ -1531,7 +1594,37 @@ function readPosterResult(value: unknown): PosterResult | null {
     size: value.size,
     type: value.type,
     width: value.width,
-    height: value.height
+    height: value.height,
+    review: readPosterReview(value.review),
+    rejected: typeof value.rejected === "boolean" ? value.rejected : false
+  };
+}
+
+function readPosterReview(value: unknown): PosterReview | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const v = value as Record<string, unknown>;
+  const meets =
+    typeof v.meetsRequirements === "boolean" ? v.meetsRequirements : null;
+  const issues = Array.isArray(v.issues)
+    ? v.issues.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const i = item as Record<string, unknown>;
+        return [
+          {
+            category: typeof i.category === "string" ? i.category : "",
+            detail: typeof i.detail === "string" ? i.detail : "",
+            severity: typeof i.severity === "string" ? i.severity : ""
+          }
+        ];
+      })
+    : [];
+  return {
+    meetsRequirements: meets,
+    issues,
+    summary: typeof v.summary === "string" ? v.summary : "",
+    error: typeof v.error === "string" ? v.error : undefined
   };
 }
 

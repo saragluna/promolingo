@@ -1,0 +1,7 @@
+# Microsoft Agent Framework (workflow engine + review agent) and the Azure
+# OpenAI image client used by the generation step.
+agent-framework-core
+agent-framework-openai
+azure-identity
+openai
+python-dotenv
