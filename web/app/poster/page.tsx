@@ -148,6 +148,7 @@ export default function PosterPage() {
   const [sessionSummaries, setSessionSummaries] = useState<PosterSessionSummary[]>([]);
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
+  const [viewingPoster, setViewingPoster] = useState<PosterResult | null>(null);
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
@@ -570,6 +571,10 @@ export default function PosterPage() {
     setImageSummaryOpen(true);
   }
 
+  function openPosterPreview(poster: PosterResult) {
+    setViewingPoster(poster);
+  }
+
   function createNewSession() {
     const nextSessionId = createPosterSessionId();
     const nextState = getDefaultPosterSessionState(t);
@@ -850,6 +855,7 @@ export default function PosterPage() {
             isSending={isRefining}
             results={results}
             onPinPoster={togglePinnedPoster}
+            onViewPoster={openPosterPreview}
             copiedId={copiedId}
             clickedActionId={clickedActionId}
             onCopy={copyImage}
@@ -859,6 +865,13 @@ export default function PosterPage() {
           {pinnedPoster && imageSummaryOpen ? <PosterSummaryPanel poster={pinnedPoster} t={t} /> : null}
         </section>
       </section>
+      {viewingPoster ? (
+        <PosterImageModal
+          poster={viewingPoster}
+          onClose={() => setViewingPoster(null)}
+          t={t}
+        />
+      ) : null}
     </main>
   );
 }
@@ -1012,6 +1025,7 @@ function PosterChatWorkspace({
   isSending,
   results,
   onPinPoster,
+  onViewPoster,
   copiedId,
   clickedActionId,
   onCopy,
@@ -1027,6 +1041,7 @@ function PosterChatWorkspace({
   isSending: boolean;
   results: PosterResult[];
   onPinPoster: (poster: PosterResult) => void;
+  onViewPoster: (poster: PosterResult) => void;
   copiedId: string;
   clickedActionId: string;
   onCopy: (imageUrl: string, id: string) => Promise<void>;
@@ -1096,6 +1111,7 @@ function PosterChatWorkspace({
                       onCopy={onCopy}
                       onDownload={onDownload}
                       onPinPoster={onPinPoster}
+                      onViewPoster={onViewPoster}
                       outputRef={(node) => {
                         outputRefs.current[poster.id] = node;
                       }}
@@ -1154,6 +1170,7 @@ function GeneratedPosterImageCard({
   onCopy,
   onDownload,
   onPinPoster,
+  onViewPoster,
   outputRef,
   poster,
   t
@@ -1163,6 +1180,7 @@ function GeneratedPosterImageCard({
   onCopy: (imageUrl: string, id: string) => Promise<void>;
   onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
   onPinPoster: (poster: PosterResult) => void;
+  onViewPoster: (poster: PosterResult) => void;
   outputRef: (node: HTMLElement | null) => void;
   poster: PosterResult;
   t: Translation;
@@ -1177,7 +1195,7 @@ function GeneratedPosterImageCard({
       ref={outputRef}
     >
       <div className="generated-image-card poster-generated-card">
-        <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
+        <button className="generated-image-open" type="button" onClick={() => onViewPoster(poster)} aria-label={t.poster.openPoster(poster.title)}>
           <PosterPreview poster={poster} />
         </button>
         <div className="generated-image-actions">
@@ -1191,6 +1209,39 @@ function GeneratedPosterImageCard({
         </div>
       </div>
     </article>
+  );
+}
+
+function PosterImageModal({ poster, onClose, t }: { poster: PosterResult; onClose: () => void; t: Translation }) {
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal aria-label={t.poster.openPoster(poster.title)}>
+      <div className="modal-panel poster-modal" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
+          <h2>{poster.title}</h2>
+          <button className="ghost-button icon-button" type="button" ref={closeRef} onClick={onClose} aria-label={t.common.close}>
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="poster-image-modal-preview">
+          <img src={poster.imageUrl} alt={poster.title} />
+        </div>
+      </div>
+    </div>
   );
 }
 
