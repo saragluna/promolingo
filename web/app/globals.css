@@ -1033,6 +1033,14 @@ textarea.is-invalid:focus {
   color: var(--primary);
 }
 
+.ghost-button.icon-button.is-clicked {
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 8px 18px rgba(13, 63, 150, 0.18);
+  color: #ffffff;
+  transform: scale(0.94);
+}
+
 .ghost-button.compact {
   font-size: 13px;
   min-height: 34px;
@@ -1423,10 +1431,7 @@ textarea.is-invalid:focus {
 .generated-image-stack {
   display: grid;
   gap: 18px;
-  margin: 0 auto;
-  max-width: var(--conversation-lane-width);
-  transform: translateX(var(--conversation-lane-shift));
-  transition: transform 180ms ease;
+  max-width: min(420px, calc(100% - 40px));
   width: 100%;
 }
 
@@ -1480,6 +1485,10 @@ textarea.is-invalid:focus {
   right: 10px;
   top: 10px;
   transition: opacity 140ms ease;
+}
+
+.generated-image-actions .icon-button {
+  transition: background 90ms ease, border-color 90ms ease, box-shadow 90ms ease, color 90ms ease, transform 90ms ease;
 }
 
 .generated-image-card:hover .generated-image-actions,

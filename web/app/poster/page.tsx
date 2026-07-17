@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { fetchPosterStyles, generatePoster, PosterResponse } from "../api-client";
+import { copyImageToClipboard, downloadImageFile, getImageActionClass, getImageActionId, ImageActionKind } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import {
   createUploadedImages,
@@ -26,6 +27,7 @@ import {
   removeUploadedImageAtIndex,
   UploadedImage
 } from "../uploaded-images";
+import { deleteSessionUploadedFiles, readSessionUploadedFiles, writeSessionUploadedFiles } from "../uploaded-file-store";
 
 type ChatMessage = {
   id: string;
@@ -100,6 +102,7 @@ const posterSessionStoragePrefix = "promolingo:poster-session:";
 const posterSessionIndexStorageKey = "promolingo:poster-session-index";
 const posterActiveSessionStorageKey = "promolingo:poster-active-session";
 const posterTabSessionStorageKey = "promolingo:poster-tab-session";
+const posterUploadedFileScope = "poster";
 const sessionNameMaxLength = 42;
 const legacyPosterDefaultValues: Partial<Record<keyof Translation["poster"]["defaults"], string[]>> = {
   headline: [
@@ -135,8 +138,10 @@ export default function PosterPage() {
   const [backendPosterStyles, setBackendPosterStyles] = useState<string[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [clickedActionId, setClickedActionId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
@@ -146,6 +151,7 @@ export default function PosterPage() {
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
+  const uploadRestoreRequestRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -170,6 +176,7 @@ export default function PosterPage() {
     const persistedState = readPosterSessionState(nextSessionId, t);
     const initialState = persistedState ?? getDefaultPosterSessionState(t);
     applyPosterSessionState(initialState);
+    restoreUploadedFilesForSession(nextSessionId, initialState.uploadedImages);
 
     const sessionName = buildPosterSessionName(initialState.uploadedImages, initialState.format, t);
     const now = Date.now();
@@ -339,6 +346,7 @@ export default function PosterPage() {
     setOffer(state.offer);
     setPrompt(state.prompt);
     setUploadedImages(state.uploadedImages);
+    uploadRestoreRequestRef.current += 1;
     setUploadedFiles([]);
     setImageSummaryOpen(state.imageSummaryOpen);
     setResults(state.results);
@@ -349,6 +357,27 @@ export default function PosterPage() {
     setError("");
   }
 
+  function restoreUploadedFilesForSession(nextSessionId: string, nextUploadedImages: UploadedImage[]) {
+    const requestId = uploadRestoreRequestRef.current + 1;
+    uploadRestoreRequestRef.current = requestId;
+    setUploadedFiles([]);
+
+    void readSessionUploadedFiles(posterUploadedFileScope, nextSessionId, nextUploadedImages)
+      .then((files) => {
+        if (uploadRestoreRequestRef.current === requestId) {
+          setUploadedFiles(files);
+        }
+      });
+  }
+
+  function persistUploadedFilesForSession(nextFiles: File[]) {
+    if (!sessionId) {
+      return;
+    }
+
+    void writeSessionUploadedFiles(posterUploadedFileScope, sessionId, nextFiles);
+  }
+
   function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const files = event.target.files;
     const selectedFiles = files ? Array.from(files) : [];
@@ -356,7 +385,11 @@ export default function PosterPage() {
 
     if (selectedImages.length) {
       setUploadedImages((current) => [...current, ...selectedImages]);
-      setUploadedFiles((current) => [...current, ...selectedFiles]);
+      setUploadedFiles((current) => {
+        const nextFiles = [...current, ...selectedFiles];
+        persistUploadedFilesForSession(nextFiles);
+        return nextFiles;
+      });
       setError("");
     }
 
@@ -365,7 +398,11 @@ export default function PosterPage() {
 
   function removeUploadedImage(index: number) {
     setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
-    setUploadedFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
+    setUploadedFiles((current) => {
+      const nextFiles = current.filter((_, currentIndex) => currentIndex !== index);
+      persistUploadedFilesForSession(nextFiles);
+      return nextFiles;
+    });
   }
 
   async function generatePosters() {
@@ -398,7 +435,7 @@ export default function PosterPage() {
 
   async function refinePosters() {
     const message = chatInput.trim();
-    if (!message || results.length === 0 || isGenerating) {
+    if (!message || results.length === 0 || isGenerating || isRefining) {
       return;
     }
 
@@ -407,8 +444,7 @@ export default function PosterPage() {
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
-    setIsGenerating(true);
-    setError("");
+    setIsRefining(true);
 
     try {
       const nextPoster = await requestPosterGeneration({ refinement: message, resultIndex: results.length });
@@ -418,10 +454,13 @@ export default function PosterPage() {
         ...current,
         { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
       ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+      ]);
     } finally {
-      setIsGenerating(false);
+      setIsRefining(false);
     }
   }
 
@@ -471,10 +510,34 @@ export default function PosterPage() {
     };
   }
 
-  async function copyText(text: string, id: string) {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    window.setTimeout(() => setCopiedId(""), 1400);
+  async function copyImage(imageUrl: string, id: string) {
+    markImageActionClicked(id, "copy");
+
+    try {
+      await copyImageToClipboard(imageUrl);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(""), 1400);
+    } catch (err) {
+      console.warn("Could not copy image.", err);
+    }
+  }
+
+  async function downloadImage(imageUrl: string, fileName: string, id: string) {
+    markImageActionClicked(id, "download");
+
+    try {
+      await downloadImageFile(imageUrl, fileName);
+    } catch (err) {
+      console.warn("Could not download image.", err);
+    }
+  }
+
+  function markImageActionClicked(id: string, action: ImageActionKind) {
+    const nextActionId = getImageActionId(id, action);
+    setClickedActionId(nextActionId);
+    window.setTimeout(() => {
+      setClickedActionId((current) => (current === nextActionId ? "" : current));
+    }, 220);
   }
 
   function togglePinnedPoster(poster: PosterResult) {
@@ -516,6 +579,7 @@ export default function PosterPage() {
 
     const persistedState = readPosterSessionState(nextSessionId, t) ?? getDefaultPosterSessionState(t);
     applyPosterSessionState(persistedState);
+    restoreUploadedFilesForSession(nextSessionId, persistedState.uploadedImages);
     writeActivePosterSessionId(nextSessionId);
     replacePosterSessionUrl(nextSessionId);
     setSessionId(nextSessionId);
@@ -525,6 +589,7 @@ export default function PosterPage() {
   function archiveSession(archivedSessionId: string) {
     const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
     writePosterSessionIndex(nextSessionSummaries);
+    void deleteSessionUploadedFiles(posterUploadedFileScope, archivedSessionId);
 
     if (archivedSessionId !== sessionId) {
       setSessionSummaries(nextSessionSummaries);
@@ -767,11 +832,14 @@ export default function PosterPage() {
             onChange={setChatInput}
             onSend={refinePosters}
             disabled={!results.length}
-            isGenerating={isGenerating}
+            isLocked={isGenerating}
+            isSending={isRefining}
             results={results}
             onPinPoster={togglePinnedPoster}
             copiedId={copiedId}
-            onCopy={copyText}
+            clickedActionId={clickedActionId}
+            onCopy={copyImage}
+            onDownload={downloadImage}
             t={t}
           />
           {pinnedPoster && imageSummaryOpen ? <PosterSummaryPanel poster={pinnedPoster} t={t} /> : null}
@@ -926,11 +994,14 @@ function PosterChatWorkspace({
   onChange,
   onSend,
   disabled,
-  isGenerating,
+  isLocked,
+  isSending,
   results,
   onPinPoster,
   copiedId,
+  clickedActionId,
   onCopy,
+  onDownload,
   t
 }: {
   messages: ChatMessage[];
@@ -938,11 +1009,14 @@ function PosterChatWorkspace({
   onChange: (value: string) => void;
   onSend: () => void | Promise<void>;
   disabled: boolean;
-  isGenerating: boolean;
+  isLocked: boolean;
+  isSending: boolean;
   results: PosterResult[];
   onPinPoster: (poster: PosterResult) => void;
   copiedId: string;
-  onCopy: (text: string, id: string) => Promise<void>;
+  clickedActionId: string;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -997,32 +1071,25 @@ function PosterChatWorkspace({
 
           if (messageResults.length) {
             return (
-              <div className="generated-image-stack" key={message.id}>
-                {messageResults.map((poster) => (
-                  <article
-                    className="generated-image-message"
-                    id={`output-${poster.id}`}
-                    key={poster.id}
-                    ref={(node) => {
-                      outputRefs.current[poster.id] = node;
-                    }}
-                  >
-                    <div className="generated-image-card poster-generated-card">
-                      <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
-                        <PosterPreview poster={poster} />
-                      </button>
-                      <div className="generated-image-actions">
-                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
-                          <Copy size={14} aria-hidden="true" />
-                          <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
-                        </button>
-                        <a className="ghost-button compact icon-button" href={poster.imageUrl} download={poster.name} aria-label={t.poster.downloadPoster(poster.title)}>
-                          <Download size={14} aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+              <div className="conversation-row agent generated-image-row" key={message.id}>
+                <div className="chat-avatar">P</div>
+                <div className="generated-image-stack">
+                  {messageResults.map((poster) => (
+                    <GeneratedPosterImageCard
+                      clickedActionId={clickedActionId}
+                      copiedId={copiedId}
+                      key={poster.id}
+                      onCopy={onCopy}
+                      onDownload={onDownload}
+                      onPinPoster={onPinPoster}
+                      outputRef={(node) => {
+                        outputRefs.current[poster.id] = node;
+                      }}
+                      poster={poster}
+                      t={t}
+                    />
+                  ))}
+                </div>
               </div>
             );
           }
@@ -1056,14 +1123,60 @@ function PosterChatWorkspace({
           }}
           placeholder={disabled ? t.poster.composerBeforeGenerate : t.poster.composerPlaceholder}
           rows={3}
-          disabled={disabled || isGenerating}
+          disabled={disabled || isLocked || isSending}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
-          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isLocked || isSending || !value.trim()}>
+          {isSending ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
     </div>
+  );
+}
+
+function GeneratedPosterImageCard({
+  clickedActionId,
+  copiedId,
+  onCopy,
+  onDownload,
+  onPinPoster,
+  outputRef,
+  poster,
+  t
+}: {
+  clickedActionId: string;
+  copiedId: string;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
+  onPinPoster: (poster: PosterResult) => void;
+  outputRef: (node: HTMLElement | null) => void;
+  poster: PosterResult;
+  t: Translation;
+}) {
+  const copyActionId = getImageActionId(poster.id, "copy");
+  const downloadActionId = getImageActionId(poster.id, "download");
+
+  return (
+    <article
+      className="generated-image-message"
+      id={`output-${poster.id}`}
+      ref={outputRef}
+    >
+      <div className="generated-image-card poster-generated-card">
+        <button className="generated-image-open" type="button" onClick={() => onPinPoster(poster)} aria-label={t.poster.pinPoster(poster.title)}>
+          <PosterPreview poster={poster} />
+        </button>
+        <div className="generated-image-actions">
+          <button className={getImageActionClass(clickedActionId === copyActionId)} type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
+            <Copy size={14} aria-hidden="true" />
+            <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
+          </button>
+          <button className={getImageActionClass(clickedActionId === downloadActionId)} type="button" onClick={() => onDownload(poster.imageUrl, poster.name, poster.id)} aria-label={t.poster.downloadPoster(poster.title)}>
+            <Download size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 

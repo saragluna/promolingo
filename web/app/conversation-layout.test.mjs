@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 
 const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
+const imageActions = readFileSync(join(process.cwd(), "app", "image-actions.ts"), "utf8");
 const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
 const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
 
@@ -31,8 +32,8 @@ describe("conversation layout CSS", () => {
   test("aligns generated outputs, messages, and the composer to the same moving lane", () => {
     assert.match(ruleFor(".conversation-row"), /max-width:\s*var\(--conversation-lane-width\);/);
     assert.match(ruleFor(".conversation-row"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
-    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*var\(--conversation-lane-width\);/);
-    assert.match(ruleFor(".generated-image-stack"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
+    assert.match(ruleFor(".generated-image-stack"), /max-width:\s*min\(420px, calc\(100% - 40px\)\);/);
+    assert.doesNotMatch(ruleFor(".generated-image-stack"), /transform:/);
     assert.match(ruleFor(".conversation-composer"), /grid-template-columns:\s*minmax\(0, var\(--conversation-lane-width\)\);/);
     assert.match(ruleFor(".conversation-composer textarea"), /grid-area:\s*1 \/ 1;/);
     assert.match(ruleFor(".conversation-composer textarea"), /transform:\s*translateX\(var\(--conversation-lane-shift\)\);/);
@@ -62,6 +63,45 @@ describe("conversation layout CSS", () => {
       assert.match(page, /thread\.scrollTo\(\{ top: thread\.scrollHeight, behavior: "smooth" \}\);/);
       assert.match(page, /<div className="conversation-thread" ref=\{threadRef\}>/);
     });
+  });
+
+  test("renders generated images as assistant messages", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /className="conversation-row agent generated-image-row"/);
+      assert.match(page, /<div className="chat-avatar">P<\/div>/);
+      assert.match(page, /<div className="generated-image-stack">/);
+    });
+  });
+
+  test("persists uploaded files for restored sessions", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /readSessionUploadedFiles/);
+      assert.match(page, /writeSessionUploadedFiles/);
+      assert.match(page, /deleteSessionUploadedFiles/);
+      assert.match(page, /restoreUploadedFilesForSession\(nextSessionId, initialState\.uploadedImages\)/);
+      assert.match(page, /persistUploadedFilesForSession\(nextFiles\)/);
+    });
+  });
+
+  test("copies and downloads generated images as image files", () => {
+    [translatePage, posterPage].forEach((page) => {
+      assert.match(page, /copyImageToClipboard/);
+      assert.match(page, /downloadImageFile/);
+      assert.match(page, /onDownload\(.*\.url, .*\.name, .*\.id\)|onDownload\(poster\.imageUrl, poster\.name, poster\.id\)/);
+      assert.match(page, /clickedActionId/);
+      assert.match(page, /getImageActionClass/);
+      assert.match(page, /markImageActionClicked/);
+      assert.doesNotMatch(page, /getImageActionClass\([^)]*copiedId/);
+      assert.doesNotMatch(page, /navigator\.clipboard\.writeText/);
+      assert.doesNotMatch(page, /download=\{/);
+    });
+
+    assert.match(ruleFor(".ghost-button.icon-button.is-clicked"), /background:\s*var\(--primary\);/);
+    assert.match(ruleFor(".ghost-button.icon-button.is-clicked"), /transform:\s*scale\(0\.94\);/);
+    assert.match(imageActions, /navigator\.clipboard\.write/);
+    assert.match(imageActions, /new ClipboardItem/);
+    assert.match(imageActions, /URL\.createObjectURL/);
+    assert.match(imageActions, /getImageActionClass/);
   });
 
   test("keeps poster parameters user-facing and customizable", () => {

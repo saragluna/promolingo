@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { fetchMenuLanguages, MenuLanguage, translateMenu, MenuTranslationResponse } from "../api-client";
+import { copyImageToClipboard, downloadImageFile, getImageActionClass, getImageActionId, ImageActionKind } from "../image-actions";
 import { Translation, translations, useI18n } from "../i18n";
 import { getLocaleLanguageCode, Locale } from "../i18n-config";
 import {
@@ -27,6 +28,7 @@ import {
   removeUploadedImageAtIndex,
   UploadedImage
 } from "../uploaded-images";
+import { deleteSessionUploadedFiles, readSessionUploadedFiles, writeSessionUploadedFiles } from "../uploaded-file-store";
 
 type ChatMessage = {
   id: string;
@@ -104,6 +106,7 @@ const translateSessionStoragePrefix = "promolingo:translate-session:";
 const translateSessionIndexStorageKey = "promolingo:translate-session-index";
 const translateActiveSessionStorageKey = "promolingo:translate-active-session";
 const translateTabSessionStorageKey = "promolingo:translate-tab-session";
+const translateUploadedFileScope = "translate";
 const sessionNameMaxLength = 42;
 const defaultTranslationPromptEn = translations.en.translate.defaultPrompt;
 const defaultTranslationPrompts = Object.values(translations).map((translation) => translation.translate.defaultPrompt);
@@ -121,8 +124,10 @@ export default function TranslatePage() {
   const [serverLanguageOptions, setServerLanguageOptions] = useState<MenuLanguage[]>([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState("");
   const [copiedId, setCopiedId] = useState("");
+  const [clickedActionId, setClickedActionId] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState("");
@@ -132,6 +137,7 @@ export default function TranslatePage() {
   const sessionBarRef = useRef<HTMLDivElement | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const hasRestoredSessionRef = useRef(false);
+  const uploadRestoreRequestRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -156,6 +162,7 @@ export default function TranslatePage() {
     const persistedState = readTranslateSessionState(nextSessionId);
     const initialState = persistedState ?? getDefaultTranslateSessionState(locale, t);
     applyTranslateSessionState(initialState);
+    restoreUploadedFilesForSession(nextSessionId, initialState.uploadedImages);
 
     const sessionName = buildTranslateSessionName(initialState.uploadedImages, resolveSessionTargetLanguages(initialState.targetLanguages, initialState.customTargetLanguage, locale), locale, t);
     const nextSessionSummaries = ensureTranslateSessionSummary(readTranslateSessionIndex(), {
@@ -313,6 +320,7 @@ export default function TranslatePage() {
     setCustomTargetLanguage(state.customTargetLanguage);
     setPrompt(state.prompt);
     setUploadedImages(state.uploadedImages);
+    uploadRestoreRequestRef.current += 1;
     setUploadedFiles([]);
     setImageSummaryOpen(state.imageSummaryOpen);
     setGeneratedImages(state.generatedImages);
@@ -321,6 +329,27 @@ export default function TranslatePage() {
     setChatInput(state.chatInput);
     setMessages(state.messages);
     setError("");
+  }
+
+  function restoreUploadedFilesForSession(nextSessionId: string, nextUploadedImages: UploadedImage[]) {
+    const requestId = uploadRestoreRequestRef.current + 1;
+    uploadRestoreRequestRef.current = requestId;
+    setUploadedFiles([]);
+
+    void readSessionUploadedFiles(translateUploadedFileScope, nextSessionId, nextUploadedImages)
+      .then((files) => {
+        if (uploadRestoreRequestRef.current === requestId) {
+          setUploadedFiles(files);
+        }
+      });
+  }
+
+  function persistUploadedFilesForSession(nextFiles: File[]) {
+    if (!sessionId) {
+      return;
+    }
+
+    void writeSessionUploadedFiles(translateUploadedFileScope, sessionId, nextFiles);
   }
 
   function toggleTargetLanguage(language: string) {
@@ -344,7 +373,11 @@ export default function TranslatePage() {
 
     if (selectedImages.length) {
       setUploadedImages((current) => [...current, ...selectedImages]);
-      setUploadedFiles((current) => [...current, ...selectedFiles]);
+      setUploadedFiles((current) => {
+        const nextFiles = [...current, ...selectedFiles];
+        persistUploadedFilesForSession(nextFiles);
+        return nextFiles;
+      });
       setError("");
     }
 
@@ -353,7 +386,11 @@ export default function TranslatePage() {
 
   function removeUploadedImage(index: number) {
     setUploadedImages((current) => removeUploadedImageAtIndex(current, index));
-    setUploadedFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
+    setUploadedFiles((current) => {
+      const nextFiles = current.filter((_, currentIndex) => currentIndex !== index);
+      persistUploadedFilesForSession(nextFiles);
+      return nextFiles;
+    });
   }
 
   async function generateTranslation() {
@@ -386,7 +423,7 @@ export default function TranslatePage() {
 
   async function refineTranslation() {
     const message = chatInput.trim();
-    if (!message || generatedImages.length === 0 || isGenerating) {
+    if (!message || generatedImages.length === 0 || isGenerating || isRefining) {
       return;
     }
 
@@ -395,8 +432,7 @@ export default function TranslatePage() {
       { id: crypto.randomUUID(), role: "user", text: message }
     ]);
     setChatInput("");
-    setIsGenerating(true);
-    setError("");
+    setIsRefining(true);
 
     try {
       const nextImages = await requestTranslationImages(generatedImages.length);
@@ -406,10 +442,13 @@ export default function TranslatePage() {
         ...current,
         { id: crypto.randomUUID(), role: "agent", imageIds: nextImages.map((image) => image.id) }
       ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.common.generationFailed);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+      ]);
     } finally {
-      setIsGenerating(false);
+      setIsRefining(false);
     }
   }
 
@@ -434,10 +473,34 @@ export default function TranslatePage() {
     }));
   }
 
-  async function copyText(text: string, id: string) {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    window.setTimeout(() => setCopiedId(""), 1400);
+  async function copyImage(imageUrl: string, id: string) {
+    markImageActionClicked(id, "copy");
+
+    try {
+      await copyImageToClipboard(imageUrl);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(""), 1400);
+    } catch (err) {
+      console.warn("Could not copy image.", err);
+    }
+  }
+
+  async function downloadImage(imageUrl: string, fileName: string, id: string) {
+    markImageActionClicked(id, "download");
+
+    try {
+      await downloadImageFile(imageUrl, fileName);
+    } catch (err) {
+      console.warn("Could not download image.", err);
+    }
+  }
+
+  function markImageActionClicked(id: string, action: ImageActionKind) {
+    const nextActionId = getImageActionId(id, action);
+    setClickedActionId(nextActionId);
+    window.setTimeout(() => {
+      setClickedActionId((current) => (current === nextActionId ? "" : current));
+    }, 220);
   }
 
   function togglePinnedImage(image: GeneratedImage) {
@@ -478,6 +541,7 @@ export default function TranslatePage() {
 
     const persistedState = readTranslateSessionState(nextSessionId) ?? getDefaultTranslateSessionState(locale, t);
     applyTranslateSessionState(persistedState);
+    restoreUploadedFilesForSession(nextSessionId, persistedState.uploadedImages);
     writeActiveTranslateSessionId(nextSessionId);
     replaceTranslateSessionUrl(nextSessionId);
     setSessionId(nextSessionId);
@@ -487,6 +551,7 @@ export default function TranslatePage() {
   function archiveSession(archivedSessionId: string) {
     const nextSessionSummaries = sessionSummaries.filter((session) => session.id !== archivedSessionId);
     writeTranslateSessionIndex(nextSessionSummaries);
+    void deleteSessionUploadedFiles(translateUploadedFileScope, archivedSessionId);
 
     if (archivedSessionId !== sessionId) {
       setSessionSummaries(nextSessionSummaries);
@@ -710,11 +775,14 @@ export default function TranslatePage() {
             onChange={setChatInput}
             onSend={refineTranslation}
             disabled={!generatedImages.length}
-            isGenerating={isGenerating}
+            isLocked={isGenerating}
+            isSending={isRefining}
             generatedImages={generatedImages}
             onPinImage={togglePinnedImage}
             copiedId={copiedId}
-            onCopy={copyText}
+            clickedActionId={clickedActionId}
+            onCopy={copyImage}
+            onDownload={downloadImage}
             t={t}
           />
           {pinnedImage && imageSummaryOpen ? <ImageSummaryPanel image={pinnedImage} t={t} /> : null}
@@ -756,11 +824,14 @@ function ChatWorkspace({
   onChange,
   onSend,
   disabled,
-  isGenerating,
+  isLocked,
+  isSending,
   generatedImages,
   onPinImage,
   copiedId,
+  clickedActionId,
   onCopy,
+  onDownload,
   t
 }: {
   messages: ChatMessage[];
@@ -768,11 +839,14 @@ function ChatWorkspace({
   onChange: (value: string) => void;
   onSend: () => void | Promise<void>;
   disabled: boolean;
-  isGenerating: boolean;
+  isLocked: boolean;
+  isSending: boolean;
   generatedImages: GeneratedImage[];
   onPinImage: (image: GeneratedImage) => void;
   copiedId: string;
-  onCopy: (text: string, id: string) => Promise<void>;
+  clickedActionId: string;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
   t: Translation;
 }) {
   const outputRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -827,32 +901,25 @@ function ChatWorkspace({
 
           if (messageImages.length) {
             return (
-              <div className="generated-image-stack" key={message.id}>
-                {messageImages.map((image) => (
-                  <article
-                    className="generated-image-message"
-                    id={`output-${image.id}`}
-                    key={image.id}
-                    ref={(node) => {
-                      outputRefs.current[image.id] = node;
-                    }}
-                  >
-                    <div className="generated-image-card">
-                      <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
-                        <img src={image.url} alt="" />
-                      </button>
-                      <div className="generated-image-actions">
-                        <button className="ghost-button compact icon-button" type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
-                          <Copy size={14} aria-hidden="true" />
-                          <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
-                        </button>
-                        <a className="ghost-button compact icon-button" href={image.url} download={image.name} aria-label={t.translate.downloadImage(image.name)}>
-                          <Download size={14} aria-hidden="true" />
-                        </a>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+              <div className="conversation-row agent generated-image-row" key={message.id}>
+                <div className="chat-avatar">P</div>
+                <div className="generated-image-stack">
+                  {messageImages.map((image) => (
+                    <GeneratedTranslationImageCard
+                      clickedActionId={clickedActionId}
+                      copiedId={copiedId}
+                      image={image}
+                      key={image.id}
+                      onCopy={onCopy}
+                      onDownload={onDownload}
+                      onPinImage={onPinImage}
+                      outputRef={(node) => {
+                        outputRefs.current[image.id] = node;
+                      }}
+                      t={t}
+                    />
+                  ))}
+                </div>
               </div>
             );
           }
@@ -886,14 +953,60 @@ function ChatWorkspace({
           }}
           placeholder={disabled ? t.translate.composerBeforeGenerate : t.translate.composerReady}
           rows={3}
-          disabled={disabled || isGenerating}
+          disabled={disabled || isLocked || isSending}
         />
-        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isGenerating || !value.trim()}>
-          {isGenerating ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
+        <button className="primary-button icon-only" type="button" onClick={onSend} disabled={disabled || isLocked || isSending || !value.trim()}>
+          {isSending ? <Loader2 className="spin" size={17} aria-hidden="true" /> : <Send size={17} aria-hidden="true" />}
           <span className="sr-only">{t.common.send}</span>
         </button>
       </div>
     </div>
+  );
+}
+
+function GeneratedTranslationImageCard({
+  clickedActionId,
+  copiedId,
+  image,
+  onCopy,
+  onDownload,
+  onPinImage,
+  outputRef,
+  t
+}: {
+  clickedActionId: string;
+  copiedId: string;
+  image: GeneratedImage;
+  onCopy: (imageUrl: string, id: string) => Promise<void>;
+  onDownload: (imageUrl: string, fileName: string, id: string) => Promise<void>;
+  onPinImage: (image: GeneratedImage) => void;
+  outputRef: (node: HTMLElement | null) => void;
+  t: Translation;
+}) {
+  const copyActionId = getImageActionId(image.id, "copy");
+  const downloadActionId = getImageActionId(image.id, "download");
+
+  return (
+    <article
+      className="generated-image-message"
+      id={`output-${image.id}`}
+      ref={outputRef}
+    >
+      <div className="generated-image-card">
+        <button className="generated-image-open" type="button" onClick={() => onPinImage(image)} aria-label={t.translate.pinImage(image.name)}>
+          <img src={image.url} alt="" />
+        </button>
+        <div className="generated-image-actions">
+          <button className={getImageActionClass(clickedActionId === copyActionId)} type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
+            <Copy size={14} aria-hidden="true" />
+            <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
+          </button>
+          <button className={getImageActionClass(clickedActionId === downloadActionId)} type="button" onClick={() => onDownload(image.url, image.name, image.id)} aria-label={t.translate.downloadImage(image.name)}>
+            <Download size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </article>
   );
 }
 
