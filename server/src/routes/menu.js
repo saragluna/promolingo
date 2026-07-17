@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { config } from '../config.js';
 import { generatePoster } from '../services/foundryClient.js';
+import { HostedImageAgentError } from '../services/hostedImageAgent.js';
 import { saveImage } from '../services/storage.js';
 import {
   buildMenuTranslationPrompt,
@@ -10,7 +11,15 @@ import {
   normalizeLanguage,
 } from '../services/menu.js';
 import { log } from '../services/logger.js';
-import { HttpError, ALLOWED_MIME_TYPES, fieldToStringArray, absoluteUrl } from './poster.js';
+import {
+  HttpError,
+  ALLOWED_MIME_TYPES,
+  fieldToString,
+  fieldToStringArray,
+  absoluteUrl,
+} from './poster.js';
+
+const MAX_MENU_INSTRUCTION_LENGTH = 4000;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -61,9 +70,11 @@ menuRouter.post('/translate', uploadMenuImage, async (req, res, next) => {
       ...fieldToStringArray(body.targetLanguages),
       ...fieldToStringArray(body.targetLanguage),
     ];
+    const customPrompt = fieldToString(body.prompt);
+    const refinement = fieldToString(body.refinement);
 
     log(
-      `Menu translation request received: imageType=${image?.mimetype || 'none'}, targetLanguages=${requestedLanguages.join(',') || 'none'}`,
+      `Menu translation request received: imageType=${image?.mimetype || 'none'}, targetLanguages=${requestedLanguages.join(',') || 'none'}, hasPrompt=${Boolean(customPrompt)}, hasRefinement=${Boolean(refinement)}`,
     );
 
     if (!image) {
@@ -71,6 +82,12 @@ menuRouter.post('/translate', uploadMenuImage, async (req, res, next) => {
     }
     if (requestedLanguages.length === 0) {
       throw new HttpError(400, 'At least one targetLanguage is required.');
+    }
+    if (customPrompt.length > MAX_MENU_INSTRUCTION_LENGTH) {
+      throw new HttpError(400, `prompt must be at most ${MAX_MENU_INSTRUCTION_LENGTH} characters.`);
+    }
+    if (refinement.length > MAX_MENU_INSTRUCTION_LENGTH) {
+      throw new HttpError(400, `refinement must be at most ${MAX_MENU_INSTRUCTION_LENGTH} characters.`);
     }
 
     // De-duplicate while preserving the requested order.
@@ -100,12 +117,20 @@ menuRouter.post('/translate', uploadMenuImage, async (req, res, next) => {
 
     const results = [];
     for (const language of languages) {
-      const prompt = buildMenuTranslationPrompt(language);
+      const prompt = buildMenuTranslationPrompt(language, {
+        prompt: customPrompt,
+        refinement,
+      });
 
       let generated;
       try {
-        generated = await generatePoster([image], prompt);
+        generated = await generatePoster([image], prompt, {
+          sessionKey: req.get('X-PromoLingo-Client-Id'),
+        });
       } catch (err) {
+        if (err instanceof HostedImageAgentError) {
+          throw err;
+        }
         throw new HttpError(502, 'The menu translation model failed to produce an image.');
       }
 

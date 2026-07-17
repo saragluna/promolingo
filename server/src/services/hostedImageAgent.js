@@ -5,6 +5,12 @@ const FOUNDRY_SCOPE = 'https://ai.azure.com/.default';
 let fetchImpl = globalThis.fetch;
 let tokenProviderImpl = null;
 let defaultTokenProvider = null;
+const DEFAULT_SESSION_KEY = '__shared__';
+const SESSION_CACHE_TTL_MS = 30 * 60 * 1000;
+const MAX_SESSION_CACHE_ENTRIES = 1000;
+const BROWSER_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const cachedAgentSessions = new Map();
 
 export class HostedImageAgentError extends Error {
   constructor(message, status = 502) {
@@ -14,7 +20,7 @@ export class HostedImageAgentError extends Error {
   }
 }
 
-function invocationUrl(endpoint, apiVersion) {
+function invocationUrl(endpoint, apiVersion, sessionId) {
   let url;
   try {
     url = new URL(endpoint);
@@ -24,7 +30,59 @@ function invocationUrl(endpoint, apiVersion) {
   if (apiVersion && !url.searchParams.has('api-version')) {
     url.searchParams.set('api-version', apiVersion);
   }
+  if (sessionId) {
+    url.searchParams.set('agent_session_id', sessionId);
+  }
   return url.toString();
+}
+
+function normalizedSessionKey(sessionKey) {
+  return typeof sessionKey === 'string' && BROWSER_ID_PATTERN.test(sessionKey.trim())
+    ? sessionKey.trim().toLowerCase()
+    : DEFAULT_SESSION_KEY;
+}
+
+function pruneExpiredSessions(now = Date.now()) {
+  for (const [key, entry] of cachedAgentSessions) {
+    if (entry.expiresAt <= now) {
+      cachedAgentSessions.delete(key);
+    }
+  }
+}
+
+function makeRoomForSession() {
+  while (cachedAgentSessions.size >= MAX_SESSION_CACHE_ENTRIES) {
+    cachedAgentSessions.delete(cachedAgentSessions.keys().next().value);
+  }
+}
+
+function cachedAgentSession(sessionKey) {
+  const now = Date.now();
+  pruneExpiredSessions(now);
+  const entry = cachedAgentSessions.get(sessionKey);
+  if (!entry) return null;
+
+  // Refresh both the TTL and Map insertion order so capacity eviction behaves
+  // like a small least-recently-used cache.
+  cachedAgentSessions.delete(sessionKey);
+  cachedAgentSessions.set(sessionKey, {
+    sessionId: entry.sessionId,
+    expiresAt: now + SESSION_CACHE_TTL_MS,
+  });
+  return entry.sessionId;
+}
+
+function captureAgentSession(response, sessionKey) {
+  const sessionId = response.headers.get('x-agent-session-id')?.trim();
+  if (sessionId && sessionId.length <= 1024) {
+    pruneExpiredSessions();
+    cachedAgentSessions.delete(sessionKey);
+    makeRoomForSession();
+    cachedAgentSessions.set(sessionKey, {
+      sessionId,
+      expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+    });
+  }
 }
 
 function tokenProvider() {
@@ -65,8 +123,10 @@ export async function generateWithHostedImageAgent(images, prompt, options = {})
   }
 
   let response;
+  const sessionKey = normalizedSessionKey(options.sessionKey);
+  const agentSessionId = cachedAgentSession(sessionKey);
   try {
-    response = await fetchImpl(invocationUrl(endpoint, apiVersion), {
+    response = await fetchImpl(invocationUrl(endpoint, apiVersion, agentSessionId), {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${authorizationToken}`,
@@ -76,7 +136,13 @@ export async function generateWithHostedImageAgent(images, prompt, options = {})
       body: JSON.stringify(requestBody(images, prompt, options)),
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+  } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      throw new HostedImageAgentError(
+        'The Foundry image agent did not finish before the request timeout.',
+        504,
+      );
+    }
     throw new HostedImageAgentError('Unable to reach the Foundry image agent.');
   }
 
@@ -85,6 +151,8 @@ export async function generateWithHostedImageAgent(images, prompt, options = {})
     const message = payload?.error?.message || 'The Foundry image agent rejected the request.';
     throw new HostedImageAgentError(message, response.status >= 500 ? 502 : response.status);
   }
+
+  captureAgentSession(response, sessionKey);
 
   const encoded = payload?.image?.data;
   const contentType = payload?.image?.contentType;
@@ -99,6 +167,7 @@ export function setHostedImageAgentTransportForTesting({ fetch, tokenProvider: p
   fetchImpl = fetch || globalThis.fetch;
   tokenProviderImpl = provider || null;
   defaultTokenProvider = null;
+  cachedAgentSessions.clear();
 }
 
 export default { generateWithHostedImageAgent, setHostedImageAgentTransportForTesting };

@@ -14,6 +14,10 @@ process.env.AZURE_OPENAI_API_KEY = 'test-key';
 
 const { createApp } = await import('../src/app.js');
 const { setClientForTesting } = await import('../src/services/foundryClient.js');
+const { setHostedImageAgentTransportForTesting } = await import(
+  '../src/services/hostedImageAgent.js'
+);
+const { config } = await import('../src/config.js');
 
 // 1x1 transparent PNG.
 const PNG_BASE64 =
@@ -23,15 +27,17 @@ let server;
 let baseUrl;
 // When true, the mocked image client throws to simulate a model failure.
 let failNextEdit = false;
+const editRequests = [];
 
 before(async () => {
   // Mock the Azure OpenAI image client so no real network call is made.
   setClientForTesting({
     images: {
-      edit: async () => {
+      edit: async (request) => {
         if (failNextEdit) {
           throw new Error('simulated model failure');
         }
+        editRequests.push(request);
         return { data: [{ b64_json: PNG_BASE64 }] };
       },
     },
@@ -143,6 +149,35 @@ test('POST /api/menu/translate returns a downloadable translated menu', async ()
   assert.ok(bytes.length > 0);
 });
 
+test('POST /api/menu/translate sends chat instructions and refinements to the image model', async () => {
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguage', 'fr');
+  form.set('prompt', 'Use an elegant serif typeface.');
+  form.set('refinement', 'Increase the heading contrast.');
+
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 201);
+
+  const request = editRequests.at(-1);
+  assert.match(request.prompt, /Use an elegant serif typeface\./);
+  assert.match(request.prompt, /Increase the heading contrast\./);
+});
+
+test('POST /api/menu/translate rejects oversized chat instructions', async () => {
+  const requestCount = editRequests.length;
+  const form = new FormData();
+  form.append('image', pngBlob(), 'menu.png');
+  form.set('targetLanguage', 'fr');
+  form.set('prompt', 'x'.repeat(4001));
+
+  const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.match(body.error, /prompt must be at most 4000 characters/i);
+  assert.equal(editRequests.length, requestCount, 'model must not be called for invalid input');
+});
+
 test('POST /api/menu/translate translates into multiple languages', async () => {
   const form = new FormData();
   form.append('image', pngBlob(), 'menu.png');
@@ -192,5 +227,34 @@ test('POST /api/menu/translate returns 502 when the model call fails', async () 
     assert.match(body.error, /model failed/i);
   } finally {
     failNextEdit = false;
+  }
+});
+
+test('POST /api/menu/translate preserves hosted agent timeout details', async () => {
+  const originalEndpoint = config.hostedImageAgent.endpoint;
+  config.image.provider = 'hosted-agent';
+  config.hostedImageAgent.endpoint =
+    'https://example.services.ai.azure.com/api/projects/demo/agents/image/endpoint/protocols/invocations';
+  setHostedImageAgentTransportForTesting({
+    tokenProvider: async () => 'entra-token',
+    fetch: async () => {
+      const error = new Error('timed out');
+      error.name = 'TimeoutError';
+      throw error;
+    },
+  });
+
+  try {
+    const form = new FormData();
+    form.append('image', pngBlob(), 'menu.png');
+    form.set('targetLanguage', 'fr');
+    const res = await fetch(`${baseUrl}/api/menu/translate`, { method: 'POST', body: form });
+    assert.equal(res.status, 504);
+    const body = await res.json();
+    assert.match(body.error, /did not finish before the request timeout/i);
+  } finally {
+    config.image.provider = 'direct';
+    config.hostedImageAgent.endpoint = originalEndpoint;
+    setHostedImageAgentTransportForTesting();
   }
 });

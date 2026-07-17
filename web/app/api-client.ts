@@ -6,6 +6,32 @@ export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3001"
 ).replace(/\/+$/, "");
 
+const browserClientIdStorageKey = "promolingo:browser-client-id";
+const browserClientIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let fallbackBrowserClientId = "";
+
+function getBrowserClientId(): string {
+  if (typeof window === "undefined") return "";
+
+  try {
+    const stored = localStorage.getItem(browserClientIdStorageKey)?.trim() ?? "";
+    if (browserClientIdPattern.test(stored)) return stored;
+
+    const created = crypto.randomUUID();
+    localStorage.setItem(browserClientIdStorageKey, created);
+    return created;
+  } catch {
+    if (!fallbackBrowserClientId) fallbackBrowserClientId = crypto.randomUUID();
+    return fallbackBrowserClientId;
+  }
+}
+
+function browserClientHeaders(): Record<string, string> {
+  const clientId = getBrowserClientId();
+  return clientId ? { "X-PromoLingo-Client-Id": clientId } : {};
+}
+
 export type PosterStyle = string;
 
 export type PosterResponse = {
@@ -83,6 +109,7 @@ export async function generatePoster(input: GeneratePosterInput): Promise<Poster
 
   return requestJson<PosterResponse>("/api/poster/generate", {
     method: "POST",
+    headers: browserClientHeaders(),
     body: form
   });
 }
@@ -90,15 +117,20 @@ export async function generatePoster(input: GeneratePosterInput): Promise<Poster
 export type TranslateMenuInput = {
   image: File;
   targetLanguages: string[];
+  prompt?: string;
+  refinement?: string;
 };
 
 export async function translateMenu(input: TranslateMenuInput): Promise<MenuTranslationResponse> {
   const form = new FormData();
   form.append("image", input.image);
   form.append("targetLanguages", input.targetLanguages.join(","));
+  if (input.prompt) form.append("prompt", input.prompt);
+  if (input.refinement) form.append("refinement", input.refinement);
 
   return requestJson<MenuTranslationResponse>("/api/menu/translate", {
     method: "POST",
+    headers: browserClientHeaders(),
     body: form
   });
 }

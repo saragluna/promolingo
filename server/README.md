@@ -64,7 +64,7 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `IMAGE_GENERATION_PROVIDER` | | `direct` (default) or `hosted-agent`. |
 | `FOUNDRY_IMAGE_AGENT_ENDPOINT` | ✅ for hosted agent | Full Microsoft Foundry `invocations` endpoint. |
 | `FOUNDRY_IMAGE_AGENT_API_VERSION` | | Hosted Agent API version (default `v1`). |
-| `FOUNDRY_IMAGE_AGENT_TIMEOUT_MS` | | Invocation timeout in milliseconds (default `120000`). |
+| `FOUNDRY_IMAGE_AGENT_TIMEOUT_MS` | | Invocation timeout in milliseconds (default `230000`, below the 240-second Container Apps ingress limit). |
 | `AZURE_SPEECH_ENDPOINT` | ✅ for key auth | Resource endpoint used by the optional key-token fallback. |
 | `AZURE_SPEECH_KEY` | Optional | Speech resource key fallback. Leave empty when keys are disabled. |
 | `AZURE_SPEECH_RESOURCE_ID` | ✅ for OAuth | Full Azure resource ID. When set, OAuth is preferred over key authentication. |
@@ -104,6 +104,15 @@ The backend calls the agent with `DefaultAzureCredential` and therefore needs
 the **Foundry Agent Consumer** role on the project or agent. If the hosted-agent
 variables are absent, the default `direct` provider preserves the existing
 deployment behavior.
+
+The browser stores a random client UUID in local storage and includes it in
+poster and menu requests as `X-PromoLingo-Client-Id`. After the first successful
+invocation for that browser, the backend caches the Foundry
+`x-agent-session-id` response header in memory and sends it as the
+`agent_session_id` query parameter on later invocations. The single-instance
+cache has a 30-minute sliding TTL and a 1,000-entry capacity. Invalid or absent
+browser IDs use a shared fallback entry. The ID is only a routing hint, not an
+authentication identity, and a backend restart creates fresh mappings.
 
 ## API
 
