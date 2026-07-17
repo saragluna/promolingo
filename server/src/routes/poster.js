@@ -117,7 +117,9 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
     const generationPrompt = config.image.reasoningEnabled
       ? await refinePosterPrompt(composedPrompt)
       : composedPrompt;
-    const { buffer, contentType } = await generatePoster(images, generationPrompt);
+    const { buffer, contentType } = await generatePoster(images, generationPrompt, {
+      sessionKey: req.get('X-PromoLingo-Client-Id'),
+    });
     const { key, url } = await saveImage(buffer, { contentType });
 
     log(`Poster generation completed: storageKey=${key}, contentType=${contentType}, bytes=${buffer.length}`);

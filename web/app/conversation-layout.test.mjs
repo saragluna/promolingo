@@ -5,6 +5,7 @@ import { describe, test } from "node:test";
 
 const css = readFileSync(join(process.cwd(), "app", "globals.css"), "utf8");
 const imageActions = readFileSync(join(process.cwd(), "app", "image-actions.ts"), "utf8");
+const apiClient = readFileSync(join(process.cwd(), "app", "api-client.ts"), "utf8");
 const posterPage = readFileSync(join(process.cwd(), "app", "poster", "page.tsx"), "utf8");
 const sharePage = readFileSync(join(process.cwd(), "app", "share", "page.tsx"), "utf8");
 const translatePage = readFileSync(join(process.cwd(), "app", "translate", "page.tsx"), "utf8");
@@ -164,5 +165,30 @@ describe("conversation layout CSS", () => {
     assert.match(translatePage, /role: "agent", imageIds: nextImages\.map\(\(image\) => image\.id\)/);
     assert.match(translatePage, /setGeneratedImages\(\(current\) => \[\.\.\.current, \.\.\.nextImages\]\)/);
     assert.match(translatePage, /const threadMessages: ChatMessage\[\]/);
+  });
+
+  test("sends translation chat prompts and refinements to the backend", () => {
+    assert.match(apiClient, /if \(input\.prompt\) form\.append\("prompt", input\.prompt\);/);
+    assert.match(apiClient, /if \(input\.refinement\) form\.append\("refinement", input\.refinement\);/);
+    assert.match(translatePage, /promptOverride: message/);
+    assert.match(translatePage, /refinement: message/);
+    assert.match(translatePage, /prompt: promptOverride \?\? prompt/);
+  });
+
+  test("shows backend generation errors instead of swallowing them", () => {
+    [posterPage, translatePage].forEach((page) => {
+      assert.match(page, /catch \(generationError\)/);
+      assert.match(page, /generationError instanceof Error \? generationError\.message/);
+      assert.match(page, /setError\(message\)/);
+    });
+  });
+
+  test("scopes image-generation sessions to a persistent browser ID", () => {
+    assert.match(apiClient, /promolingo:browser-client-id/);
+    assert.match(apiClient, /crypto\.randomUUID\(\)/);
+    assert.match(apiClient, /localStorage\.getItem/);
+    assert.match(apiClient, /"X-PromoLingo-Client-Id"/);
+    assert.match(apiClient, /generatePoster[\s\S]*browserClientHeaders\(\)/);
+    assert.match(apiClient, /translateMenu[\s\S]*browserClientHeaders\(\)/);
   });
 });

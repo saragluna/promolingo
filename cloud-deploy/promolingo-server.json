@@ -117,6 +117,10 @@
                             "value": ""
                         },
                         {
+                            "name": "AZURE_OPENAI_CHAT_DEPLOYMENT",
+                            "value": "gpt-5.6-sol"
+                        },
+                        {
                             "name": "IMAGE_GENERATION_PROVIDER",
                             "value": "[parameters('imageGenerationProvider')]"
                         },
@@ -127,6 +131,10 @@
                         {
                             "name": "FOUNDRY_IMAGE_AGENT_API_VERSION",
                             "value": "v1"
+                        },
+                        {
+                            "name": "FOUNDRY_IMAGE_AGENT_TIMEOUT_MS",
+                            "value": "230000"
                         },
                         {
                             "name": "AZURE_SPEECH_ENDPOINT",

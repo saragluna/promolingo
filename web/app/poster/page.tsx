@@ -442,10 +442,12 @@ export default function PosterPage() {
       ]);
       setPinnedPoster(null);
       setImageSummaryOpen(false);
-    } catch {
+    } catch (generationError) {
+      const message = generationError instanceof Error ? generationError.message : t.common.generationFailed;
+      setError(message);
       setMessages((current) => [
         ...current,
-        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+        { id: crypto.randomUUID(), role: "agent", text: message }
       ]);
     } finally {
       setIsGenerating(false);
@@ -464,6 +466,7 @@ export default function PosterPage() {
     ]);
     setChatInput("");
     setIsRefining(true);
+    setError("");
 
     try {
       const nextPoster = await requestPosterGeneration({ refinement: message, resultIndex: results.length });
@@ -473,10 +476,12 @@ export default function PosterPage() {
         ...current,
         { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
       ]);
-    } catch {
+    } catch (generationError) {
+      const message = generationError instanceof Error ? generationError.message : t.common.generationFailed;
+      setError(message);
       setMessages((current) => [
         ...current,
-        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+        { id: crypto.randomUUID(), role: "agent", text: message }
       ]);
     } finally {
       setIsRefining(false);

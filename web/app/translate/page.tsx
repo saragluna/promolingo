@@ -419,7 +419,9 @@ export default function TranslatePage() {
     setError("");
 
     try {
-      const nextImages = await requestTranslationImages(generatedImages.length);
+      const nextImages = await requestTranslationImages(generatedImages.length, {
+        promptOverride: message
+      });
 
       setGeneratedImages((current) => [...current, ...nextImages]);
       setMessages((current) => [
@@ -428,10 +430,12 @@ export default function TranslatePage() {
       ]);
       setPinnedImage(null);
       setImageSummaryOpen(false);
-    } catch {
+    } catch (generationError) {
+      const message = generationError instanceof Error ? generationError.message : t.common.generationFailed;
+      setError(message);
       setMessages((current) => [
         ...current,
-        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+        { id: crypto.randomUUID(), role: "agent", text: message }
       ]);
     } finally {
       setIsGenerating(false);
@@ -450,29 +454,39 @@ export default function TranslatePage() {
     ]);
     setChatInput("");
     setIsRefining(true);
+    setError("");
 
     try {
-      const nextImages = await requestTranslationImages(generatedImages.length);
+      const nextImages = await requestTranslationImages(generatedImages.length, {
+        refinement: message
+      });
 
       setGeneratedImages((current) => [...current, ...nextImages]);
       setMessages((current) => [
         ...current,
         { id: crypto.randomUUID(), role: "agent", imageIds: nextImages.map((image) => image.id) }
       ]);
-    } catch {
+    } catch (generationError) {
+      const message = generationError instanceof Error ? generationError.message : t.common.generationFailed;
+      setError(message);
       setMessages((current) => [
         ...current,
-        { id: crypto.randomUUID(), role: "agent", text: t.common.generationFailed }
+        { id: crypto.randomUUID(), role: "agent", text: message }
       ]);
     } finally {
       setIsRefining(false);
     }
   }
 
-  async function requestTranslationImages(startIndex: number) {
+  async function requestTranslationImages(
+    startIndex: number,
+    { promptOverride, refinement }: { promptOverride?: string; refinement?: string } = {}
+  ) {
     const response = await translateMenu({
       image: uploadedFiles[0],
-      targetLanguages: getBackendTargetLanguages(resolvedTargetLanguages, serverLanguageOptions)
+      targetLanguages: getBackendTargetLanguages(resolvedTargetLanguages, serverLanguageOptions),
+      prompt: promptOverride ?? prompt,
+      refinement
     });
 
     return buildGeneratedImagesFromResponse(response, startIndex);

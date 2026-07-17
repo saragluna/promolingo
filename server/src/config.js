@@ -70,7 +70,9 @@ export const config = {
   hostedImageAgent: {
     endpoint: process.env.FOUNDRY_IMAGE_AGENT_ENDPOINT || '',
     apiVersion: process.env.FOUNDRY_IMAGE_AGENT_API_VERSION || 'v1',
-    timeoutMs: parseIntOr(process.env.FOUNDRY_IMAGE_AGENT_TIMEOUT_MS, 120_000),
+    // Container Apps HTTP ingress times out at 240 seconds. Keep a small
+    // margin while allowing a scaled-to-zero Hosted Agent to cold-start.
+    timeoutMs: parseIntOr(process.env.FOUNDRY_IMAGE_AGENT_TIMEOUT_MS, 230_000),
   },
 
   // Menu translation options

@@ -49,6 +49,18 @@ test('GET /health returns ok', async () => {
   assert.deepEqual(await res.json(), { status: 'ok' });
 });
 
+test('CORS allows the browser client ID header', async () => {
+  const res = await fetch(`${baseUrl}/health`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'http://localhost:3000',
+      'Access-Control-Request-Headers': 'x-promolingo-client-id',
+    },
+  });
+  assert.equal(res.status, 204);
+  assert.match(res.headers.get('access-control-allow-headers') || '', /X-PromoLingo-Client-Id/i);
+});
+
 test('GET /api/poster/styles returns available styles', async () => {
   const res = await fetch(`${baseUrl}/api/poster/styles`);
   assert.equal(res.status, 200);

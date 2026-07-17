@@ -138,7 +138,7 @@ export async function refinePosterPrompt(prompt) {
  * @param {string} prompt - Fully composed prompt describing the desired poster.
  * @returns {Promise<{buffer: Buffer, contentType: string}>}
  */
-export async function generatePoster(images, prompt) {
+export async function generatePoster(images, prompt, { sessionKey } = {}) {
   if (config.image.provider === 'hosted-agent') {
     log(
       `Foundry hosted image agent starting: images=${images.length}, size=${config.image.size}, quality=${config.image.quality}`,
@@ -147,6 +147,7 @@ export async function generatePoster(images, prompt) {
     const result = await generateWithHostedImageAgent(images, prompt, {
       size: config.image.size,
       quality: config.image.quality,
+      sessionKey,
     });
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
     log(
