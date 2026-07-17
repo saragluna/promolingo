@@ -61,6 +61,10 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
 | `AZURE_OPENAI_IMAGE_DEPLOYMENT` | ✅ | Deployment name of the image model (default `gpt-image-1`). |
 | `AZURE_OPENAI_REASONING_DEPLOYMENT` | ✅ if reasoning is enabled | Deployment name of a model that supports the Responses API and `reasoning.effort`. |
 | `AZURE_OPENAI_API_VERSION` | | Azure OpenAI Images API version (default `2025-04-01-preview`; the reasoning call uses the Responses API `/openai/v1` route). |
+| `IMAGE_GENERATION_PROVIDER` | | `direct` (default) or `hosted-agent`. |
+| `FOUNDRY_IMAGE_AGENT_ENDPOINT` | ✅ for hosted agent | Full Microsoft Foundry `invocations` endpoint. |
+| `FOUNDRY_IMAGE_AGENT_API_VERSION` | | Hosted Agent API version (default `v1`). |
+| `FOUNDRY_IMAGE_AGENT_TIMEOUT_MS` | | Invocation timeout in milliseconds (default `120000`). |
 | `AZURE_SPEECH_ENDPOINT` | ✅ for key auth | Resource endpoint used by the optional key-token fallback. |
 | `AZURE_SPEECH_KEY` | Optional | Speech resource key fallback. Leave empty when keys are disabled. |
 | `AZURE_SPEECH_RESOURCE_ID` | ✅ for OAuth | Full Azure resource ID. When set, OAuth is preferred over key authentication. |
@@ -87,6 +91,19 @@ All configuration is via environment variables (see [`.env.example`](.env.exampl
   The server then uses `DefaultAzureCredential`, so it works with `az login`,
   managed identity, environment credentials, etc. Grant your identity the
   **Cognitive Services OpenAI User** role on the resource.
+
+### Hosted image-generation agent
+
+Set `IMAGE_GENERATION_PROVIDER=hosted-agent` to move model-facing prompt
+planning and image generation into the Microsoft Foundry Hosted Agent under
+[`../agents/image-generation`](../agents/image-generation). The Express server
+continues to validate multipart requests, compose domain prompts, save output
+images, and return the existing `imageUrl`/`storageKey` response.
+
+The backend calls the agent with `DefaultAzureCredential` and therefore needs
+the **Foundry Agent Consumer** role on the project or agent. If the hosted-agent
+variables are absent, the default `direct` provider preserves the existing
+deployment behavior.
 
 ## API
 
@@ -350,6 +367,7 @@ server/
 │   │   └── speech.js           # Short-lived Speech token API
 │   └── services/
 │       ├── foundryClient.js    # Azure AI Foundry image generation
+│       ├── hostedImageAgent.js # Entra-authenticated Hosted Agent invocation
 │       ├── prompt.js           # Prompt composition + style validation
 │       ├── menu.js             # Menu languages + translation prompt
 │       ├── speechToken.js      # Azure Speech OAuth / key authorization

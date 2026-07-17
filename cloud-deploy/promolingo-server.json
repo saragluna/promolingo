@@ -24,6 +24,18 @@
       "azureSpeechKey": {
         "type": "String"
       },
+      "imageGenerationProvider": {
+        "type": "String",
+        "defaultValue": "hosted-agent",
+        "allowedValues": [
+          "direct",
+          "hosted-agent"
+        ]
+      },
+      "foundryImageAgentEndpoint": {
+        "type": "String",
+        "defaultValue": "https://hackathon-promolingo-resource.services.ai.azure.com/api/projects/hackathon-promolingo/agents/promolingo-image-generation/endpoint/protocols/invocations"
+      },
       "revisionSuffix": {
         "type": "String",
         "defaultValue": ""
@@ -36,6 +48,9 @@
         "type": "Microsoft.App/containerApps",
         "name": "[parameters('containerappName')]",
         "location": "[parameters('location')]",
+        "identity": {
+          "type": "SystemAssigned"
+        },
         "properties": {
           "environmentId": "[parameters('managedEnvironmentId')]",
           "configuration": {
@@ -100,6 +115,18 @@
                         {
                             "name": "AZURE_OPENAI_REASONING_DEPLOYMENT",
                             "value": ""
+                        },
+                        {
+                            "name": "IMAGE_GENERATION_PROVIDER",
+                            "value": "[parameters('imageGenerationProvider')]"
+                        },
+                        {
+                            "name": "FOUNDRY_IMAGE_AGENT_ENDPOINT",
+                            "value": "[parameters('foundryImageAgentEndpoint')]"
+                        },
+                        {
+                            "name": "FOUNDRY_IMAGE_AGENT_API_VERSION",
+                            "value": "v1"
                         },
                         {
                             "name": "AZURE_SPEECH_ENDPOINT",
