@@ -994,7 +994,7 @@ function GeneratedTranslationImageCard({
           <img src={image.url} alt="" />
         </button>
         <div className="generated-image-actions">
-          <button className={getImageActionClass(clickedActionId === copyActionId || copiedId === image.id)} type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
+          <button className={getImageActionClass(clickedActionId === copyActionId)} type="button" onClick={() => onCopy(image.url, image.id)} aria-label={t.translate.copyImage(image.name)}>
             <Copy size={14} aria-hidden="true" />
             <span className="sr-only">{copiedId === image.id ? t.common.copied : t.common.copy}</span>
           </button>

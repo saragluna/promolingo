@@ -1164,7 +1164,7 @@ function GeneratedPosterImageCard({
           <PosterPreview poster={poster} />
         </button>
         <div className="generated-image-actions">
-          <button className={getImageActionClass(clickedActionId === copyActionId || copiedId === poster.id)} type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
+          <button className={getImageActionClass(clickedActionId === copyActionId)} type="button" onClick={() => onCopy(poster.imageUrl, poster.id)} aria-label={t.poster.copyPoster(poster.title)}>
             <Copy size={14} aria-hidden="true" />
             <span className="sr-only">{copiedId === poster.id ? t.common.copied : t.common.copy}</span>
           </button>

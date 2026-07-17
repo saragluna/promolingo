@@ -91,6 +91,7 @@ describe("conversation layout CSS", () => {
       assert.match(page, /clickedActionId/);
       assert.match(page, /getImageActionClass/);
       assert.match(page, /markImageActionClicked/);
+      assert.doesNotMatch(page, /getImageActionClass\([^)]*copiedId/);
       assert.doesNotMatch(page, /navigator\.clipboard\.writeText/);
       assert.doesNotMatch(page, /download=\{/);
     });
