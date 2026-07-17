@@ -74,6 +74,16 @@ describe("conversation layout CSS", () => {
     });
   });
 
+  test("shows a dynamic loading placeholder while poster images generate", () => {
+    assert.match(posterPage, /const isGeneratingResult = isLocked \|\| isSending;/);
+    assert.match(posterPage, /generated-image-loading-row/);
+    assert.match(posterPage, /GeneratedPosterLoadingCard/);
+    assert.match(posterPage, /t\.poster\.loadingTitle/);
+    assert.match(posterPage, /t\.poster\.loadingHint/);
+    assert.match(ruleFor(".generated-image-loading-grid"), /animation:\s*generated-loading-grid 1\.8s linear infinite;/);
+    assert.match(css, /@keyframes generated-loading-grid/);
+  });
+
   test("persists uploaded files for restored sessions", () => {
     [translatePage, posterPage].forEach((page) => {
       assert.match(page, /readSessionUploadedFiles/);

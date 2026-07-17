@@ -1461,10 +1461,73 @@ textarea.is-invalid:focus {
   max-width: 380px;
 }
 
+.generated-image-loading-message {
+  color: #8c8c8c;
+  display: grid;
+  gap: 14px;
+}
+
+.generated-image-loading-title {
+  font-size: 42px;
+  font-weight: 500;
+  line-height: 1.12;
+  margin: 0;
+}
+
+.generated-image-loading-copy {
+  font-size: 18px;
+  line-height: 1.36;
+  margin: 0;
+}
+
+.generated-image-loading-card {
+  aspect-ratio: 4 / 5;
+  background: #f2f2f2;
+  border-radius: 46px;
+  overflow: hidden;
+  position: relative;
+}
+
+.generated-image-loading-grid {
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(142, 142, 142, 0.45) 0 2px, transparent 2.2px),
+    radial-gradient(circle at 50% 50%, rgba(142, 142, 142, 0.26) 0 2px, transparent 2.2px);
+  background-position: 0 0, 11px 11px;
+  background-repeat: repeat;
+  background-size: 22px 22px;
+  height: 64%;
+  left: 52%;
+  mask-image: radial-gradient(ellipse at 55% 36%, black 16%, rgba(0, 0, 0, 0.86) 30%, rgba(0, 0, 0, 0.42) 56%, transparent 84%);
+  -webkit-mask-image: radial-gradient(ellipse at 55% 36%, black 16%, rgba(0, 0, 0, 0.86) 30%, rgba(0, 0, 0, 0.42) 56%, transparent 84%);
+  opacity: 0.9;
+  position: absolute;
+  top: 3%;
+  transform: translateX(-50%);
+  width: 72%;
+  animation: generated-loading-grid 1.8s linear infinite;
+}
+
 .generated-image-card {
   border-radius: var(--radius-md);
   overflow: hidden;
   position: relative;
+}
+
+@keyframes generated-loading-grid {
+  0% {
+    background-position: 0 0, 11px 11px;
+    opacity: 0.72;
+  }
+
+  50% {
+    background-position: 4px 6px, 15px 17px;
+    opacity: 1;
+  }
+
+  100% {
+    background-position: 8px 12px, 19px 23px;
+    opacity: 0.72;
+  }
 }
 
 .generated-image-open {
