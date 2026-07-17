@@ -24,9 +24,6 @@
       "azureSpeechKey": {
         "type": "String"
       },
-      "azureStorageConnectionString": {
-        "type": "String"
-      },
       "revisionSuffix": {
         "type": "String",
         "defaultValue": ""
@@ -50,10 +47,6 @@
                 {
                     "name": "azure-speech-key",
                     "value": "[parameters('azureSpeechKey')]"
-                },
-                {
-                    "name": "azure-storage-connection-string",
-                    "value": "[parameters('azureStorageConnectionString')]"
                 }
             ],
             "activeRevisionsMode": "Single",
@@ -90,7 +83,7 @@
                         },
                         {
                             "name": "AZURE_OPENAI_ENDPOINT",
-                            "value": "https://hackathon-promolingo-resource.services.ai.azure.com"
+                            "value": "https://hj-hackthon-swc-resource.services.ai.azure.com"
                         },
                         {
                             "name": "AZURE_OPENAI_API_KEY",
@@ -110,7 +103,7 @@
                         },
                         {
                             "name": "AZURE_SPEECH_ENDPOINT",
-                            "value": "https://hackathon-promolingo-resource.cognitiveservices.azure.com/"
+                            "value": "https://hj-hackthon-swc-resource.cognitiveservices.azure.com/"
                         },
                         {
                             "name": "AZURE_SPEECH_KEY",
@@ -118,7 +111,7 @@
                         },
                         {
                             "name": "AZURE_SPEECH_RESOURCE_ID",
-                            "value": "/subscriptions/edd0c578-a7c3-4a61-9536-63273eb9bc9b/resourceGroups/xiada-rg/providers/Microsoft.CognitiveServices/accounts/hackathon-promolingo-resource"
+                            "value": "/subscriptions/0bdbf470-d598-4f97-8c96-f5bc84db6150/resourceGroups/rg-haojianzhong-hackthon/providers/Microsoft.CognitiveServices/accounts/hj-hackthon-swc-resource"
                         },
                         {
                             "name": "AZURE_SPEECH_REGION",
@@ -163,10 +156,6 @@
                         {
                             "name": "LOCAL_STORAGE_DIR",
                             "value": "generated"
-                        },
-                        {
-                            "name": "AZURE_STORAGE_CONNECTION_STRING",
-                            "secretRef": "azure-storage-connection-string"
                         },
                         {
                             "name": "AZURE_STORAGE_CONTAINER",
