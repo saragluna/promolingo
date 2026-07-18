@@ -34,11 +34,29 @@ function browserClientHeaders(): Record<string, string> {
 
 export type PosterStyle = string;
 
+export type ReviewIssue = {
+  category: string;
+  detail: string;
+  severity: string;
+};
+
+export type PosterReview = {
+  // null when the review agent was unavailable (see `error`).
+  meetsRequirements: boolean | null;
+  issues: ReviewIssue[];
+  summary: string;
+  error?: string;
+};
+
 export type PosterResponse = {
   imageUrl: string;
   storageKey: string;
   prompt: string;
   reasoningEnabled: boolean;
+  // Present when the backend has REVIEW_ENABLED=true; null otherwise.
+  review?: PosterReview | null;
+  // True when the review agent rejected the poster (imageUrl is a placeholder).
+  rejected?: boolean;
 };
 
 export type MenuLanguage = {

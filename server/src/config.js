@@ -75,6 +75,16 @@ export const config = {
     timeoutMs: parseIntOr(process.env.FOUNDRY_IMAGE_AGENT_TIMEOUT_MS, 230_000),
   },
 
+  // Python Agent Framework review workflow (agents/review-workflow). When
+  // enabled, the poster endpoint delegates generation + review to it and
+  // attaches the verdict (and a rejected flag) to the response.
+  reviewWorkflow: {
+    enabled: parseBoolean(process.env.REVIEW_WORKFLOW_ENABLED),
+    // Full invoke URL of the workflow service, e.g. http://127.0.0.1:3003/invoke
+    url: process.env.REVIEW_WORKFLOW_URL || '',
+    timeoutMs: parseIntOr(process.env.REVIEW_WORKFLOW_TIMEOUT_MS, 180_000),
+  },
+
   // Menu translation options
   menu: {
     // Maximum number of target languages accepted per translation request.

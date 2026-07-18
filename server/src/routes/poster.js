@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { config } from '../config.js';
-import { generatePoster, refinePosterPrompt } from '../services/foundryClient.js';
+import { refinePosterPrompt } from '../services/foundryClient.js';
+import { generateAndReviewPoster } from '../services/reviewedGeneration.js';
 import { saveImage } from '../services/storage.js';
 import { buildPosterPrompt, isAllowedStyle, listStyles } from '../services/prompt.js';
 import { log } from '../services/logger.js';
@@ -117,18 +118,32 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
     const generationPrompt = config.image.reasoningEnabled
       ? await refinePosterPrompt(composedPrompt)
       : composedPrompt;
-    const { buffer, contentType } = await generatePoster(images, generationPrompt, {
+    const { buffer, contentType, review } = await generateAndReviewPoster(images, generationPrompt, {
       sessionKey: req.get('X-PromoLingo-Client-Id'),
     });
     const { key, url } = await saveImage(buffer, { contentType });
 
     log(`Poster generation completed: storageKey=${key}, contentType=${contentType}, bytes=${buffer.length}`);
 
+    // When the review agent rejects the poster, "ban" it: hide the generated
+    // image and return a rejected placeholder instead. `meetsRequirements` is
+    // null when the review agent was unavailable, which is not a rejection.
+    const rejected = review ? review.meetsRequirements === false : false;
+    const imageUrl = rejected
+      ? absoluteUrl(req, '/review-assets/rejected-placeholder.png')
+      : absoluteUrl(req, url);
+
+    if (rejected) {
+      log(`Poster rejected by review: storageKey=${key}, issues=${review.issues.length}`);
+    }
+
     res.status(201).json({
-      imageUrl: absoluteUrl(req, url),
+      imageUrl,
       storageKey: key,
       prompt: generationPrompt,
       reasoningEnabled: config.image.reasoningEnabled,
+      review,
+      rejected,
     });
   } catch (err) {
     next(err);
