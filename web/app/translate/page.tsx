@@ -616,7 +616,13 @@ export default function TranslatePage() {
   }
 
   return (
-    <main className={sidebarCollapsed ? "app-frame workspace-page translate-page sidebar-collapsed-page" : "app-frame workspace-page translate-page"}>
+    <main
+      className={
+        sidebarCollapsed
+          ? "app-frame workspace-page workspace-apple-ui translate-page sidebar-collapsed-page"
+          : "app-frame workspace-page workspace-apple-ui translate-page"
+      }
+    >
       <WorkspaceHeader active="translate" />
 
       <section className={sidebarCollapsed ? "tool-layout translate-tool-layout sidebar-collapsed" : "tool-layout translate-tool-layout"}>
