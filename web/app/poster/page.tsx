@@ -655,7 +655,13 @@ export default function PosterPage() {
   }
 
   return (
-    <main className={sidebarCollapsed ? "app-frame workspace-page translate-page poster-page sidebar-collapsed-page" : "app-frame workspace-page translate-page poster-page"}>
+    <main
+      className={
+        sidebarCollapsed
+          ? "app-frame workspace-page workspace-apple-ui translate-page poster-page sidebar-collapsed-page"
+          : "app-frame workspace-page workspace-apple-ui translate-page poster-page"
+      }
+    >
       <WorkspaceHeader active="poster" />
 
       <section className={sidebarCollapsed ? "tool-layout translate-tool-layout sidebar-collapsed" : "tool-layout translate-tool-layout"}>

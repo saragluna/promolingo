@@ -532,8 +532,8 @@ export default function SharePage() {
     <main
       className={
         sidebarCollapsed
-          ? "app-frame workspace-page translate-page poster-page sidebar-collapsed-page"
-          : "app-frame workspace-page translate-page poster-page"
+          ? "app-frame workspace-page workspace-apple-ui translate-page share-page sidebar-collapsed-page"
+          : "app-frame workspace-page workspace-apple-ui translate-page share-page"
       }
     >
       <header className="product-nav">

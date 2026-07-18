@@ -19,6 +19,22 @@ function ruleFor(selector) {
 }
 
 describe("conversation layout CSS", () => {
+  test("applies one Apple-inspired visual system across all workspaces", () => {
+    [translatePage, posterPage, sharePage].forEach((page) => {
+      assert.match(page, /workspace-page workspace-apple-ui translate-page/);
+    });
+
+    assert.match(posterPage, /workspace-apple-ui translate-page poster-page/);
+    assert.match(sharePage, /workspace-apple-ui translate-page share-page/);
+    assert.doesNotMatch(sharePage, /workspace-apple-ui translate-page poster-page/);
+    assert.match(ruleFor(".workspace-apple-ui"), /--workspace-accent:\s*#0071e3;/);
+    assert.match(ruleFor(".workspace-apple-ui"), /font-family:[\s\S]*-apple-system/);
+    assert.match(css, /\.workspace-apple-ui \.conversation-shell\s*\{/);
+    assert.match(css, /\.workspace-apple-ui \.translation-sidebar\s*\{/);
+    assert.match(css, /\.workspace-apple-ui \.conversation-composer textarea\s*\{/);
+    assert.match(css, /@media \(max-width: 920px\)[\s\S]*\.workspace-apple-ui \.conversation-shell\s*\{[\s\S]*--conversation-lane-width:\s*100%;/);
+  });
+
   test("keeps the chat lane width stable when the image summary is open", () => {
     assert.match(ruleFor(".conversation-shell"), /--conversation-lane-max-width:\s*720px;/);
     assert.match(ruleFor(".conversation-shell"), /--conversation-lane-width:\s*min\(/);

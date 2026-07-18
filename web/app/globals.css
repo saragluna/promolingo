@@ -2636,3 +2636,685 @@ textarea.is-invalid:focus {
 .home-page .home-footer p {
   margin: 0;
 }
+
+/* ==========================================================================
+   Shared workspace visual system
+
+   Translate, Poster, and Share intentionally use the same interaction shell.
+   Page accents echo the three cards on the homepage while controls, spacing,
+   focus states, and motion stay consistent across all workspaces.
+   ========================================================================== */
+
+.workspace-apple-ui {
+  --background: #f5f5f7;
+  --surface: rgba(255, 255, 255, 0.88);
+  --surface-soft: rgba(250, 250, 252, 0.92);
+  --surface-tint: rgba(0, 113, 227, 0.06);
+  --foreground: #1d1d1f;
+  --muted: #6e6e73;
+  --line: rgba(0, 0, 0, 0.09);
+  --primary: #0071e3;
+  --primary-strong: #0077ed;
+  --cyan: #0071e3;
+  --cyan-strong: #0066cc;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --shadow-soft: 0 24px 70px rgba(0, 0, 0, 0.1);
+  --shadow-card: 0 12px 36px rgba(0, 0, 0, 0.07);
+  --workspace-accent: #0071e3;
+  --workspace-accent-hover: #0077ed;
+  --workspace-accent-soft: rgba(0, 113, 227, 0.1);
+  --workspace-accent-border: rgba(0, 113, 227, 0.24);
+  --workspace-glow: rgba(0, 113, 227, 0.12);
+  background:
+    radial-gradient(circle at 78% -18%, var(--workspace-glow), transparent 38%),
+    #f5f5f7;
+  color: var(--foreground);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Inter, system-ui, sans-serif;
+}
+
+.workspace-apple-ui.poster-page {
+  --workspace-accent: #d7003a;
+  --workspace-accent-hover: #e31b50;
+  --workspace-accent-soft: rgba(255, 55, 95, 0.1);
+  --workspace-accent-border: rgba(215, 0, 58, 0.22);
+  --workspace-glow: rgba(255, 55, 95, 0.11);
+}
+
+.workspace-apple-ui.share-page {
+  --workspace-accent: #248a3d;
+  --workspace-accent-hover: #2c9b47;
+  --workspace-accent-soft: rgba(48, 209, 88, 0.11);
+  --workspace-accent-border: rgba(36, 138, 61, 0.23);
+  --workspace-glow: rgba(48, 209, 88, 0.12);
+}
+
+/* Frosted navigation shared with the homepage's light state. */
+.workspace-apple-ui > .product-nav {
+  background: rgba(255, 255, 255, 0.76);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  gap: 24px;
+  padding-inline: clamp(16px, 3vw, 32px);
+}
+
+.workspace-apple-ui .logo-link {
+  height: 44px;
+  width: 154px;
+}
+
+.workspace-apple-ui .nav-links {
+  background: rgba(118, 118, 128, 0.08);
+  border: 0;
+  border-radius: 999px;
+  gap: 3px;
+  padding: 4px;
+}
+
+.workspace-apple-ui .nav-link {
+  border: 0;
+  border-radius: 999px;
+  color: #6e6e73;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 32px;
+  padding: 7px 13px;
+  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+  white-space: nowrap;
+}
+
+.workspace-apple-ui .nav-link:hover {
+  background: rgba(255, 255, 255, 0.72);
+  color: #1d1d1f;
+}
+
+.workspace-apple-ui .nav-link.active {
+  background: var(--workspace-accent);
+  box-shadow: 0 4px 14px var(--workspace-accent-border);
+  color: #ffffff;
+}
+
+.workspace-apple-ui .nav-link:active {
+  transform: scale(0.97);
+}
+
+/* Parameter rail and session controls. */
+.workspace-apple-ui .translation-sidebar {
+  background: rgba(250, 250, 252, 0.86);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.workspace-apple-ui .translation-sidebar.is-collapsed {
+  background: rgba(250, 250, 252, 0.9);
+  padding: 14px;
+}
+
+.workspace-apple-ui .translation-sidebar-body {
+  gap: 18px;
+  padding: 16px 16px 24px;
+  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+  scrollbar-width: thin;
+}
+
+.workspace-apple-ui .translation-session-bar {
+  background: rgba(250, 250, 252, 0.88);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-bottom-color: rgba(0, 0, 0, 0.07);
+  margin: -16px -16px 0;
+  top: -16px;
+}
+
+.workspace-apple-ui .translation-session-topline {
+  min-height: 64px;
+  padding: 13px 16px;
+}
+
+.workspace-apple-ui .sidebar-toggle,
+.workspace-apple-ui .session-menu-button,
+.workspace-apple-ui .session-new-button,
+.workspace-apple-ui .image-summary-toggle {
+  background: transparent;
+  border-radius: 10px;
+  color: #3a3a3c;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.workspace-apple-ui .sidebar-toggle:hover,
+.workspace-apple-ui .session-menu-button:hover,
+.workspace-apple-ui .session-new-button:hover,
+.workspace-apple-ui .image-summary-toggle:hover {
+  background: rgba(118, 118, 128, 0.12);
+  color: #1d1d1f;
+}
+
+.workspace-apple-ui .sidebar-toggle:active,
+.workspace-apple-ui .session-menu-button:active,
+.workspace-apple-ui .session-new-button:active,
+.workspace-apple-ui .image-summary-toggle:active {
+  transform: scale(0.94);
+}
+
+.workspace-apple-ui .translation-session-current span {
+  color: #1d1d1f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workspace-apple-ui .translation-session-current small,
+.workspace-apple-ui .translation-session-switch small {
+  color: #86868b;
+}
+
+.workspace-apple-ui .session-new-button {
+  font-weight: 600;
+  padding-inline: 9px;
+}
+
+.workspace-apple-ui .translation-session-list {
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  border-color: rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.16);
+  left: 10px;
+}
+
+.workspace-apple-ui .translation-session-item {
+  border-radius: 10px;
+  margin: 3px 5px;
+  overflow: hidden;
+}
+
+.workspace-apple-ui .translation-session-item.is-active {
+  background: var(--workspace-accent-soft);
+}
+
+.workspace-apple-ui .translation-session-switch {
+  color: #1d1d1f;
+  font-weight: 600;
+}
+
+.workspace-apple-ui .session-archive-button {
+  border-radius: 8px;
+}
+
+.workspace-apple-ui .sidebar-section-heading {
+  padding-top: 2px;
+}
+
+.workspace-apple-ui .sidebar-section-heading::before {
+  background: var(--workspace-accent);
+  border-radius: 999px;
+  content: "";
+  display: block;
+  height: 4px;
+  margin-bottom: 12px;
+  width: 34px;
+}
+
+.workspace-apple-ui .sidebar-section-heading h2 {
+  color: #1d1d1f;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.workspace-apple-ui .sidebar-section-heading p {
+  color: #86868b;
+  font-size: 11px;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+
+.workspace-apple-ui .parameter-field {
+  gap: 7px;
+}
+
+.workspace-apple-ui .field-title {
+  color: #3a3a3c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workspace-apple-ui .field-helper {
+  color: #86868b;
+  font-size: 10.5px;
+}
+
+.workspace-apple-ui input,
+.workspace-apple-ui select,
+.workspace-apple-ui textarea {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(0, 0, 0, 0.11);
+  border-radius: 10px;
+  color: #1d1d1f;
+  font-size: 12px;
+  font-weight: 450;
+  min-height: 38px;
+  padding: 8px 11px;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.workspace-apple-ui input:hover,
+.workspace-apple-ui select:hover,
+.workspace-apple-ui textarea:hover {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.18);
+}
+
+.workspace-apple-ui input:focus,
+.workspace-apple-ui select:focus,
+.workspace-apple-ui textarea:focus {
+  background: #ffffff;
+  border-color: #0071e3;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.14);
+}
+
+.workspace-apple-ui .field-grid.two {
+  gap: 12px;
+}
+
+.workspace-apple-ui .upload-button {
+  background: rgba(118, 118, 128, 0.1);
+  border-color: transparent;
+  border-radius: 10px;
+  color: #3a3a3c;
+  font-weight: 600;
+  min-height: 36px;
+  transition: background 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.workspace-apple-ui .upload-button:hover {
+  background: var(--workspace-accent-soft);
+  border-color: var(--workspace-accent-border);
+  color: var(--workspace-accent);
+}
+
+.workspace-apple-ui .upload-button:active {
+  transform: scale(0.98);
+}
+
+.workspace-apple-ui .uploaded-image-chip {
+  background: rgba(118, 118, 128, 0.09);
+  border-color: rgba(0, 0, 0, 0.05);
+  border-radius: 9px;
+  color: #3a3a3c;
+  font-weight: 550;
+}
+
+.workspace-apple-ui .language-picker {
+  gap: 7px;
+}
+
+.workspace-apple-ui .language-option {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(0, 0, 0, 0.1);
+  border-radius: 999px;
+  color: #3a3a3c;
+  font-weight: 550;
+  padding-inline: 11px;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.workspace-apple-ui .language-option:hover {
+  background: #ffffff;
+  border-color: var(--workspace-accent-border);
+}
+
+.workspace-apple-ui .language-option.is-selected {
+  background: var(--workspace-accent-soft);
+  border-color: var(--workspace-accent-border);
+  color: var(--workspace-accent);
+}
+
+.workspace-apple-ui .language-option:active {
+  transform: scale(0.96);
+}
+
+.workspace-apple-ui .sidebar-chat-hint {
+  background: var(--workspace-accent-soft);
+  border: 1px solid var(--workspace-accent-border);
+  border-radius: 14px;
+  color: #6e6e73;
+  padding: 12px 13px;
+}
+
+.workspace-apple-ui .sidebar-chat-hint strong {
+  color: var(--workspace-accent);
+  font-weight: 650;
+}
+
+/* Conversation canvas, messages, generated content, and composer. */
+.workspace-apple-ui .conversation-shell {
+  background:
+    radial-gradient(circle at 82% 2%, var(--workspace-glow), transparent 34%),
+    linear-gradient(180deg, #fafafa 0%, #f5f5f7 100%);
+  border-left-color: rgba(0, 0, 0, 0.07);
+}
+
+.workspace-apple-ui .conversation-thread {
+  gap: 18px;
+  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+  scrollbar-width: thin;
+}
+
+.workspace-apple-ui .chat-avatar {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  color: var(--workspace-accent);
+  font-weight: 650;
+}
+
+.workspace-apple-ui .conversation-row .chat-bubble {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.07);
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.055);
+  color: #1d1d1f;
+  font-size: 13px;
+  line-height: 1.52;
+  padding: 12px 15px;
+}
+
+.workspace-apple-ui .conversation-row.user .chat-bubble {
+  background: var(--workspace-accent);
+  border-color: transparent;
+  box-shadow: 0 8px 24px var(--workspace-accent-border);
+  color: #ffffff;
+}
+
+.workspace-apple-ui .generated-image-card,
+.workspace-apple-ui .poster-output-card {
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.11);
+}
+
+.workspace-apple-ui .generated-image-open,
+.workspace-apple-ui .generated-image-open img,
+.workspace-apple-ui .generated-image-open .poster-preview,
+.workspace-apple-ui .poster-output-open,
+.workspace-apple-ui .poster-output-open .poster-preview {
+  border-radius: 20px;
+}
+
+.workspace-apple-ui .generated-image-actions .icon-button,
+.workspace-apple-ui .poster-output-actions .icon-button {
+  background: rgba(255, 255, 255, 0.84);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.13);
+  color: #1d1d1f;
+}
+
+.workspace-apple-ui .generated-menu-item {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(0, 0, 0, 0.07);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.04);
+}
+
+.workspace-apple-ui .output-navigator-item {
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 9px;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.1);
+}
+
+.workspace-apple-ui .conversation-empty {
+  color: #86868b;
+  max-width: 440px;
+}
+
+.workspace-apple-ui .conversation-empty svg {
+  background: var(--workspace-accent-soft);
+  border: 1px solid var(--workspace-accent-border);
+  border-radius: 18px;
+  color: var(--workspace-accent);
+  height: 58px;
+  margin-bottom: 8px;
+  padding: 15px;
+  width: 58px;
+}
+
+.workspace-apple-ui .conversation-empty h3 {
+  color: #1d1d1f;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.workspace-apple-ui .conversation-empty p {
+  color: #86868b;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.workspace-apple-ui .conversation-composer {
+  background: linear-gradient(180deg, rgba(245, 245, 247, 0), rgba(245, 245, 247, 0.96) 26%);
+  padding-bottom: 18px;
+  padding-top: 24px;
+}
+
+.workspace-apple-ui .conversation-composer textarea {
+  background: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-color: rgba(0, 0, 0, 0.09);
+  border-radius: 20px;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.1);
+  font-size: 13px;
+  min-height: 76px;
+  padding: 15px 56px 15px 17px;
+}
+
+.workspace-apple-ui .conversation-composer textarea:focus {
+  border-color: #0071e3;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.1), 0 0 0 3px rgba(0, 113, 227, 0.14);
+}
+
+.workspace-apple-ui .primary-button {
+  background: var(--workspace-accent);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 8px 22px var(--workspace-accent-border);
+  color: #ffffff;
+  font-weight: 600;
+  transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.workspace-apple-ui .primary-button:hover {
+  background: var(--workspace-accent-hover);
+  box-shadow: 0 10px 26px var(--workspace-accent-border);
+}
+
+.workspace-apple-ui .primary-button:active {
+  transform: scale(0.96);
+}
+
+.workspace-apple-ui .ghost-button {
+  background: rgba(118, 118, 128, 0.1);
+  border-color: transparent;
+  border-radius: 999px;
+  color: #3a3a3c;
+  font-weight: 600;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.workspace-apple-ui .ghost-button:hover {
+  background: var(--workspace-accent-soft);
+  color: var(--workspace-accent);
+}
+
+.workspace-apple-ui .ghost-button:active {
+  transform: scale(0.96);
+}
+
+.workspace-apple-ui .ghost-button.icon-button.is-clicked {
+  background: var(--workspace-accent);
+  border-color: var(--workspace-accent);
+}
+
+.workspace-apple-ui .image-summary-panel {
+  background: rgba(255, 255, 255, 0.88);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-color: rgba(0, 0, 0, 0.08);
+  border-radius: 22px;
+  box-shadow: 0 22px 62px rgba(0, 0, 0, 0.15);
+}
+
+.workspace-apple-ui .image-detail-list {
+  border-color: rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+}
+
+.workspace-apple-ui .image-detail-row {
+  background: rgba(255, 255, 255, 0.64);
+  border-bottom-color: rgba(0, 0, 0, 0.06);
+}
+
+/* Share keeps the same conversation rhythm while its result remains a card. */
+.workspace-apple-ui .share-result-card {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.07);
+  border-radius: 24px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.09);
+  margin-inline: auto;
+  padding: 24px;
+}
+
+.workspace-apple-ui .share-result-head h3 {
+  color: #1d1d1f;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.workspace-apple-ui .share-char-count {
+  background: rgba(118, 118, 128, 0.09);
+  border-radius: 999px;
+  color: #6e6e73;
+  padding: 5px 9px;
+}
+
+.workspace-apple-ui .share-image-preview {
+  background: #f5f5f7;
+  border-color: rgba(0, 0, 0, 0.07);
+  border-radius: 18px;
+}
+
+.workspace-apple-ui .share-tweet-text {
+  color: #1d1d1f;
+  font-size: 15px;
+  line-height: 1.58;
+}
+
+.workspace-apple-ui .tag-row span {
+  background: var(--workspace-accent-soft);
+  border-radius: 999px;
+  color: var(--workspace-accent);
+}
+
+/* Modal and keyboard states complete the shared interaction language. */
+.workspace-apple-ui .modal-backdrop {
+  background: rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.workspace-apple-ui .modal-panel {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(255, 255, 255, 0.5);
+  border-radius: 26px;
+  box-shadow: 0 34px 100px rgba(0, 0, 0, 0.24);
+}
+
+.workspace-apple-ui :where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(0, 113, 227, 0.36);
+  outline-offset: 2px;
+}
+
+@media (max-width: 920px) {
+  .workspace-apple-ui > .product-nav {
+    padding-inline: 14px;
+  }
+
+  .workspace-apple-ui .nav-links {
+    border-radius: 14px;
+    scrollbar-width: none;
+  }
+
+  .workspace-apple-ui .nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .workspace-apple-ui .translation-sidebar {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+    border-right: 0;
+  }
+
+  .workspace-apple-ui .translation-sidebar.is-collapsed {
+    align-items: flex-start;
+    padding-inline: 16px;
+  }
+
+  .workspace-apple-ui .conversation-shell {
+    --conversation-lane-shift: 0px;
+    --conversation-lane-width: 100%;
+    border-left: 0;
+    min-height: 620px;
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-apple-ui .logo-link {
+    height: 38px;
+    width: 126px;
+  }
+
+  .workspace-apple-ui .nav-link {
+    font-size: 12px;
+    min-height: 30px;
+    padding: 6px 10px;
+  }
+
+  .workspace-apple-ui .translation-sidebar-body {
+    padding-inline: 14px;
+  }
+
+  .workspace-apple-ui .conversation-thread {
+    padding-inline: 16px;
+  }
+
+  .workspace-apple-ui .conversation-composer {
+    padding-inline: 16px;
+  }
+
+  .workspace-apple-ui .conversation-composer .icon-only {
+    width: 36px;
+  }
+
+  .workspace-apple-ui .share-result-card {
+    border-radius: 20px;
+    padding: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-apple-ui *,
+  .workspace-apple-ui *::before,
+  .workspace-apple-ui *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
