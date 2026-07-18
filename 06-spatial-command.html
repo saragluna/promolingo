@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PromoLingo is a global promotion command space for every kind of business.">
+  <title>PromoLingo — Spatial Command</title>
+  <style>
+    :root { color-scheme:dark; --bg:#080b10; --panel:#0e131b; --panel2:#131a24; --line:#27313e; --text:#eef5f8; --muted:#8694a6; --orange:#ff6a3d; --cyan:#42e8d5; --blue:#5685ff; --max:1280px; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; min-width:320px; background:var(--bg); color:var(--text); font-family:"Segoe UI",Arial,sans-serif; line-height:1.5; }
+    a { color:inherit; text-decoration:none; }
+    button,a { font:inherit; }
+    button { color:inherit; }
+    .container { width:min(calc(100% - 48px),var(--max)); margin-inline:auto; }
+    header { position:sticky; top:0; z-index:60; border-bottom:1px solid var(--line); background:rgba(8,11,16,.85); backdrop-filter:blur(18px); }
+    .nav-row { min-height:74px; display:flex; align-items:center; gap:28px; }
+    .brand { display:flex; align-items:center; gap:12px; font-family:ui-monospace,"SFMono-Regular",Consolas,monospace; font-size:14px; font-weight:700; letter-spacing:.05em; }
+    .brand-symbol { position:relative; width:29px; height:29px; border:1px solid var(--cyan); }
+    .brand-symbol::before,.brand-symbol::after { content:""; position:absolute; background:var(--cyan); }
+    .brand-symbol::before { left:6px; right:6px; top:13px; height:1px; }.brand-symbol::after{top:6px;bottom:6px;left:13px;width:1px}
+    .system-status { display:flex; align-items:center; gap:8px; color:var(--muted); font-family:ui-monospace,monospace; font-size:10px; text-transform:uppercase; letter-spacing:.1em; }
+    .system-status::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--cyan); box-shadow:0 0 12px var(--cyan); }
+    .nav { margin-left:auto; display:flex; align-items:center; gap:27px; color:#b7c2cf; font-size:13px; }
+    .nav a:hover { color:var(--cyan); }
+    .nav-action,.button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:45px; padding:0 19px; border:1px solid var(--cyan); border-radius:6px; background:var(--cyan); color:#05100f; font-weight:750; cursor:pointer; transition:box-shadow .2s,transform .2s; }
+    .nav-action { min-height:39px; }
+    .button:hover,.nav-action:hover { transform:translateY(-2px); box-shadow:0 0 28px rgba(66,232,213,.22); }
+    .button.secondary { background:transparent; color:var(--text); border-color:var(--line); }
+    .button.secondary:hover { border-color:var(--cyan); }
+    .menu-toggle { display:none; margin-left:auto; padding:8px 11px; border:1px solid var(--line); border-radius:5px; background:var(--panel); cursor:pointer; }
+    .hero { position:relative; overflow:hidden; padding:96px 0 90px; background-image:linear-gradient(rgba(86,133,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(86,133,255,.055) 1px,transparent 1px); background-size:48px 48px; }
+    .hero::before { content:""; position:absolute; width:700px; height:700px; left:-260px; top:-280px; border-radius:50%; background:rgba(86,133,255,.11); filter:blur(70px); }
+    .hero-grid { position:relative; display:grid; grid-template-columns:.9fr 1.1fr; gap:clamp(48px,8vw,112px); align-items:center; }
+    .eyebrow { display:flex; align-items:center; gap:11px; margin:0 0 23px; color:var(--cyan); font-family:ui-monospace,monospace; font-size:11px; letter-spacing:.13em; text-transform:uppercase; }
+    .eyebrow::before { content:"["; }.eyebrow::after{content:"]"}
+    h1 { margin:0; max-width:780px; font-size:clamp(54px,7.2vw,94px); line-height:.94; letter-spacing:-.06em; }
+    h1 span { color:var(--cyan); }
+    .hero-copy { max-width:650px; margin:28px 0 0; color:var(--muted); font-size:clamp(18px,2vw,22px); }
+    .hero-actions { display:flex; flex-wrap:wrap; gap:11px; margin-top:33px; }
+    .command-shell { overflow:hidden; border:1px solid var(--line); border-radius:14px; background:rgba(12,17,24,.95); box-shadow:0 40px 110px rgba(0,0,0,.48); }
+    .shell-bar { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:48px; padding:0 16px; border-bottom:1px solid var(--line); background:#101620; font-family:ui-monospace,monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; }
+    .shell-dots { display:flex; gap:6px; }.shell-dots span{width:7px;height:7px;border-radius:50%;background:#3a4452}.shell-dots span:first-child{background:var(--orange)}
+    .network { position:relative; min-height:450px; overflow:hidden; background:radial-gradient(circle at 65% 40%,rgba(66,232,213,.09),transparent 35%); }
+    .network-line { position:absolute; height:1px; transform-origin:left; background:linear-gradient(90deg,var(--blue),rgba(66,232,213,.2)); }
+    .line-1{width:310px;left:105px;top:160px;transform:rotate(18deg)}.line-2{width:250px;left:330px;top:250px;transform:rotate(-28deg)}.line-3{width:270px;left:155px;top:330px;transform:rotate(-39deg)}.line-4{width:225px;left:355px;top:165px;transform:rotate(40deg)}
+    .node { position:absolute; display:grid; place-items:center; width:18px; height:18px; border:1px solid var(--cyan); border-radius:50%; background:var(--panel); box-shadow:0 0 0 7px rgba(66,232,213,.07),0 0 24px rgba(66,232,213,.25); }
+    .node::after { content:""; width:4px; height:4px; border-radius:50%; background:var(--cyan); }
+    .n1{left:95px;top:150px}.n2{left:326px;top:238px}.n3{right:90px;top:116px}.n4{left:145px;bottom:104px}.n5{right:84px;bottom:92px}
+    .node-label { position:absolute; font-family:ui-monospace,monospace; font-size:9px; color:#aab7c6; text-transform:uppercase; letter-spacing:.08em; }
+    .nl1{left:72px;top:112px}.nl2{left:298px;top:278px}.nl3{right:57px;top:77px}.nl4{left:112px;bottom:68px}.nl5{right:48px;bottom:56px}
+    .shell-card { position:absolute; left:28px; right:28px; bottom:24px; display:grid; grid-template-columns:1fr auto; gap:22px; align-items:end; padding:19px; border:1px solid var(--line); border-radius:9px; background:rgba(14,19,27,.88); backdrop-filter:blur(13px); }
+    .shell-card small { color:var(--cyan); font-family:ui-monospace,monospace; text-transform:uppercase; letter-spacing:.1em; }
+    .shell-card h2 { margin:8px 0 0; font-size:25px; letter-spacing:-.035em; }.shell-card strong{color:var(--orange);font-family:ui-monospace,monospace;font-size:11px;text-transform:uppercase}
+    .system-strip { border-block:1px solid var(--line); background:#0b1017; }
+    .system-row { min-height:78px; display:grid; grid-template-columns:1.5fr repeat(4,1fr); gap:25px; align-items:center; color:#6f7e90; font-family:ui-monospace,monospace; font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+    .system-row strong { color:var(--text); }
+    .section { padding:108px 0; }
+    .section-head { display:grid; grid-template-columns:220px 1fr; gap:44px; margin-bottom:58px; }
+    .section-code { color:var(--cyan); font-family:ui-monospace,monospace; font-size:11px; letter-spacing:.11em; text-transform:uppercase; }
+    .section-head h2 { margin:0; max-width:900px; font-size:clamp(42px,5.7vw,74px); line-height:1; letter-spacing:-.055em; }
+    .section-head p { max-width:650px; margin:20px 0 0; color:var(--muted); font-size:18px; }
+    .modules { display:grid; grid-template-columns:repeat(12,1fr); grid-template-rows:repeat(2,260px); gap:15px; }
+    .module { position:relative; overflow:hidden; display:flex; flex-direction:column; padding:27px; border:1px solid var(--line); border-radius:11px; background:var(--panel); transition:border-color .2s,transform .2s; }
+    .module:hover { border-color:var(--cyan); transform:translateY(-3px); }
+    .module.translate { grid-column:span 7; }.module.poster{grid-column:span 5}.module.share{grid-column:span 5}.module.control{grid-column:span 7;background:linear-gradient(140deg,#131c29,#121725)}
+    .module-code { color:var(--cyan); font-family:ui-monospace,monospace; font-size:10px; text-transform:uppercase; letter-spacing:.1em; }
+    .module h3 { margin:auto 0 9px; font-size:34px; letter-spacing:-.045em; }
+    .module p { max-width:590px; margin:0; color:var(--muted); }
+    .module a { position:absolute; right:25px; top:23px; color:var(--cyan); }
+    .control-rail { display:flex; align-items:center; gap:9px; margin-top:auto; }.control-rail span{flex:1;height:7px;border-radius:10px;background:#283443}.control-rail span:nth-child(-n+3){background:linear-gradient(90deg,var(--blue),var(--cyan))}
+    .command-section { background:#0b1017; border-block:1px solid var(--line); }
+    .command-grid { display:grid; grid-template-columns:.72fr 1.28fr; gap:clamp(48px,8vw,110px); align-items:start; }
+    .command-copy h2 { margin:0; font-size:clamp(43px,5.5vw,72px); line-height:1; letter-spacing:-.055em; }
+    .command-copy > p { color:var(--muted); font-size:18px; }
+    .target-list { margin-top:29px; border-top:1px solid var(--line); }
+    .target-button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:15px 0; border:0; border-bottom:1px solid var(--line); background:transparent; text-align:left; color:#8190a2; cursor:pointer; }
+    .target-button::before { content:"○"; color:#506071; }.target-button[aria-pressed="true"]::before{content:"●";color:var(--cyan)}
+    .target-button:hover,.target-button[aria-pressed="true"]{color:var(--text)}
+    .target-button small { margin-left:auto; font-family:ui-monospace,monospace; }
+    .preview { border:1px solid var(--line); border-radius:13px; background:var(--panel); box-shadow:0 30px 90px rgba(0,0,0,.3); }
+    .preview-head { display:flex; justify-content:space-between; gap:20px; min-height:50px; align-items:center; padding:0 18px; border-bottom:1px solid var(--line); font-family:ui-monospace,monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.09em; }
+    .preview-body { min-height:430px; display:flex; flex-direction:column; padding:clamp(28px,5vw,55px); background:radial-gradient(circle at 85% 20%,var(--preview-glow,rgba(86,133,255,.16)),transparent 35%); }
+    .preview-body h3 { max-width:690px; margin:auto 0 17px; font-size:clamp(43px,5.8vw,76px); line-height:.95; letter-spacing:-.06em; }
+    .preview-body p { max-width:590px; margin:0; color:var(--muted); font-size:18px; }
+    .preview-status { display:flex; justify-content:space-between; gap:22px; margin-top:52px; padding-top:17px; border-top:1px solid var(--line); color:var(--cyan); font-family:ui-monospace,monospace; font-size:11px; text-transform:uppercase; }
+    .sequence { display:grid; grid-template-columns:repeat(4,1fr); border-block:1px solid var(--line); }
+    .sequence-step { min-height:230px; padding:27px; border-right:1px solid var(--line); }.sequence-step:last-child{border-right:0}
+    .sequence-step span { color:var(--cyan); font-family:ui-monospace,monospace; font-size:11px; }.sequence-step h3{margin:75px 0 8px;font-size:22px}.sequence-step p{color:var(--muted);font-size:14px}
+    .final { padding:120px 0; text-align:center; background:radial-gradient(circle at 50% 100%,rgba(66,232,213,.12),transparent 48%); }
+    .final h2 { max-width:950px; margin:0 auto; font-size:clamp(47px,6.8vw,88px); line-height:1; letter-spacing:-.065em; }.final p{max-width:630px;margin:24px auto 34px;color:var(--muted);font-size:19px}
+    footer { border-top:1px solid var(--line); }.footer-row{min-height:112px;display:flex;align-items:center;justify-content:space-between;gap:30px;color:#788799;font-size:13px}.footer-links{display:flex;gap:24px}
+    @media(max-width:900px){.system-status{display:none}.nav{position:absolute;left:0;right:0;top:74px;display:none;padding:22px 24px;flex-direction:column;align-items:flex-start;background:#0b1017;border-bottom:1px solid var(--line)}.nav.open{display:flex}.nav-action{display:none}.menu-toggle{display:block}.hero-grid,.section-head,.command-grid{grid-template-columns:1fr}.command-shell{max-width:700px}.modules{grid-template-columns:1fr;grid-template-rows:none}.module.translate,.module.poster,.module.share,.module.control{grid-column:auto;min-height:260px}.sequence{grid-template-columns:1fr 1fr}.sequence-step:nth-child(2){border-right:0}.sequence-step:nth-child(-n+2){border-bottom:1px solid var(--line)}.system-row{grid-template-columns:1fr 1fr;padding:20px 0}}
+    @media(max-width:620px){.container{width:min(calc(100% - 32px),var(--max))}.hero{padding:64px 0 72px}.hero h1{font-size:clamp(49px,16vw,72px)}.hero-actions .button{width:100%}.network{min-height:410px}.network-line,.node,.node-label{opacity:.6}.shell-card{left:14px;right:14px;bottom:14px;grid-template-columns:1fr}.section{padding:78px 0}.section-head{gap:17px}.preview-body{min-height:400px}.preview-status{flex-direction:column}.sequence{grid-template-columns:1fr}.sequence-step{border-right:0;border-bottom:1px solid var(--line)!important}.sequence-step:last-child{border-bottom:0!important}.footer-row{padding:34px 0;flex-direction:column;align-items:flex-start}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <header><div class="container nav-row"><a class="brand" href="#top"><span class="brand-symbol" aria-hidden="true"></span>PROMOLINGO / STUDIO</a><span class="system-status">System online</span><nav class="nav" id="command-nav" aria-label="Primary navigation"><a href="#modules">Modules</a><a href="#command">Market command</a><a href="#sequence">Workflow</a><a class="nav-action" href="/translate">Enter system ↗</a></nav><button class="menu-toggle" type="button" aria-controls="command-nav" aria-expanded="false">Menu</button></div></header>
+  <main id="top">
+    <section class="hero"><div class="container hero-grid"><div><p class="eyebrow">Global promotion operating space</p><h1>Command your business across <span>every market.</span></h1><p class="hero-copy">PromoLingo connects language, campaign creative, and social distribution in one focused system for global business growth.</p><div class="hero-actions"><a class="button" href="#command">Run a market preview</a><a class="button secondary" href="#modules">Inspect modules</a></div></div><aside class="command-shell" aria-label="Global campaign command interface"><div class="shell-bar"><span class="shell-dots"><span></span><span></span><span></span></span><span>Campaign network / active</span><span>PL-001</span></div><div class="network"><span class="network-line line-1"></span><span class="network-line line-2"></span><span class="network-line line-3"></span><span class="network-line line-4"></span><span class="node n1"></span><span class="node n2"></span><span class="node n3"></span><span class="node n4"></span><span class="node n5"></span><span class="node-label nl1">Source</span><span class="node-label nl2">Adapt</span><span class="node-label nl3">Tokyo</span><span class="node-label nl4">Paris</span><span class="node-label nl5">Dubai</span><article class="shell-card"><div><small>Active directive</small><h2>Take one business story into new markets.</h2></div><strong>03 outputs ready</strong></article></div></aside></div></section>
+    <div class="system-strip"><div class="container system-row"><strong>Designed for real business variety</strong><span>Products / ready</span><span>Services / ready</span><span>Retail / ready</span><span>Creators / ready</span></div></div>
+    <section class="section" id="modules"><div class="container"><div class="section-head"><span class="section-code">01 / System modules</span><div><h2>Separate tools.<br>Shared campaign intelligence.</h2><p>Work deeply in each module while the proposition, audience, and brand direction stay connected.</p></div></div><div class="modules"><article class="module translate"><span class="module-code">Module 01 / Language</span><a href="/translate" aria-label="Open Translate">↗</a><h3>Translate</h3><p>Adapt product, service, brand, and campaign language for local context and tone.</p></article><article class="module poster"><span class="module-code">Module 02 / Creative</span><a href="/poster" aria-label="Open Poster">↗</a><h3>Poster</h3><p>Build visual promotion around your identity, message, audience, and format.</p></article><article class="module share"><span class="module-code">Module 03 / Distribution</span><a href="/share" aria-label="Open Share">↗</a><h3>Share</h3><p>Generate channel-aware social content from the campaign you have already shaped.</p></article><article class="module control"><span class="module-code">Control layer / Human review</span><h3>You remain in command.</h3><p>Adjust, compare, approve, copy, and download before anything represents your business.</p><div class="control-rail"><span></span><span></span><span></span><span></span><span></span></div></article></div></div></section>
+    <section class="section command-section" id="command"><div class="container command-grid"><div class="command-copy"><p class="eyebrow">Interactive market command</p><h2>Redirect the campaign in real time.</h2><p>Select a target market. The system changes language, emphasis, and atmosphere while holding the business proposition steady.</p><div class="target-list" role="group" aria-label="Target market"><button class="target-button" type="button" aria-pressed="true" data-target="tokyo"><span>Tokyo</span><small>JA / JP</small></button><button class="target-button" type="button" aria-pressed="false" data-target="paris"><span>Paris</span><small>FR / FR</small></button><button class="target-button" type="button" aria-pressed="false" data-target="dubai"><span>Dubai</span><small>AR / AE</small></button><button class="target-button" type="button" aria-pressed="false" data-target="toronto"><span>Toronto</span><small>EN / CA</small></button></div></div><article class="preview" aria-live="polite"><div class="preview-head"><span id="preview-location">Target / Tokyo</span><span>Output preview</span></div><div class="preview-body" id="preview-body"><h3 id="preview-title">世界へ進む、次の一歩。</h3><p id="preview-copy">A composed, confident expression that emphasises precision, trust, and forward progress.</p><div class="preview-status"><span id="preview-locale">JA-JP / Adaptation complete</span><span>Identity lock / enabled</span></div></div></article></div></section>
+    <section id="sequence"><div class="sequence"><article class="sequence-step"><span>01 / Input</span><h3>Bring the source</h3><p>Start from the text, image, offer, or campaign idea you already have.</p></article><article class="sequence-step"><span>02 / Context</span><h3>Choose the audience</h3><p>Define the market, tone, format, and purpose.</p></article><article class="sequence-step"><span>03 / Generate</span><h3>Build expressions</h3><p>Create language, visual, and social campaign outputs.</p></article><article class="sequence-step"><span>04 / Review</span><h3>Approve the signal</h3><p>Refine and export only what fits your business.</p></article></div></section>
+    <section class="final"><div class="container"><h2>Your global campaign deserves a real command centre.</h2><p>Connect every expression of the business and move into the next market with clarity.</p><a class="button" href="/translate">Initialize campaign</a></div></section>
+  </main>
+  <footer><div class="container footer-row"><a class="brand" href="#top"><span class="brand-symbol" aria-hidden="true"></span>PROMOLINGO / STUDIO</a><span>Global promotion system for every business.</span><div class="footer-links"><a href="/translate">Translate</a><a href="/poster">Poster</a><a href="/share">Share</a></div></div></footer>
+  <script>
+    (function(){
+      var toggle=document.querySelector('.menu-toggle'),nav=document.getElementById('command-nav');toggle.addEventListener('click',function(){var open=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});nav.addEventListener('click',function(){nav.classList.remove('open');toggle.setAttribute('aria-expanded','false');});
+      var targets={tokyo:{location:'Target / Tokyo',title:'世界へ進む、次の一歩。',copy:'A composed, confident expression that emphasises precision, trust, and forward progress.',locale:'JA-JP / Adaptation complete',glow:'rgba(86,133,255,.16)'},paris:{location:'Target / Paris',title:'Donnez une nouvelle portée à vos idées.',copy:'A refined, assured expression centred on originality, relevance, and considered value.',locale:'FR-FR / Adaptation complete',glow:'rgba(167,102,255,.17)'},dubai:{location:'Target / Dubai',title:'فكرتك القادمة، بحضور عالمي.',copy:'A confident, premium expression shaped around ambition, clarity, and lasting impact.',locale:'AR-AE / Adaptation complete',glow:'rgba(255,106,61,.15)'},toronto:{location:'Target / Toronto',title:'Build the idea that travels further.',copy:'An open, practical expression balancing innovation, trust, and inclusive momentum.',locale:'EN-CA / Adaptation complete',glow:'rgba(66,232,213,.14)'}};
+      document.querySelectorAll('.target-button').forEach(function(button){button.addEventListener('click',function(){var data=targets[button.getAttribute('data-target')];document.querySelectorAll('.target-button').forEach(function(item){item.setAttribute('aria-pressed',String(item===button));});document.getElementById('preview-location').textContent=data.location;document.getElementById('preview-title').textContent=data.title;document.getElementById('preview-copy').textContent=data.copy;document.getElementById('preview-locale').textContent=data.locale;document.getElementById('preview-body').style.setProperty('--preview-glow',data.glow);});});
+    }());
+  </script>
+</body>
+</html>

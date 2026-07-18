@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PromoLingo turns business ideas into promotion for global markets.">
+  <title>PromoLingo — Radical Signal</title>
+  <style>
+    :root { --acid:#eaff36; --red:#ff3b30; --pink:#ff8bd7; --blue:#2f5cff; --black:#080808; --white:#fffdf5; --max:1260px; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; min-width:320px; background:var(--white); color:var(--black); font-family:Arial, Helvetica, sans-serif; line-height:1.4; }
+    a { color:inherit; text-decoration:none; }
+    button, a { font:inherit; }
+    button { color:inherit; }
+    .container { width:min(calc(100% - 44px),var(--max)); margin-inline:auto; }
+    header { position:sticky; top:0; z-index:60; background:var(--acid); border-bottom:3px solid var(--black); }
+    .nav-row { min-height:72px; display:flex; align-items:center; gap:26px; }
+    .logo { display:flex; align-items:center; gap:10px; font-weight:900; letter-spacing:-.04em; font-size:22px; }
+    .logo-box { width:31px; height:31px; background:var(--black); color:var(--acid); display:grid; place-items:center; font-size:17px; transform:rotate(-5deg); }
+    .nav { margin-left:auto; display:flex; align-items:center; gap:25px; font-size:13px; font-weight:800; text-transform:uppercase; }
+    .nav a:hover { text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:5px; }
+    .nav .nav-action { padding:10px 14px; background:var(--black); color:var(--acid); text-decoration:none; }
+    .menu { display:none; margin-left:auto; border:2px solid var(--black); background:transparent; padding:8px 11px; font-weight:bold; cursor:pointer; }
+    .hero { background:var(--acid); border-bottom:3px solid var(--black); }
+    .hero-grid { display:grid; grid-template-columns:1.14fr .86fr; gap:clamp(35px,6vw,90px); align-items:center; padding:78px 0 86px; }
+    .hero-grid > * { min-width:0; }
+    .stamp { display:inline-block; margin-bottom:24px; padding:7px 10px; border:2px solid var(--black); background:var(--pink); font-size:11px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; transform:rotate(-2deg); }
+    h1 { margin:0; max-width:830px; font-size:clamp(58px,8.2vw,116px); line-height:.82; letter-spacing:-.075em; text-transform:uppercase; font-weight:950; }
+    h1 span { display:inline-block; color:var(--red); -webkit-text-stroke:2px var(--black); text-shadow:5px 5px 0 var(--black); }
+    .hero-copy { max-width:720px; margin:30px 0 0; font-size:clamp(18px,2vw,23px); font-weight:700; }
+    .hero-actions { display:flex; flex-wrap:wrap; gap:11px; margin-top:31px; }
+    .button { display:inline-flex; align-items:center; justify-content:center; min-height:50px; padding:0 20px; border:3px solid var(--black); background:var(--black); color:var(--white); font-weight:900; text-transform:uppercase; box-shadow:5px 5px 0 var(--red); transition:transform .15s, box-shadow .15s; cursor:pointer; }
+    .button:hover { transform:translate(3px,3px); box-shadow:2px 2px 0 var(--red); }
+    .button.inverse { background:var(--white); color:var(--black); box-shadow:5px 5px 0 var(--blue); }
+    .signal-box { border:3px solid var(--black); background:var(--white); box-shadow:14px 14px 0 var(--black); transform:rotate(1deg); }
+    .signal-top { display:flex; justify-content:space-between; gap:20px; padding:13px 16px; border-bottom:3px solid var(--black); background:var(--pink); font-size:11px; font-weight:900; text-transform:uppercase; }
+    .signal-body { padding:28px; }
+    .signal-body small { display:block; margin-bottom:38px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; }
+    .signal-body h2 { margin:0; font-size:clamp(40px,4.5vw,66px); line-height:.9; letter-spacing:-.06em; text-transform:uppercase; }
+    .signal-body p { margin:20px 0; font-weight:bold; }
+    .signal-meter { height:24px; display:grid; grid-template-columns:42% 31% 27%; border:2px solid var(--black); }
+    .signal-meter span:nth-child(1){background:var(--red)} .signal-meter span:nth-child(2){background:var(--blue)} .signal-meter span:nth-child(3){background:var(--acid)}
+    .signal-foot { display:grid; grid-template-columns:repeat(3,1fr); border-top:3px solid var(--black); }
+    .signal-foot span { padding:12px 8px; border-right:2px solid var(--black); text-align:center; font-size:10px; font-weight:900; text-transform:uppercase; }
+    .signal-foot span:last-child { border-right:0; }
+    .marquee { overflow:hidden; background:var(--black); color:var(--acid); border-bottom:3px solid var(--black); }
+    .marquee-track { width:max-content; display:flex; gap:30px; padding:14px 0; font-size:13px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; animation:marquee 20s linear infinite; }
+    .marquee-track span::after { content:"//"; margin-left:30px; color:var(--pink); }
+    @keyframes marquee { to { transform:translateX(-50%); } }
+    .section { padding:96px 0; border-bottom:3px solid var(--black); }
+    .section-head { display:grid; grid-template-columns:180px 1fr; gap:34px; margin-bottom:52px; }
+    .section-kicker { font-size:12px; font-weight:900; text-transform:uppercase; }
+    .section-head h2 { margin:0; max-width:900px; font-size:clamp(44px,6vw,82px); line-height:.9; letter-spacing:-.06em; text-transform:uppercase; }
+    .section-head p { max-width:720px; margin:22px 0 0; font-size:18px; }
+    .tool-stack { border:3px solid var(--black); }
+    .tool-row { display:grid; grid-template-columns:100px minmax(170px,.45fr) 1fr 64px; min-height:156px; align-items:center; border-bottom:3px solid var(--black); }
+    .tool-row:last-child { border-bottom:0; }
+    .tool-row > * { height:100%; display:flex; align-items:center; padding:22px; border-right:3px solid var(--black); }
+    .tool-row > *:last-child { border-right:0; }
+    .tool-number { justify-content:center; background:var(--black); color:var(--acid); font-size:31px; font-weight:900; }
+    .tool-row:nth-child(2) .tool-number { color:var(--pink); }
+    .tool-row:nth-child(3) .tool-number { color:#8ba5ff; }
+    .tool-row h3 { margin:0; font-size:32px; text-transform:uppercase; }
+    .tool-row p { margin:0; font-size:17px; }
+    .tool-go { justify-content:center; font-size:27px; transition:.2s; }
+    .tool-go:hover { background:var(--red); color:white; }
+    .mixer-section { background:var(--red); }
+    .mixer-section .section-head h2 { color:var(--white); }
+    .mixer-section .section-head p { color:#250300; }
+    .mixer { display:grid; grid-template-columns:.67fr 1.33fr; border:3px solid var(--black); background:var(--white); box-shadow:12px 12px 0 var(--black); }
+    .mixer-controls { padding:30px; border-right:3px solid var(--black); background:var(--acid); }
+    .mixer-controls h3 { margin:0 0 25px; font-size:23px; text-transform:uppercase; }
+    .control-group { margin-top:27px; }
+    .control-label { display:block; margin-bottom:10px; font-size:11px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; }
+    .choice-row { display:flex; flex-wrap:wrap; gap:7px; }
+    .choice { padding:9px 11px; border:2px solid var(--black); background:var(--white); font-weight:800; cursor:pointer; }
+    .choice:hover,.choice[aria-pressed="true"] { background:var(--black); color:var(--acid); }
+    .mixer-output { min-height:480px; display:flex; flex-direction:column; padding:clamp(28px,5vw,58px); }
+    .output-top { display:flex; justify-content:space-between; gap:20px; font-size:11px; font-weight:900; text-transform:uppercase; }
+    .mixer-output h3 { margin:auto 0 16px; max-width:720px; font-size:clamp(48px,7vw,92px); line-height:.84; letter-spacing:-.07em; text-transform:uppercase; }
+    .mixer-output p { max-width:680px; margin:0 0 36px; font-size:19px; font-weight:bold; }
+    .output-badge { align-self:flex-start; padding:8px 11px; border:2px solid var(--black); background:var(--pink); font-size:11px; font-weight:900; text-transform:uppercase; }
+    .approach { background:var(--blue); color:var(--white); }
+    .approach-grid { display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:start; }
+    .approach h2 { margin:0; font-size:clamp(53px,7vw,96px); line-height:.84; letter-spacing:-.07em; text-transform:uppercase; }
+    .rules { border-top:3px solid white; }
+    .rule { display:grid; grid-template-columns:55px 1fr; gap:20px; padding:22px 0; border-bottom:1px solid rgba(255,255,255,.5); }
+    .rule strong { font-size:20px; }
+    .end { padding:100px 0; background:var(--acid); text-align:center; }
+    .end h2 { max-width:1000px; margin:0 auto; font-size:clamp(52px,8vw,110px); line-height:.84; letter-spacing:-.075em; text-transform:uppercase; }
+    .end .button { margin-top:32px; }
+    footer { background:var(--black); color:var(--white); }
+    .footer-row { min-height:120px; display:flex; justify-content:space-between; align-items:center; gap:30px; }
+    .footer-links { display:flex; gap:22px; color:var(--acid); font-size:13px; font-weight:bold; text-transform:uppercase; }
+    @media(max-width:900px){
+      .nav { position:absolute; left:0; right:0; top:72px; display:none; padding:23px; flex-direction:column; align-items:flex-start; background:var(--acid); border-bottom:3px solid var(--black); }
+      .nav.open{display:flex}.menu{display:block}
+      .hero-grid,.mixer,.approach-grid{grid-template-columns:1fr}.signal-box{max-width:620px}.section-head{grid-template-columns:1fr}.mixer-controls{border-right:0;border-bottom:3px solid var(--black)}
+    }
+    @media(max-width:650px){
+      .container{width:min(calc(100% - 28px),var(--max))}.hero-grid{padding:56px 0 66px}.hero h1{font-size:clamp(51px,17.5vw,72px)}.hero h1 span{display:block;max-width:100%;-webkit-text-stroke:1px var(--black);text-shadow:3px 3px 0 var(--black)}.hero-actions .button{width:100%}.signal-box{width:100%;transform:none;box-shadow:6px 6px 0 var(--black)}.signal-top{flex-wrap:wrap}.section{padding:72px 0}.tool-row{grid-template-columns:60px 1fr 52px}.tool-row>p{grid-column:2 / -1;border-top:2px solid var(--black);border-right:0}.tool-row h3{font-size:26px}.mixer{box-shadow:7px 7px 0 var(--black)}.mixer-output{min-height:420px}.footer-row{padding:34px 0;flex-direction:column;align-items:flex-start}
+    }
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.marquee-track{animation:none}*{transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <header><div class="container nav-row"><a class="logo" href="#top"><span class="logo-box">P</span>PROMOLINGO</a><nav class="nav" id="signal-nav" aria-label="Primary navigation"><a href="#tools">The tools</a><a href="#mixer">Live mixer</a><a href="#method">Method</a><a class="nav-action" href="/translate">Make something →</a></nav><button class="menu" type="button" aria-controls="signal-nav" aria-expanded="false">Menu</button></div></header>
+  <main id="top">
+    <section class="hero"><div class="container hero-grid"><div><span class="stamp">Promotion without borders</span><h1>Go global.<br><span>Stay original.</span></h1><p class="hero-copy">PromoLingo turns one business idea into market-aware language, campaign creative, and social content—without making your brand sound like everyone else.</p><div class="hero-actions"><a class="button" href="#mixer">Try the signal mixer</a><a class="button inverse" href="#tools">Meet the tools</a></div></div><aside class="signal-box"><div class="signal-top"><span>Signal 001</span><span>Broadcast ready</span></div><div class="signal-body"><small>Source idea → global campaign</small><h2>Same energy.<br>New audience.</h2><p>Strategy stays fixed. Language, format, and emphasis adapt.</p><div class="signal-meter" aria-label="Campaign adaptation progress"><span></span><span></span><span></span></div></div><div class="signal-foot"><span>Translate</span><span>Poster</span><span>Share</span></div></aside></div></section>
+    <div class="marquee"><div class="marquee-track"><span>For brands</span><span>For services</span><span>For creators</span><span>For products</span><span>For retailers</span><span>For teams</span><span>For brands</span><span>For services</span><span>For creators</span><span>For products</span><span>For retailers</span><span>For teams</span></div></div>
+    <section class="section" id="tools"><div class="container"><div class="section-head"><span class="section-kicker">01 / The tools</span><div><h2>Three moves.<br>One loud idea.</h2><p>Work in focused spaces, then carry the same campaign logic from language to creative to distribution.</p></div></div><div class="tool-stack"><article class="tool-row"><span class="tool-number">01</span><h3>Translate</h3><p>Localise business copy for context, tone, and audience—not just vocabulary.</p><a class="tool-go" href="/translate" aria-label="Open Translate">↗</a></article><article class="tool-row"><span class="tool-number">02</span><h3>Poster</h3><p>Generate visual campaign directions around your identity, offer, and chosen format.</p><a class="tool-go" href="/poster" aria-label="Open Poster">↗</a></article><article class="tool-row"><span class="tool-number">03</span><h3>Share</h3><p>Shape the campaign into social copy made for the channel and the moment.</p><a class="tool-go" href="/share" aria-label="Open Share">↗</a></article></div></div></section>
+    <section class="section mixer-section" id="mixer"><div class="container"><div class="section-head"><span class="section-kicker">02 / Live mixer</span><div><h2>Turn the knobs.<br>Keep the core.</h2><p>Choose a market and a tone. The campaign shifts instantly while the proposition stays recognisable.</p></div></div><div class="mixer"><div class="mixer-controls"><h3>Campaign controls</h3><div class="control-group"><span class="control-label">Market</span><div class="choice-row" role="group" aria-label="Market"><button class="choice market-choice" type="button" aria-pressed="true" data-market="newyork">New York</button><button class="choice market-choice" type="button" aria-pressed="false" data-market="paris">Paris</button><button class="choice market-choice" type="button" aria-pressed="false" data-market="singapore">Singapore</button></div></div><div class="control-group"><span class="control-label">Tone</span><div class="choice-row" role="group" aria-label="Tone"><button class="choice tone-choice" type="button" aria-pressed="true" data-tone="bold">Bold</button><button class="choice tone-choice" type="button" aria-pressed="false" data-tone="precise">Precise</button><button class="choice tone-choice" type="button" aria-pressed="false" data-tone="warm">Warm</button></div></div></div><article class="mixer-output" aria-live="polite"><div class="output-top"><span id="mix-market">New York / EN-US</span><span>Campaign signal</span></div><h3 id="mix-title">Make the next move impossible to miss.</h3><p id="mix-copy">A direct, high-energy message built to cut through a fast-moving market.</p><span class="output-badge" id="mix-badge">Bold mode / active</span></article></div></div></section>
+    <section class="section approach" id="method"><div class="container approach-grid"><h2>Global doesn’t mean generic.</h2><div class="rules"><div class="rule"><span>01</span><strong>Begin with your real business identity.</strong></div><div class="rule"><span>02</span><strong>Adapt for local expectations and channels.</strong></div><div class="rule"><span>03</span><strong>Review every output before it goes live.</strong></div><div class="rule"><span>04</span><strong>Keep every campaign expression connected.</strong></div></div></div></section>
+    <section class="end"><div class="container"><h2>Your next audience is already out there.</h2><a class="button" href="/translate">Send the first signal →</a></div></section>
+  </main>
+  <footer><div class="container footer-row"><a class="logo" href="#top"><span class="logo-box">P</span>PROMOLINGO</a><span>Global promotion for ambitious businesses.</span><div class="footer-links"><a href="/translate">Translate</a><a href="/poster">Poster</a><a href="/share">Share</a></div></div></footer>
+  <script>
+    (function(){
+      var menu=document.querySelector('.menu'),nav=document.getElementById('signal-nav');menu.addEventListener('click',function(){var open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open));});nav.addEventListener('click',function(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');});
+      var activeMarket='newyork',activeTone='bold';
+      var markets={newyork:{label:'New York / EN-US',bold:'Make the next move impossible to miss.',precise:'A clearer way to move your business forward.',warm:'Meet the idea that makes progress feel possible.'},paris:{label:'Paris / FR',bold:'Faites entrer votre marque dans une nouvelle ère.',precise:'Une solution claire pour aller plus loin.',warm:'Une nouvelle idée, pensée pour vous rapprocher.'},singapore:{label:'Singapore / EN-SG',bold:'Build momentum across every market.',precise:'One clear platform for your next stage of growth.',warm:'Make every new audience feel closer.'}};
+      var toneCopy={bold:'A direct, high-energy message built to cut through a fast-moving market.',precise:'A disciplined message that foregrounds clarity, usefulness, and confidence.',warm:'An open, human message designed to create trust before asking for action.'};
+      function render(){document.getElementById('mix-market').textContent=markets[activeMarket].label;document.getElementById('mix-title').textContent=markets[activeMarket][activeTone];document.getElementById('mix-copy').textContent=toneCopy[activeTone];document.getElementById('mix-badge').textContent=activeTone.charAt(0).toUpperCase()+activeTone.slice(1)+' mode / active';}
+      document.querySelectorAll('.market-choice').forEach(function(button){button.addEventListener('click',function(){activeMarket=button.getAttribute('data-market');document.querySelectorAll('.market-choice').forEach(function(item){item.setAttribute('aria-pressed',String(item===button));});render();});});
+      document.querySelectorAll('.tone-choice').forEach(function(button){button.addEventListener('click',function(){activeTone=button.getAttribute('data-tone');document.querySelectorAll('.tone-choice').forEach(function(item){item.setAttribute('aria-pressed',String(item===button));});render();});});
+    }());
+  </script>
+</body>
+</html>

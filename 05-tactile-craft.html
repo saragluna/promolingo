@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PromoLingo helps businesses create thoughtful promotion for global audiences.">
+  <title>PromoLingo — Tactile Craft</title>
+  <style>
+    :root { --paper:#eee6d4; --paper2:#e3d6be; --ink:#25201a; --muted:#71695e; --line:#a99e8a; --brick:#b84d32; --blue:#245d70; --sage:#71835c; --max:1220px; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; min-width:320px; background:var(--paper); color:var(--ink); font-family:"Segoe UI",Arial,sans-serif; line-height:1.5; background-image:radial-gradient(rgba(37,32,26,.055) .7px,transparent .7px); background-size:7px 7px; }
+    a { color:inherit; text-decoration:none; }
+    button,a { font:inherit; }
+    button { color:inherit; }
+    .container { width:min(calc(100% - 48px),var(--max)); margin-inline:auto; }
+    header { position:sticky; top:0; z-index:50; background:rgba(238,230,212,.91); border-bottom:1px solid var(--ink); backdrop-filter:blur(12px); }
+    .nav-row { min-height:76px; display:flex; align-items:center; gap:28px; }
+    .brand { display:flex; align-items:center; gap:12px; font-family:Georgia,serif; font-weight:bold; font-size:21px; }
+    .brand-seal { width:33px; height:33px; display:grid; place-items:center; border:2px solid var(--brick); border-radius:50%; color:var(--brick); font-family:Georgia,serif; font-size:16px; transform:rotate(-7deg); }
+    .nav { margin-left:auto; display:flex; align-items:center; gap:27px; font-size:13px; }
+    .nav a { position:relative; }
+    .nav a::after { content:""; position:absolute; left:0; right:100%; bottom:-5px; height:1px; background:currentColor; transition:right .2s; }
+    .nav a:hover::after { right:0; }
+    .nav-action,.button { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:0 19px; border:1px solid var(--ink); border-radius:2px; background:var(--ink); color:var(--paper); font-weight:700; box-shadow:4px 4px 0 var(--brick); transition:transform .15s,box-shadow .15s; cursor:pointer; }
+    .nav-action { min-height:40px; }
+    .button:hover,.nav-action:hover { transform:translate(2px,2px); box-shadow:2px 2px 0 var(--brick); }
+    .button.secondary { background:transparent; color:var(--ink); box-shadow:4px 4px 0 var(--blue); }
+    .menu-toggle { display:none; margin-left:auto; padding:8px 11px; border:1px solid var(--ink); background:transparent; cursor:pointer; }
+    .hero { padding:88px 0 96px; border-bottom:1px solid var(--ink); }
+    .hero-grid { display:grid; grid-template-columns:1.03fr .97fr; gap:clamp(48px,8vw,112px); align-items:center; }
+    .eyebrow { display:flex; align-items:center; gap:12px; margin:0 0 22px; color:var(--brick); font-size:11px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+    .eyebrow::before { content:"✦"; font-size:14px; }
+    h1 { margin:0; max-width:780px; font-family:Georgia,"Times New Roman",serif; font-size:clamp(56px,7.5vw,96px); font-weight:normal; line-height:.96; letter-spacing:-.055em; }
+    h1 em { color:var(--brick); font-weight:normal; }
+    .hero-copy { max-width:650px; margin:28px 0 0; color:var(--muted); font-size:clamp(18px,2vw,22px); }
+    .hero-actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:32px; }
+    .working-board { position:relative; min-height:560px; padding:28px; border:1px solid var(--ink); background:var(--paper2); box-shadow:13px 13px 0 rgba(37,32,26,.13); transform:rotate(.6deg); }
+    .board-head { display:flex; justify-content:space-between; gap:20px; padding-bottom:15px; border-bottom:1px solid var(--line); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+    .board-head span:last-child { color:var(--blue); }
+    .thread { position:absolute; left:50%; top:86px; bottom:30px; width:1px; background:var(--line); transform:rotate(11deg); }
+    .note { position:absolute; padding:21px; border:1px solid var(--ink); background:#f7f0e2; box-shadow:5px 5px 0 rgba(37,32,26,.12); }
+    .note small { display:block; margin-bottom:25px; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.11em; }
+    .note strong { display:block; font-family:Georgia,serif; font-size:25px; line-height:1.08; }
+    .note p { margin:12px 0 0; color:var(--muted); font-size:13px; }
+    .note-one { left:34px; top:112px; width:58%; transform:rotate(-2deg); }
+    .note-two { right:27px; top:284px; width:57%; transform:rotate(2.3deg); background:#dfe5d3; }
+    .note-three { left:58px; bottom:34px; width:45%; transform:rotate(-1deg); background:#dbe8ea; }
+    .pin { position:absolute; width:13px; height:13px; border-radius:50%; background:var(--brick); box-shadow:1px 2px 0 rgba(0,0,0,.25); }
+    .pin-a { left:45px; top:100px; }.pin-b{right:38px;top:272px;background:var(--sage)}
+    .scope { background:var(--ink); color:var(--paper); }
+    .scope-row { min-height:82px; display:flex; align-items:center; justify-content:space-between; gap:30px; }
+    .scope-row strong { font-family:Georgia,serif; font-size:18px; }
+    .scope-list { display:flex; gap:clamp(20px,4vw,50px); color:#bcb3a4; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
+    .section { padding:106px 0; border-bottom:1px solid var(--line); }
+    .section-head { display:grid; grid-template-columns:180px 1fr; gap:45px; align-items:start; margin-bottom:58px; }
+    .section-mark { color:var(--brick); font-size:11px; font-weight:800; letter-spacing:.13em; text-transform:uppercase; }
+    .section-head h2 { margin:0; max-width:870px; font-family:Georgia,serif; font-size:clamp(43px,5.8vw,75px); font-weight:normal; line-height:1; letter-spacing:-.045em; }
+    .section-head p { max-width:650px; margin:20px 0 0; color:var(--muted); font-size:18px; }
+    .craft-steps { margin-left:225px; }
+    .craft-step { display:grid; grid-template-columns:70px 240px 1fr auto; gap:24px; align-items:center; min-height:156px; border-top:1px solid var(--ink); }
+    .craft-step:last-child { border-bottom:1px solid var(--ink); }
+    .craft-step .no { color:var(--brick); font-family:Georgia,serif; font-size:26px; }
+    .craft-step h3 { margin:0; font-family:Georgia,serif; font-size:32px; font-weight:normal; }
+    .craft-step p { color:var(--muted); }
+    .arrow-link { display:grid; place-items:center; width:45px; height:45px; border:1px solid var(--ink); border-radius:50%; transition:.2s; }
+    .arrow-link:hover { background:var(--brick); color:white; border-color:var(--brick); transform:rotate(-20deg); }
+    .field-section { background:#d9cfbb; }
+    .field-grid { display:grid; grid-template-columns:.7fr 1.3fr; gap:clamp(44px,8vw,108px); align-items:start; }
+    .field-copy h2 { margin:0; font-family:Georgia,serif; font-size:clamp(43px,5.6vw,72px); font-weight:normal; line-height:1; letter-spacing:-.045em; }
+    .field-copy > p { color:var(--muted); font-size:18px; }
+    .market-buttons { margin-top:28px; border-top:1px solid var(--ink); }
+    .market-button { width:100%; display:flex; justify-content:space-between; gap:20px; padding:15px 0; border:0; border-bottom:1px solid var(--ink); background:transparent; text-align:left; cursor:pointer; }
+    .market-button::after { content:"○"; }.market-button[aria-pressed="true"]::after{content:"●";color:var(--brick)}
+    .market-button:hover,.market-button[aria-pressed="true"]{color:var(--brick)}
+    .field-card { position:relative; min-height:510px; padding:clamp(28px,5vw,54px); border:1px solid var(--ink); background:#f6edde; box-shadow:11px 11px 0 var(--blue); }
+    .field-card::before { content:""; position:absolute; inset:18px; border:1px solid var(--line); pointer-events:none; }
+    .field-meta { position:relative; display:flex; justify-content:space-between; gap:20px; font-size:10px; letter-spacing:.12em; text-transform:uppercase; }
+    .field-card h3 { position:relative; max-width:670px; margin:100px 0 17px; font-family:Georgia,serif; font-size:clamp(42px,5.6vw,73px); font-weight:normal; line-height:.98; letter-spacing:-.045em; }
+    .field-card p { position:relative; max-width:560px; color:var(--muted); font-size:18px; }
+    .field-tag { position:absolute; left:54px; bottom:44px; padding:8px 11px; border:1px solid var(--ink); background:#e4dbc8; font-size:11px; transform:rotate(-1deg); }
+    .principles { display:grid; grid-template-columns:1.05fr .95fr; gap:clamp(48px,8vw,120px); align-items:start; }
+    .principles blockquote { margin:0; font-family:Georgia,serif; font-size:clamp(42px,5.8vw,74px); line-height:1; letter-spacing:-.045em; }
+    .principle-copy { padding-top:20px; border-top:5px solid var(--brick); }
+    .principle-copy p { color:var(--muted); font-size:19px; }
+    .checks { list-style:none; padding:0; margin:30px 0; }
+    .checks li { display:flex; gap:13px; padding:12px 0; border-bottom:1px solid var(--line); }.checks li::before{content:"✓";color:var(--sage);font-weight:bold}
+    .final { padding:112px 0; text-align:center; background:var(--brick); color:#fff5e6; }
+    .final h2 { max-width:940px; margin:0 auto; font-family:Georgia,serif; font-size:clamp(47px,6.8vw,86px); font-weight:normal; line-height:1; letter-spacing:-.05em; }
+    .final p { max-width:620px; margin:24px auto 34px; font-size:19px; color:#f3cfc2; }
+    .final .button { background:#fff5e6; color:var(--ink); box-shadow:5px 5px 0 var(--ink); }
+    footer { background:var(--ink); color:var(--paper); }
+    .footer-row { min-height:120px; display:flex; align-items:center; justify-content:space-between; gap:30px; color:#bcb3a4; font-size:13px; }
+    .footer-links { display:flex; gap:24px; }
+    @media(max-width:900px){.nav{position:absolute;left:0;right:0;top:76px;display:none;padding:22px 24px;flex-direction:column;align-items:flex-start;background:var(--paper);border-bottom:1px solid var(--ink)}.nav.open{display:flex}.nav-action{display:none}.menu-toggle{display:block}.hero-grid,.section-head,.field-grid,.principles{grid-template-columns:1fr}.working-board{max-width:650px}.craft-steps{margin-left:0}.scope-list{overflow:hidden}}
+    @media(max-width:650px){.container{width:min(calc(100% - 32px),var(--max))}.hero{padding:58px 0 70px}.hero h1{font-size:clamp(50px,17vw,76px)}.hero-actions .button{width:100%}.working-board{min-height:500px;padding:20px}.note{padding:16px}.note-one{left:20px;width:70%}.note-two{right:18px;width:69%}.note-three{left:28px;width:62%}.scope-row{padding:24px 0;align-items:flex-start;flex-direction:column}.scope-list{width:100%;flex-wrap:wrap}.section{padding:78px 0}.section-head{gap:17px}.craft-step{grid-template-columns:48px 1fr auto;padding:22px 0}.craft-step p{grid-column:2 / -1;margin:0}.field-card{min-height:460px;box-shadow:7px 7px 0 var(--blue)}.field-card h3{margin-top:80px}.field-tag{left:30px;bottom:28px}.footer-row{padding:34px 0;flex-direction:column;align-items:flex-start}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition-duration:.01ms!important}}
+  </style>
+</head>
+<body>
+  <header><div class="container nav-row"><a class="brand" href="#top"><span class="brand-seal">P</span>PromoLingo Studio</a><nav class="nav" id="craft-nav" aria-label="Primary navigation"><a href="#workspaces">Workspaces</a><a href="#field-notes">Field notes</a><a href="#principles">Approach</a><a class="nav-action" href="/translate">Begin a campaign</a></nav><button class="menu-toggle" type="button" aria-controls="craft-nav" aria-expanded="false">Menu</button></div></header>
+  <main id="top">
+    <section class="hero"><div class="container hero-grid"><div><p class="eyebrow">Crafted for global business</p><h1>Make every market feel <em>considered.</em></h1><p class="hero-copy">PromoLingo helps businesses shape language, campaign visuals, and social content that feel made for each audience—not copied into place.</p><div class="hero-actions"><a class="button" href="#field-notes">See a campaign adapt</a><a class="button secondary" href="#workspaces">Explore the studio</a></div></div><aside class="working-board" aria-label="A campaign development board"><div class="board-head"><span>Working board / 014</span><span>In progress</span></div><div class="thread" aria-hidden="true"></div><span class="pin pin-a" aria-hidden="true"></span><span class="pin pin-b" aria-hidden="true"></span><article class="note note-one"><small>Source idea</small><strong>A better way to move forward.</strong><p>Core proposition and brand voice.</p></article><article class="note note-two"><small>Local expression</small><strong>Built around audience context.</strong><p>Language, tone, and emphasis adapted.</p></article><article class="note note-three"><small>Campaign set</small><strong>Ready to share.</strong></article></aside></div></section>
+    <div class="scope"><div class="container scope-row"><strong>For businesses of every shape and size</strong><div class="scope-list"><span>Products</span><span>Services</span><span>Retail</span><span>Culture</span><span>Technology</span></div></div></div>
+    <section class="section" id="workspaces"><div class="container"><div class="section-head"><span class="section-mark">01 / The studio</span><div><h2>Three practiced disciplines. One coherent business story.</h2><p>Every workspace gives you focused control, while the campaign intent moves with you from one stage to the next.</p></div></div><div class="craft-steps"><article class="craft-step"><span class="no">01</span><h3>Translate</h3><p>Adapt product, service, and campaign language with attention to context and voice.</p><a class="arrow-link" href="/translate" aria-label="Open Translate">↗</a></article><article class="craft-step"><span class="no">02</span><h3>Poster</h3><p>Compose promotional creative around your offer, identity, audience, and intended format.</p><a class="arrow-link" href="/poster" aria-label="Open Poster">↗</a></article><article class="craft-step"><span class="no">03</span><h3>Share</h3><p>Refine the finished idea into social content that fits the channel and the moment.</p><a class="arrow-link" href="/share" aria-label="Open Share">↗</a></article></div></div></section>
+    <section class="section field-section" id="field-notes"><div class="container field-grid"><div class="field-copy"><p class="eyebrow">Interactive field notes</p><h2>Local nuance is part of the craft.</h2><p>Select a market to see how the same proposition can be expressed with a different rhythm and emphasis.</p><div class="market-buttons" role="group" aria-label="Select market"><button class="market-button" type="button" aria-pressed="true" data-market="kyoto"><span>Kyoto</span><small>Japanese</small></button><button class="market-button" type="button" aria-pressed="false" data-market="copenhagen"><span>Copenhagen</span><small>Danish</small></button><button class="market-button" type="button" aria-pressed="false" data-market="lisbon"><span>Lisbon</span><small>Portuguese</small></button></div></div><article class="field-card" aria-live="polite"><div class="field-meta"><span id="field-market">Kyoto / JP</span><span>Proof no. 01</span></div><h3 id="field-title">次の一歩を、もっと自分らしく。</h3><p id="field-copy">A measured, personal expression that foregrounds care, confidence, and long-term value.</p><span class="field-tag" id="field-tag">Tone / considered</span></article></div></section>
+    <section class="section" id="principles"><div class="container principles"><blockquote>Expansion works best when people feel the business has taken the time to understand them.</blockquote><div class="principle-copy"><p>That is why PromoLingo treats global promotion as adaptation, not duplication.</p><ul class="checks"><li>Preserve what makes the business distinctive.</li><li>Adjust language and emphasis for real context.</li><li>Keep creative and social expression connected.</li><li>Put review and choice in your hands.</li></ul><a class="button" href="/translate">Start with your source idea</a></div></div></section>
+    <section class="final"><div class="container"><h2>Make the next audience feel like you made it for them.</h2><p>Bring the identity. Choose the market. Build the campaign one thoughtful step at a time.</p><a class="button" href="/translate">Enter the studio</a></div></section>
+  </main>
+  <footer><div class="container footer-row"><a class="brand" href="#top"><span class="brand-seal">P</span>PromoLingo Studio</a><span>Thoughtful promotion for global business.</span><div class="footer-links"><a href="/translate">Translate</a><a href="/poster">Poster</a><a href="/share">Share</a></div></div></footer>
+  <script>
+    (function(){
+      var toggle=document.querySelector('.menu-toggle'),nav=document.getElementById('craft-nav');toggle.addEventListener('click',function(){var open=nav.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});nav.addEventListener('click',function(){nav.classList.remove('open');toggle.setAttribute('aria-expanded','false');});
+      var markets={kyoto:{market:'Kyoto / JP',title:'次の一歩を、もっと自分らしく。',copy:'A measured, personal expression that foregrounds care, confidence, and long-term value.',tag:'Tone / considered'},copenhagen:{market:'Copenhagen / DK',title:'Næste skridt, gjort mere enkelt.',copy:'A restrained, transparent expression led by usefulness, simplicity, and considered design.',tag:'Tone / clear'},lisbon:{market:'Lisbon / PT',title:'A sua próxima ideia começa aqui.',copy:'An open, optimistic expression built around possibility, human connection, and momentum.',tag:'Tone / warm'}};
+      document.querySelectorAll('.market-button').forEach(function(button){button.addEventListener('click',function(){var data=markets[button.getAttribute('data-market')];document.querySelectorAll('.market-button').forEach(function(item){item.setAttribute('aria-pressed',String(item===button));});document.getElementById('field-market').textContent=data.market;document.getElementById('field-title').textContent=data.title;document.getElementById('field-copy').textContent=data.copy;document.getElementById('field-tag').textContent=data.tag;});});
+    }());
+  </script>
+</body>
+</html>
