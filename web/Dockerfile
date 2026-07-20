@@ -14,8 +14,8 @@ RUN npm ci
 COPY . .
 
 # Enable Next.js standalone output for a smaller runtime image, without
-# modifying the committed next.config.ts (patched only inside the container).
-RUN sed -i 's/const nextConfig: NextConfig = {};/const nextConfig: NextConfig = { output: "standalone" };/' next.config.ts
+# modifying the committed next.config.ts (overwritten only inside the container).
+RUN printf 'import type { NextConfig } from "next";\nconst nextConfig: NextConfig = { output: "standalone" };\nexport default nextConfig;\n' > next.config.ts
 
 RUN npm run build
 
