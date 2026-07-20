@@ -1,8 +1,7 @@
 # Minimal HTTP host exposing the Agent Framework workflow to the Node backend.
 #
 #   POST /invoke   { prompt, size, quality, images: [{ contentType, data(base64) }] }
-#     -> { image: { data(base64), contentType },
-#          review: { compliant, attempts, regenerated, issues } }
+#     -> { image: { data(base64), contentType }, review: {...}, rejected: bool }
 #   GET  /health
 #
 # The Node backend (server/) owns uploads, prompt composition, storage, and the
@@ -14,7 +13,6 @@ import base64
 import json
 import logging
 import os
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from dotenv import load_dotenv
@@ -25,10 +23,6 @@ from workflow import WorkflowRequest, run_workflow
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("review-workflow")
-
-# The functional @workflow instance is a singleton and does not allow concurrent
-# executions, so serialize invocations across the threaded HTTP server.
-_workflow_lock = threading.Lock()
 
 MAX_IMAGES = int(os.environ.get("MAX_INPUT_IMAGES", "5"))
 MAX_IMAGE_BYTES = int(os.environ.get("MAX_IMAGE_BYTES", str(10 * 1024 * 1024)))
@@ -64,30 +58,15 @@ def _handle_invoke(body: dict) -> dict:
         raise ValueError(f'"quality" must be one of {sorted(ALLOWED_QUALITIES)}.')
     images = _decode_images(body.get("images"))
 
-    language = body.get("language")
-    if language is not None and not isinstance(language, str):
-        raise ValueError('"language" must be a string when provided.')
-
     request = WorkflowRequest(
-        prompt=prompt.strip(),
-        reference_images=images,
-        size=size,
-        quality=quality,
-        language=(language.strip() or None) if isinstance(language, str) else None,
+        prompt=prompt.strip(), reference_images=images, size=size, quality=quality
     )
-    with _workflow_lock:
-        result = asyncio.run(run_workflow(request))
+    result = asyncio.run(run_workflow(request))
     return {
         "image": {"data": result.image_base64, "contentType": result.content_type},
-        "review": {
-                "compliant": result.compliant,
-            "attempts": result.attempts,
-            "regenerated": result.regenerated,
-                # The reason the poster was regenerated (issues from the first
-                # non-compliant review); empty when nothing was ever flagged.
-                "issues": [issue.model_dump() for issue in result.flagged_issues],
-            },
-        }
+        "review": result.review.model_dump(),
+        "rejected": result.rejected,
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -118,12 +97,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             logger.info("workflow invoke: prompt=%s...", str(body.get("prompt"))[:60])
             result = _handle_invoke(body)
-            logger.info(
-                "workflow done: compliant=%s attempts=%s regenerated=%s",
-                result["review"]["compliant"],
-                result["review"]["attempts"],
-                result["review"]["regenerated"],
-            )
+            logger.info("workflow done: rejected=%s", result["rejected"])
             return self._send(200, result)
         except ValueError as exc:
             return self._send(400, {"error": str(exc)})

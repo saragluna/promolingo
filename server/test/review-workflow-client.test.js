@@ -23,39 +23,27 @@ test('workflow client sends prompt and base64 images, returns image + verdict', 
       return new Response(
         JSON.stringify({
           image: { data: PNG_BASE64, contentType: 'image/png' },
-          review: {
-            compliant: true,
-            issues: [{ category: 'religion', detail: '使用了宗教符号', severity: 'high' }],
-            attempts: 2,
-            regenerated: true,
-          },
+          review: { meetsRequirements: false, issues: [{ category: 'quality', detail: 'blur', severity: 'medium' }], summary: 'blurry' },
+          rejected: true,
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
     },
   });
 
-  const result = await runReviewWorkflow(IMAGES, 'Create a poster', {
-    size: '1024x1024',
-    quality: 'low',
-    language: 'zh-CN',
-  });
+  const result = await runReviewWorkflow(IMAGES, 'Create a poster', { size: '1024x1024', quality: 'low' });
 
   assert.match(request.url, /\/invoke$/);
   const body = JSON.parse(request.options.body);
   assert.equal(body.prompt, 'Create a poster');
   assert.equal(body.size, '1024x1024');
-  assert.equal(body.language, 'zh-CN');
   assert.equal(body.images[0].data, Buffer.from('reference').toString('base64'));
   assert.equal(body.images[0].contentType, 'image/jpeg');
 
   assert.deepEqual(result.buffer, Buffer.from(PNG_BASE64, 'base64'));
   assert.equal(result.contentType, 'image/png');
-  assert.equal(result.regenerated, true);
-  assert.equal(result.review.compliant, true);
-  assert.equal(result.review.attempts, 2);
-  assert.equal(result.review.issues[0].category, 'religion');
-  assert.equal(result.review.issues[0].detail, '使用了宗教符号');
+  assert.equal(result.rejected, true);
+  assert.equal(result.review.issues[0].category, 'quality');
 });
 
 test('workflow client normalizes upstream errors', async () => {
