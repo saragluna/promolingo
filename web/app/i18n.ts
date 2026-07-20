@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { getHtmlLang, getTextDirection, isSupportedLocale, Locale, resolveLocale } from "./i18n-config";
+import { defaultLocale, getHtmlLang, getTextDirection, isSupportedLocale, Locale, resolveLocale } from "./i18n-config";
 
 const en = {
   common: {
@@ -169,6 +169,17 @@ const en = {
     openPoster: (title: string) => `Open ${title}`,
     copyPoster: (title: string) => `Copy ${title}`,
     downloadPoster: (title: string) => `Download ${title}`,
+    compliance: {
+      categories: {
+        ethnicity: "ethnicity",
+        religion: "religion",
+        diversity_inclusion: "diversity & inclusion"
+      },
+      regeneratedMessage: (category: string, reason: string) =>
+        reason
+          ? `⚠️ The first version of this poster was flagged by an automated compliance review${category ? ` (${category})` : ""} and was automatically regenerated. Reason: ${reason}`
+          : `⚠️ The first version of this poster was flagged by an automated compliance review${category ? ` (${category})` : ""} and was automatically regenerated.`
+    },
     options: {
       formats: {
         "Square social post": "Square social post",
@@ -450,6 +461,17 @@ export const translations = {
       openPoster: (title) => `打开 ${title}`,
       copyPoster: (title) => `复制 ${title}`,
       downloadPoster: (title) => `下载 ${title}`,
+      compliance: {
+        categories: {
+          ethnicity: "民族",
+          religion: "宗教",
+          diversity_inclusion: "多元与包容"
+        },
+        regeneratedMessage: (category, reason) =>
+          reason
+            ? `⚠️ 这张海报的初版被自动合规审查判定为不合规${category ? `（${category}）` : ""}，已自动重新生成。原因：${reason}`
+            : `⚠️ 这张海报的初版被自动合规审查判定为不合规${category ? `（${category}）` : ""}，已自动重新生成。`
+      },
       options: {
         formats: {
           "Square social post": "方形社媒帖子",
@@ -1305,11 +1327,15 @@ export const translations = {
 } satisfies Record<Locale, Translation>;
 
 export function useI18n() {
-  const [locale, setLocale] = useState<Locale>(() => readBootstrappedLocale() ?? detectLocale());
+  // Start from the SSR default so the first client render matches the
+  // server-rendered HTML (the server has no navigator and always renders
+  // `defaultLocale`). The effect below switches to the visitor's locale after
+  // mount, avoiding a hydration mismatch on translated text.
+  const [locale, setLocale] = useState<Locale>(defaultLocale);
 
   useEffect(() => {
     function updateLocale() {
-      const nextLocale = detectLocale();
+      const nextLocale = readBootstrappedLocale() ?? detectLocale();
       syncDocumentLocale(nextLocale);
       setLocale(nextLocale);
     }

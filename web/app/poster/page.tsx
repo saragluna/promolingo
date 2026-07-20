@@ -2,7 +2,6 @@
 
 import {
   Archive,
-  CheckCircle2,
   Copy,
   Download,
   Loader2,
@@ -14,7 +13,6 @@ import {
   Send,
   Sparkles,
   SquarePen,
-  TriangleAlert,
   X
 } from "lucide-react";
 import Link from "next/link";
@@ -58,7 +56,7 @@ type PosterResult = {
   width: number;
   height: number;
   review?: PosterReview | null;
-  rejected?: boolean;
+  regenerated?: boolean;
 };
 
 type PersistedPosterState = {
@@ -124,7 +122,7 @@ const legacyPosterDefaultValues: Partial<Record<keyof Translation["poster"]["def
 };
 
 export default function PosterPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [restaurantName, setRestaurantName] = useState(() => t.poster.defaults.restaurantName);
   const [format, setFormat] = useState(posterFormats[0]);
   const [style, setStyle] = useState(posterStyles[0]);
@@ -442,6 +440,7 @@ export default function PosterPage() {
       setResults((current) => [...current, nextPoster]);
       setMessages((current) => [
         ...current,
+        ...buildComplianceMessages(nextPoster),
         { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
       ]);
       setPinnedPoster(null);
@@ -478,6 +477,7 @@ export default function PosterPage() {
       setResults((current) => [...current, nextPoster]);
       setMessages((current) => [
         ...current,
+        ...buildComplianceMessages(nextPoster),
         { id: crypto.randomUUID(), role: "agent", resultIds: [nextPoster.id] }
       ]);
     } catch (generationError) {
@@ -499,7 +499,8 @@ export default function PosterPage() {
       style: getPosterBackendStyle(style, backendPosterStyles),
       prompt: nextPrompt || undefined,
       restaurantName: restaurantName || undefined,
-      additionalDetails: buildPosterAdditionalDetails(refinement)
+      additionalDetails: buildPosterAdditionalDetails(refinement),
+      reviewLanguage: locale
     });
 
     return buildPosterResultFromResponse(response, resultIndex);
@@ -537,8 +538,23 @@ export default function PosterPage() {
       width: 900,
       height: 1125,
       review: response.review ?? null,
-      rejected: response.rejected ?? false
+      regenerated: response.regenerated ?? false
     };
+  }
+
+  // When the compliance review triggered an automatic regeneration, the agent (P)
+  // posts a human-readable chat message explaining why the first version was
+  // flagged and that it was regenerated.
+  function buildComplianceMessages(poster: PosterResult): ChatMessage[] {
+    if (!poster.regenerated) {
+      return [];
+    }
+    const issue = poster.review?.issues?.[0];
+    const categoryLabel = issue
+      ? t.poster.compliance.categories[issue.category as keyof typeof t.poster.compliance.categories] ?? issue.category
+      : "";
+    const text = t.poster.compliance.regeneratedMessage(categoryLabel, issue?.detail ?? "");
+    return [{ id: crypto.randomUUID(), role: "agent", text }];
   }
 
   async function copyImage(imageUrl: string, id: string) {
@@ -1207,64 +1223,7 @@ function GeneratedPosterImageCard({
           </button>
         </div>
       </div>
-      <PosterReviewPanel review={poster.review} />
     </article>
-  );
-}
-
-function PosterReviewPanel({ review }: { review?: PosterReview | null }) {
-  if (!review) {
-    return null;
-  }
-
-  // The review agent was unavailable; show a neutral, quiet notice.
-  if (review.error || review.meetsRequirements === null) {
-    return (
-      <div className="poster-review-badge poster-review-unavailable" role="status">
-        <span className="poster-review-badge-label">Review unavailable</span>
-      </div>
-    );
-  }
-
-  const passed = review.meetsRequirements === true;
-  const issueCount = review.issues.length;
-
-  // Passed posters just show a compact green badge — no need to expand.
-  if (passed) {
-    return (
-      <div className="poster-review-badge poster-review-pass" role="status">
-        <CheckCircle2 size={15} aria-hidden="true" />
-        <span className="poster-review-badge-label">Approved by review</span>
-      </div>
-    );
-  }
-
-  // Rejected posters: a badge that expands to the reasons on demand.
-  return (
-    <details className="poster-review-details poster-review-revise">
-      <summary className="poster-review-badge">
-        <TriangleAlert size={15} aria-hidden="true" />
-        <span className="poster-review-badge-label">
-          Needs revision{issueCount ? ` · ${issueCount} issue${issueCount > 1 ? "s" : ""}` : ""}
-        </span>
-        <span className="poster-review-badge-toggle" aria-hidden="true" />
-      </summary>
-      <div className="poster-review-body">
-        {review.summary ? <p className="poster-review-summary">{review.summary}</p> : null}
-        {issueCount ? (
-          <ul className="poster-review-issues">
-            {review.issues.map((issue, index) => (
-              <li key={index} className={`poster-review-issue severity-${issue.severity}`}>
-                <span className="poster-review-issue-meta">
-                  {issue.category} · {issue.severity}
-                </span>
-                <span className="poster-review-issue-detail">{issue.detail}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </details>
   );
 }
 
@@ -1602,7 +1561,7 @@ function readPosterResult(value: unknown): PosterResult | null {
     width: value.width,
     height: value.height,
     review: readPosterReview(value.review),
-    rejected: typeof value.rejected === "boolean" ? value.rejected : false
+    regenerated: typeof value.regenerated === "boolean" ? value.regenerated : false
   };
 }
 
@@ -1611,8 +1570,8 @@ function readPosterReview(value: unknown): PosterReview | null {
     return null;
   }
   const v = value as Record<string, unknown>;
-  const meets =
-    typeof v.meetsRequirements === "boolean" ? v.meetsRequirements : null;
+  const compliant =
+    typeof v.compliant === "boolean" ? v.compliant : null;
   const issues = Array.isArray(v.issues)
     ? v.issues.flatMap((item) => {
         if (!item || typeof item !== "object") return [];
@@ -1627,9 +1586,10 @@ function readPosterReview(value: unknown): PosterReview | null {
       })
     : [];
   return {
-    meetsRequirements: meets,
+    compliant,
     issues,
-    summary: typeof v.summary === "string" ? v.summary : "",
+    attempts: typeof v.attempts === "number" ? v.attempts : undefined,
+    regenerated: typeof v.regenerated === "boolean" ? v.regenerated : undefined,
     error: typeof v.error === "string" ? v.error : undefined
   };
 }

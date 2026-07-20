@@ -76,8 +76,9 @@ export const config = {
   },
 
   // Python Agent Framework review workflow (agents/review-workflow). When
-  // enabled, the poster endpoint delegates generation + review to it and
-  // attaches the verdict (and a rejected flag) to the response.
+  // enabled, the poster endpoint delegates generation + compliance review to
+  // it; the workflow regenerates on compliance problems and the response
+  // reports the verdict and whether a regeneration happened.
   reviewWorkflow: {
     enabled: parseBoolean(process.env.REVIEW_WORKFLOW_ENABLED),
     // Full invoke URL of the workflow service, e.g. http://127.0.0.1:3003/invoke
