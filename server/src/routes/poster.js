@@ -102,7 +102,6 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
     const prompt = fieldToString(body.prompt);
     const restaurantName = fieldToString(body.restaurantName);
     const additionalDetails = fieldToString(body.additionalDetails);
-    const reviewLanguage = fieldToString(body.reviewLanguage);
 
     if (style && !isAllowedStyle(style)) {
       throw new HttpError(
@@ -119,30 +118,32 @@ posterRouter.post('/generate', uploadImages, async (req, res, next) => {
     const generationPrompt = config.image.reasoningEnabled
       ? await refinePosterPrompt(composedPrompt)
       : composedPrompt;
-    const { buffer, contentType, review, regenerated } = await generateAndReviewPoster(
-      images,
-      generationPrompt,
-      { sessionKey: req.get('X-PromoLingo-Client-Id'), language: reviewLanguage || undefined },
-    );
+    const { buffer, contentType, review } = await generateAndReviewPoster(images, generationPrompt, {
+      sessionKey: req.get('X-PromoLingo-Client-Id'),
+    });
     const { key, url } = await saveImage(buffer, { contentType });
 
     log(`Poster generation completed: storageKey=${key}, contentType=${contentType}, bytes=${buffer.length}`);
 
-    // The compliance review may have triggered an automatic regeneration. We
-    // always return the final image; when a regeneration happened we surface a
-    // generic notice so the user knows a compliance review took place, without
-    // exposing the specific flagged content.
-    if (regenerated) {
-      log(`Poster regenerated after compliance review: storageKey=${key}, attempts=${review?.attempts}`);
+    // When the review agent rejects the poster, "ban" it: hide the generated
+    // image and return a rejected placeholder instead. `meetsRequirements` is
+    // null when the review agent was unavailable, which is not a rejection.
+    const rejected = review ? review.meetsRequirements === false : false;
+    const imageUrl = rejected
+      ? absoluteUrl(req, '/review-assets/rejected-placeholder.png')
+      : absoluteUrl(req, url);
+
+    if (rejected) {
+      log(`Poster rejected by review: storageKey=${key}, issues=${review.issues.length}`);
     }
 
     res.status(201).json({
-      imageUrl: absoluteUrl(req, url),
+      imageUrl,
       storageKey: key,
       prompt: generationPrompt,
       reasoningEnabled: config.image.reasoningEnabled,
       review,
-      regenerated: Boolean(regenerated),
+      rejected,
     });
   } catch (err) {
     next(err);

@@ -34,7 +34,7 @@ function browserClientHeaders(): Record<string, string> {
 
 export type PosterStyle = string;
 
-export type ComplianceIssue = {
+export type ReviewIssue = {
   category: string;
   detail: string;
   severity: string;
@@ -42,10 +42,9 @@ export type ComplianceIssue = {
 
 export type PosterReview = {
   // null when the review agent was unavailable (see `error`).
-  compliant: boolean | null;
-  issues: ComplianceIssue[];
-  attempts?: number;
-  regenerated?: boolean;
+  meetsRequirements: boolean | null;
+  issues: ReviewIssue[];
+  summary: string;
   error?: string;
 };
 
@@ -54,10 +53,10 @@ export type PosterResponse = {
   storageKey: string;
   prompt: string;
   reasoningEnabled: boolean;
-  // Present when the backend has REVIEW_WORKFLOW_ENABLED=true; null otherwise.
+  // Present when the backend has REVIEW_ENABLED=true; null otherwise.
   review?: PosterReview | null;
-  // True when the compliance review triggered an automatic regeneration.
-  regenerated?: boolean;
+  // True when the review agent rejected the poster (imageUrl is a placeholder).
+  rejected?: boolean;
 };
 
 export type MenuLanguage = {
@@ -114,8 +113,6 @@ export type GeneratePosterInput = {
   prompt?: string;
   restaurantName?: string;
   additionalDetails?: string;
-  // BCP-47 UI locale so the review reason is returned in the user's language.
-  reviewLanguage?: string;
 };
 
 export async function generatePoster(input: GeneratePosterInput): Promise<PosterResponse> {
@@ -127,7 +124,6 @@ export async function generatePoster(input: GeneratePosterInput): Promise<Poster
   if (input.prompt) form.append("prompt", input.prompt);
   if (input.restaurantName) form.append("restaurantName", input.restaurantName);
   if (input.additionalDetails) form.append("additionalDetails", input.additionalDetails);
-  if (input.reviewLanguage) form.append("reviewLanguage", input.reviewLanguage);
 
   return requestJson<PosterResponse>("/api/poster/generate", {
     method: "POST",

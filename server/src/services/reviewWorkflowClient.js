@@ -1,9 +1,8 @@
 // Client for the Python Agent Framework review workflow (agents/review-workflow).
 //
-// The workflow owns the model-facing generate -> compliance review -> regenerate
-// pipeline. This Node backend sends it the composed prompt and reference images,
-// and receives the final generated image plus a structured review verdict that
-// reports whether it is compliant and whether it was regenerated.
+// The workflow owns the model-facing generate -> review pipeline. This Node
+// backend sends it the composed prompt and reference images, and receives the
+// generated image plus a structured review verdict and a `rejected` flag.
 import { config } from '../config.js';
 
 let fetchImpl = globalThis.fetch;
@@ -16,12 +15,11 @@ export class ReviewWorkflowError extends Error {
   }
 }
 
-function requestBody(images, prompt, { size, quality, language }) {
+function requestBody(images, prompt, { size, quality }) {
   return {
     prompt,
     size,
     quality,
-    ...(language ? { language } : {}),
     images: images.map((image) => ({
       contentType: image.mimetype || image.contentType || 'image/png',
       data: image.buffer.toString('base64'),
@@ -34,8 +32,8 @@ function requestBody(images, prompt, { size, quality, language }) {
  *
  * @param {Array<{buffer: Buffer, mimetype?: string}>} images
  * @param {string} prompt
- * @param {{size: string, quality: string, language?: string}} options
- * @returns {Promise<{buffer: Buffer, contentType: string, review: object, regenerated: boolean}>}
+ * @param {{size: string, quality: string}} options
+ * @returns {Promise<{buffer: Buffer, contentType: string, review: object, rejected: boolean}>}
  */
 export async function runReviewWorkflow(images, prompt, options = {}) {
   const { url, timeoutMs } = config.reviewWorkflow;
@@ -67,12 +65,11 @@ export async function runReviewWorkflow(images, prompt, options = {}) {
     throw new ReviewWorkflowError('The review workflow returned an invalid response.');
   }
 
-  const review = payload.review ?? null;
   return {
     buffer: Buffer.from(encoded, 'base64'),
     contentType,
-    review,
-    regenerated: review?.regenerated === true,
+    review: payload.review ?? null,
+    rejected: payload.rejected === true,
   };
 }
 
