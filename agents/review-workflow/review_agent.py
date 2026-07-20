@@ -58,15 +58,31 @@ class ImageInput:
 
 
 def create_review_agent() -> Agent:
-    """Create the Agent Framework vision review agent (keyless via az login)."""
+    """Create the Agent Framework vision review agent.
+
+    Authenticates with an Azure OpenAI API key (AZURE_OPENAI_API_KEY), matching the
+    image-generation hosted agent. Falls back to az login (AzureCliCredential) when
+    no key is configured, so local development keeps working keyless.
+    """
     endpoint = os.environ["AZURE_OPENAI_ENDPOINT"]
     model = os.environ.get("REVIEW_MODEL", "gpt-5.4")
-    return Agent(
-        client=OpenAIChatClient(
+    api_key = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
+    api_version = os.environ.get("AZURE_OPENAI_API_VERSION", "2025-04-01-preview")
+    if api_key:
+        client = OpenAIChatClient(
+            model=model,
+            azure_endpoint=endpoint,
+            api_key=api_key,
+            api_version=api_version,
+        )
+    else:
+        client = OpenAIChatClient(
             model=model,
             azure_endpoint=endpoint,
             credential=AzureCliCredential(),
-        ),
+        )
+    return Agent(
+        client=client,
         name="ReviewAgent",
         instructions=REVIEW_INSTRUCTIONS,
     )
