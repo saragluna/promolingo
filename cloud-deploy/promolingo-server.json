@@ -26,7 +26,7 @@
       },
       "imageGenerationProvider": {
         "type": "String",
-        "defaultValue": "hosted-agent",
+        "defaultValue": "direct",
         "allowedValues": [
           "direct",
           "hosted-agent"
