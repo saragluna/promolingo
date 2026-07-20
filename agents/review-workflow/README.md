@@ -95,8 +95,7 @@ was flagged (with the reason from `issues`) and was automatically regenerated.
 
 - Python 3.10+
 - Azure OpenAI resource with `gpt-image-1` and a vision chat deployment (`gpt-5.4`)
-- Auth: an Azure OpenAI **API key** (`AZURE_OPENAI_API_KEY`) — matching the
-  image-generation hosted agent — or `az login` (keyless) as a local fallback
+- `az login` (keyless auth)
 
 ## Run
 
@@ -106,10 +105,7 @@ python -m venv .venv
 ./.venv/bin/pip install -r requirements.txt
 cp .env.example .env      # already points at the jimmy-0716-test resource
 
-# Auth: set an API key (matches the image-generation hosted agent)...
-export AZURE_OPENAI_API_KEY=...   # or add it to .env
-# ...or, for local keyless dev, omit the key and run: az login
-
+az login
 ./.venv/bin/python server.py     # listens on :3003
 ```
 
@@ -126,9 +122,6 @@ Optional environment variables read by the workflow service:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `AZURE_OPENAI_ENDPOINT` | *(required)* | Azure OpenAI resource endpoint. |
-| `AZURE_OPENAI_API_KEY` | *(unset)* | API key for both the review agent and image generation. When unset, auth falls back to `az login` (`AzureCliCredential`). |
-| `AZURE_OPENAI_API_VERSION` | `2025-04-01-preview` | Azure OpenAI API version. |
 | `REVIEW_MODEL` | `gpt-5.4` | Vision chat deployment used by the review agent. |
 | `AZURE_OPENAI_IMAGE_DEPLOYMENT` | `gpt-image-1` | Image deployment used for generation. |
 | `REVIEW_MAX_ATTEMPTS` | `3` | Max generate attempts (1 initial + regenerations). Lower it (e.g. `2`) where a request must fit a short gateway timeout. |
