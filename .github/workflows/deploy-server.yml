@@ -35,6 +35,5 @@ jobs:
             revisionSuffix=${{ github.run_id }}
             azureOpenAiApiKey=${{ secrets.AZURE_OPENAI_API_KEY }}
             azureSpeechKey=${{ secrets.AZURE_SPEECH_KEY }}
-            azureStorageConnectionString=${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
 
       - run: echo "Finish deploy promolingo server, please check the deployment"
