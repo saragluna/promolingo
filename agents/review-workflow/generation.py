@@ -1,5 +1,8 @@
 # Image generation step for the workflow: a gpt-image-1 edit call that composes
-# a poster from reference images and a prompt. Keyless via az login.
+# a poster from reference images and a prompt.
+#
+# Authenticates with an Azure OpenAI API key (AZURE_OPENAI_API_KEY), matching the
+# image-generation hosted agent; falls back to az login when no key is set.
 #
 # This mirrors what the image-generation hosted agent does internally, kept as a
 # plain workflow step (image generation is a model call, not a chat agent).
@@ -22,12 +25,20 @@ def _get_client() -> AzureOpenAI:
     if _client is None:
         endpoint = os.environ["AZURE_OPENAI_ENDPOINT"]
         api_version = os.environ.get("AZURE_OPENAI_API_VERSION", "2025-04-01-preview")
-        token_provider = get_bearer_token_provider(AzureCliCredential(), _COGNITIVE_SCOPE)
-        _client = AzureOpenAI(
-            azure_endpoint=endpoint,
-            api_version=api_version,
-            azure_ad_token_provider=token_provider,
-        )
+        api_key = os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
+        if api_key:
+            _client = AzureOpenAI(
+                azure_endpoint=endpoint,
+                api_version=api_version,
+                api_key=api_key,
+            )
+        else:
+            token_provider = get_bearer_token_provider(AzureCliCredential(), _COGNITIVE_SCOPE)
+            _client = AzureOpenAI(
+                azure_endpoint=endpoint,
+                api_version=api_version,
+                azure_ad_token_provider=token_provider,
+            )
     return _client
 
 
