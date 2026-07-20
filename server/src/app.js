@@ -9,7 +9,6 @@ import { getLocalStorageDir } from './services/storage.js';
 import { log, logError } from './services/logger.js';
 
 const speechDebugDir = fileURLToPath(new URL('../public/speech-debug', import.meta.url));
-const reviewAssetsDir = fileURLToPath(new URL('../public/review', import.meta.url));
 const voiceInputModuleDir = fileURLToPath(
   new URL('../../packages/voice-input/src', import.meta.url),
 );
@@ -81,9 +80,6 @@ export function createApp() {
   if (config.storage.driver === 'local') {
     app.use('/images', express.static(getLocalStorageDir()));
   }
-
-  // Static assets for the review feature (e.g. the rejected-poster placeholder).
-  app.use('/review-assets', express.static(reviewAssetsDir));
 
   // 404 handler.
   app.use((req, res) => {
