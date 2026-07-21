@@ -745,7 +745,6 @@ export default function SharePage() {
                   if (message.role === "user") {
                     return (
                       <div className="conversation-row user" key={message.id}>
-                        <div className="chat-avatar">U</div>
                         <div className="chat-bubble">{message.text}</div>
                       </div>
                     );
@@ -754,7 +753,6 @@ export default function SharePage() {
                   if ("text" in message) {
                     return (
                       <div className="conversation-row agent" key={message.id}>
-                        <div className="chat-avatar">P</div>
                         <div className="chat-bubble">{message.text}</div>
                       </div>
                     );
