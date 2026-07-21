@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:04,400
+Meet PromoLingo — a faster way to take local businesses global.
+
+2
+00:00:04,400 --> 00:00:08,867
+Scroll once to discover three focused workspaces.
+
+3
+00:00:08,867 --> 00:00:14,400
+Upload a menu and select French as the only target language.
+
+4
+00:00:14,400 --> 00:00:19,967
+Generate the localized menu, then open its image details.
+
+5
+00:00:19,967 --> 00:00:28,500
+Turn restaurant photography into a premium campaign poster.
+
+6
+00:00:28,500 --> 00:00:36,967
+Open the generated poster to review its details.
+
+7
+00:00:36,967 --> 00:00:45,500
+Generate platform-ready French content for Maison Aurelia.
+
+8
+00:00:45,500 --> 00:00:54,733
+Open X immediately with the campaign copy ready.
+
+9
+00:00:54,733 --> 00:00:58,400
+The generated post appears as a draft, ready for review.
