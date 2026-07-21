@@ -359,3 +359,31 @@ PromoLingo was built for the
 The project demonstrates how a Foundry Hosted Agent, multimodal reasoning,
 image generation, structured model output, and an Agent Framework review
 workflow can be combined into a practical product for small-business growth.
+
+## Demo video scripts
+
+The demo media scripts require macOS, Azure CLI, Python 3 with Pillow, and
+FFmpeg (`brew install ffmpeg`). Generate the narrated, captioned MP4 with:
+
+```bash
+scripts/generate-azure-voiceover.sh \
+  --video videosrc/promolingo-novoice.mp4 \
+  --srt videosrc/promolingo-subtitles.srt \
+  --script videosrc/promolingo-voiceover-script.txt \
+  --resource-name hackathon-promolingo-resource \
+  --resource-group xiada-rg \
+  --output output/promolingo-with-voiceover.mp4
+```
+
+Azure Speech generates the neural cue audio through the current `az login`
+identity. FFmpeg places the cues on the SRT timeline, overlays the baby-blue
+captions, and exports H.264/AAC MP4.
+
+Concatenate the AI-generation recording and narrated walkthrough with:
+
+```bash
+scripts/concat-videos.sh \
+  --input videosrc/promolingo-aigen.mp4 \
+  --input output/promolingo-with-voiceover.mp4 \
+  --output output/promolingo-combined.mp4
+```

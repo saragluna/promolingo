@@ -16,3 +16,6 @@ __pycache__/
 *.py[cod]
 .venv/
 .azure/
+
+# Generated local media
+/output/
